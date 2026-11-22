@@ -158,7 +158,9 @@ export async function classifyChannels(ctx: AiContext, channelIds: readonly stri
         for (const v of thumbs) evidence.push({ kind: "thumbnail", source: "youtube.video.thumbnail", videoId: v.video_id, url: hq(v.video_id) });
       }
       const visual = evidence.some(e => e.kind === "thumbnail" || e.kind === "avatar");
-      const face = visual && c.presenter !== "incerto" ? c.faceless : null;
+      // Modelos menores (locais) costumam marcar o apresentador como "incerto" mesmo decidindo pelas capas:
+      // a hipótese vale se vier com confiança suficiente.
+      const face = visual && c.faceless !== null && (c.presenter !== "incerto" || c.confidence >= 0.6) ? c.faceless : null;
 
       // Nicho só é criado/atribuído para canal sem nicho (não sobrescreve busca nem escolha manual).
       let nicheId: number | null = null;

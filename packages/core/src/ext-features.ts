@@ -9,6 +9,7 @@
  */
 export const EXT_FEATURES = [
   { id: "monetization", title: "Monetização e ganhos estimados", description: "No canal, confere anúncios nos vídeos recentes (sem login) e mostra se a monetização é provável, com a faixa de ganhos do mês pelo RPM das Configurações. É estimativa, não dado oficial.", status: "youtube" },
+  { id: "monetizationQueue", title: "Conferir monetização da base em segundo plano", description: "Com uma aba do YouTube aberta e visível, confere um canal da sua base a cada 30 segundos (sem login e sem gastar cota). Cada canal é reconferido depois de 7 dias.", status: "youtube" },
   { id: "adBreaks", title: "Planejador de anúncios intermediários", description: "Sugira pausas usando os tempos dos capítulos e revise antes de aplicar no YouTube Studio.", status: "painel", path: "/extensao/recursos?f=anuncios" },
   { id: "thumbCompressor", title: "Compressor de miniaturas", description: "Comprima uma imagem no navegador e baixe uma versão de até 2 MB.", status: "painel", path: "/extensao/recursos?f=compressor" },
   { id: "thumbTester", title: "Testador de Miniaturas e Títulos", description: "Teste suas miniaturas e títulos numa página inicial do YouTube simulada.", status: "painel", path: "/extensao/testador" },

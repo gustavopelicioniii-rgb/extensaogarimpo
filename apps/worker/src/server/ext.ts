@@ -331,6 +331,23 @@ export function registerExtensionRoutes(app: Hono, deps: ExtDeps) {
     return c.json({ saved: true, earnings });
   });
 
+  /** Próximos canais da base para a extensão conferir anúncios: nunca conferidos primeiro, depois os mais antigos (> 7 dias). */
+  app.get("/api/ext/monetization/queue", async (c) => {
+    const limit = Math.min(Math.max(Number(c.req.query("limit")) || 1, 1), 20);
+    const { rows } = await db.query<{ channel_id: string }>(
+      `select c.channel_id from channels c left join channel_monetization m on m.channel_id = c.channel_id
+        where c.status = 'active' and (m.channel_id is null or m.checked_at < $1)
+        order by m.checked_at asc nulls first, c.subs desc nulls last limit $2`,
+      [new Date(clock().getTime() - 7 * 86_400_000).toISOString(), limit],
+    );
+    const { rows: left } = await db.query<{ n: number }>(
+      `select count(*)::int as n from channels c left join channel_monetization m on m.channel_id = c.channel_id
+        where c.status = 'active' and (m.channel_id is null or m.checked_at < $1)`,
+      [new Date(clock().getTime() - 7 * 86_400_000).toISOString()],
+    );
+    return c.json({ items: rows.map((r) => r.channel_id), remaining: Number(left[0]?.n ?? 0) });
+  });
+
   /** "Medir este canal": coleta completa em segundo plano (~3 unidades). */
   app.post("/api/ext/channel/track", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { channelId?: unknown } | null;

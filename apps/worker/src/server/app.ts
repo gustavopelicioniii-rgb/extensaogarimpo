@@ -62,7 +62,8 @@ import {
   type VideoFilter,
 } from "../db/panel-repo";
 import { listNicheRpm, loadChannelEarnings, setNicheRpm } from "../db/earnings-repo";
-import { getRuleOverrides, getRules, resetRule, setRule } from "../db/repo";
+import { getRuleOverrides, getRules, listDueChannels, resetRule, setRule } from "../db/repo";
+import { refreshChannels } from "../jobs/refresh";
 import { findSimilarChannels } from "../jobs/similar";
 import { QuotaManager } from "../youtube/quota";
 import type { DiscoverContext } from "../jobs/discover";
@@ -187,6 +188,34 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ result, watches });
   });
 
+  /**
+   * Cron diário da base: atualiza os canais vencidos em blocos até ~4 min (limite da função na Vercel),
+   * para que cada canal ganhe a foto do dia e as métricas de 7/30 dias fiquem medidas.
+   */
+  app.get("/api/cron/refresh", async (c) => {
+    const expected = Buffer.from(`Bearer ${deps.radarCronSecret ?? ""}`);
+    const actual = Buffer.from(c.req.header("authorization") ?? "");
+    if (!deps.radarCronSecret || expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+      return c.json({ error: "Acesso restrito." }, 401);
+    }
+    c.header("Cache-Control", "no-store");
+    const youtube = await deps.youtube?.();
+    if (!youtube) return c.json({ error: "Chave do YouTube indisponível." }, 503);
+    const started = Date.now();
+    const budgetMs = Math.min(Math.max(Number(c.req.query("budgetMs")) || 240_000, 5_000), 270_000);
+    const ids = await listDueChannels(db, clock(), youtube.rules.refreshIntervalHours, 2_000);
+    let refreshed = 0, videos = 0, quotaExhausted = false, done = 0;
+    for (let i = 0; i < ids.length && Date.now() - started < budgetMs; i += 25) {
+      const chunk = ids.slice(i, i + 25);
+      const r = await refreshChannels({ ...youtube, clock }, chunk);
+      refreshed += r.refreshed;
+      videos += r.videos;
+      done += chunk.length;
+      if (r.quotaExhausted) { quotaExhausted = true; break; }
+    }
+    return c.json({ due: ids.length, attempted: done, refreshed, videos, quotaExhausted, ms: Date.now() - started });
+  });
+
   app.use("*", async (c, next) => {
     if (deps.authorize && !deps.authorize(c.req.raw)) {
       return c.text("Acesso restrito ao Garimpo.", 401, { "WWW-Authenticate": 'Basic realm="Garimpo", charset="UTF-8"', "Cache-Control": "no-store" });
@@ -225,6 +254,7 @@ export function createApp(deps: AppDeps): Hono {
     rarity: (c.req.query("rarity") as ChannelFilter["rarity"]) || null,
     q: c.req.query("q") ?? null,
     folderId: optNum(c, "folder"),
+    monetization: (["likely", "unlikely", "unknown"] as const).find((v) => v === c.req.query("monetization")) ?? null,
     sort: oneOf(c, "sort", ["outlier", "subs", "age", "added", "growth"] as const, "outlier"),
     limit: int(c, "limit", 100, 2000),
   });

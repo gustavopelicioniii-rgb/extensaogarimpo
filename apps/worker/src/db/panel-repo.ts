@@ -1,4 +1,5 @@
 import {
+  monetizationVerdict,
   nichePhase,
   rarityOf,
   topScore,
@@ -32,7 +33,15 @@ export const CHANNEL_LANGUAGE_SQL = `coalesce(nullif(c.ai_language, ''), (
   where v.channel_id = c.channel_id and v.default_audio_language is not null and v.default_audio_language !~* '^(und|zxx|mul)'
   group by 1 order by count(*) desc, 1 limit 1))`;
 
-export const CHANNEL_SELECT = `select c.*, n.name as niche_name, ${CHANNEL_LANGUAGE_SQL} as channel_language from channels c left join niches n on n.id = c.niche_id`;
+export const CHANNEL_SELECT = `select c.*, n.name as niche_name, ${CHANNEL_LANGUAGE_SQL} as channel_language, mon.videos_checked as mon_checked, mon.videos_with_ads as mon_ads, mon.membership as mon_membership, mon.checked_at as mon_checked_at from channels c left join niches n on n.id = c.niche_id left join channel_monetization mon on mon.channel_id = c.channel_id`;
+
+/** Mesmo veredito do core em SQL (para filtrar listas grandes). Exige o alias `mon` do CHANNEL_SELECT. */
+export const MONETIZATION_SQL = `case
+  when mon.membership then 'likely'
+  when not coalesce(c.subs_hidden, false) and c.subs < 1000 then 'unlikely'
+  when mon.videos_with_ads > 0 then 'likely'
+  when mon.videos_checked >= 2 and mon.videos_with_ads = 0 then 'unlikely'
+  else 'unknown' end`;
 
 export function toChannelCard(r: Row, rules: Rules): ChannelCard {
   const subs = r.subs_hidden ? null : num(r.subs);
@@ -47,6 +56,7 @@ export function toChannelCard(r: Row, rules: Rules): ChannelCard {
     totalViews: num(r.total_views),
     videoCount: num(r.video_count),
     medianViewsLong: num(r.median_views_long),
+    medianViewsShort: num(r.median_views_short),
     maxOutlier30d: num(r.max_outlier_30d),
     ageDays: num(r.age_days),
     ageSource: str(r.age_source),
@@ -66,6 +76,12 @@ export function toChannelCard(r: Row, rules: Rules): ChannelCard {
     discoveredVia: str(r.discovered_via),
     rarity: rarityOf(num(r.max_outlier_30d), subs, rules),
     lastRefreshedAt: iso(r.last_refreshed_at),
+    monetization: monetizationVerdict({
+      subs,
+      subsHidden: Boolean(r.subs_hidden),
+      check: r.mon_checked === null || r.mon_checked === undefined ? null
+        : { videosChecked: Number(r.mon_checked), videosWithAds: Number(r.mon_ads), membership: Boolean(r.mon_membership), checkedAt: iso(r.mon_checked_at)! },
+    }).status,
   };
 }
 
@@ -252,6 +268,7 @@ export interface ChannelFilter {
   rarity?: "raro" | "epico" | "lendario" | null;
   q?: string | null;
   folderId?: number | null;
+  monetization?: "likely" | "unlikely" | "unknown" | null;
   sort: "outlier" | "subs" | "age" | "added" | "growth";
   limit: number;
 }
@@ -276,6 +293,7 @@ export async function listChannelCards(db: Db, f: ChannelFilter, rules: Rules): 
        and ($6::bigint is null or c.subs <= $6::bigint)
        and ($7::text is null or c.title ilike '%' || $7::text || '%' or c.handle ilike '%' || $7::text || '%')
        and ($8::int is null or exists (select 1 from folder_channels fc where fc.channel_id = c.channel_id and fc.folder_id = $8::int))
+       and ($10::text is null or (${MONETIZATION_SQL}) = $10::text)
      order by ${order} limit $9`,
     [
       f.nicheId ?? null,
@@ -288,6 +306,7 @@ export async function listChannelCards(db: Db, f: ChannelFilter, rules: Rules): 
       f.folderId ?? null,
       // Raridade é calculada em JS; pega mais linhas e filtra depois.
       f.rarity ? Math.max(f.limit * 5, 500) : f.limit,
+      f.monetization ?? null,
     ],
   );
   const cards = rows.map((r) => toChannelCard(r, rules));

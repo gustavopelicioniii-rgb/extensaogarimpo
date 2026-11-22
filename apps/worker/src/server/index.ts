@@ -2,7 +2,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { DEFAULT_CLAUDE_MODEL } from "../ai/llm";
 import {configuredAi} from "../ai/context";
-import {aiConfigured,freeAiMode} from "../ai/openrouter";
+import {aiConfigured,aiProvider,freeAiMode} from "../ai/openrouter";
 import { ROOT_DIR, type AppConfig } from "../config";
 import type { Db } from "../db/client";
 import { getRules } from "../db/repo";
@@ -73,7 +73,7 @@ export async function startServer(db: Db, config: AppConfig, opts: ServeOptions)
       meta: {
         youtubeKey: Boolean(config.youtubeApiKey),
         claudeKey,
-        aiAvailable:aiConfigured(),aiProvider:freeOnly?"openrouter-free":"anthropic",freeOnly,
+        aiAvailable:aiConfigured(),aiProvider:aiProvider(),freeOnly,
         claudeModel: config.claudeModel ?? DEFAULT_CLAUDE_MODEL,
         scheduler: opts.scheduler,
       },

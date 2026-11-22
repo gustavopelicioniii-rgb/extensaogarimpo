@@ -129,6 +129,7 @@ export function ChannelTable({ items, extra }: { items: ChannelCard[]; extra?: (
             <th className="r">Insc. 7d</th>
             <th>Nicho</th>
             <th>Rosto</th>
+            <th title="Estimativa por sinais públicos (anúncios, membros, inscritos)">Monetização</th>
             {extra && <th />}
           </tr>
         </thead>
@@ -164,6 +165,7 @@ export function ChannelTable({ items, extra }: { items: ChannelCard[]; extra?: (
               <td>
                 <Face value={c.isFaceless} source={c.facelessSource} />
               </td>
+              <td><MonetizationPill status={c.monetization} /></td>
               {extra && <td className="r">{extra(c)}</td>}
             </tr>
           ))}
@@ -426,4 +428,12 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       )}
     </Ctx.Provider>
   );
+}
+
+/** Selo do veredito estimado de monetização. */
+export function MonetizationPill({ status }: { status: ChannelCard["monetization"] }) {
+  if (!status || status === "unknown") return <span className="soft" title="Ainda sem sinal: a extensão confere ao abrir o canal ou em segundo plano">—</span>;
+  return status === "likely"
+    ? <span className="pill ok" title="Anúncios em vídeos longos ou assinatura de membros">Provável</span>
+    : <span className="pill" title="Sem anúncios nos vídeos longos conferidos ou abaixo de 1.000 inscritos">Improvável</span>;
 }

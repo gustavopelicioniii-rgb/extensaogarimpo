@@ -2,7 +2,7 @@ import {useState} from "react";
 import {api,useApi} from "../lib";
 import {useTasks} from "../components";
 
-type Settings={configured:boolean;freeOnly:boolean;settings:{model:string;dailyLimit:number;batchLimit:number};quota:{used:number;limit:number;remaining:number;day:string};scope:string};
+type Settings={provider?:string;localModel?:string|null;configured:boolean;freeOnly:boolean;settings:{model:string;dailyLimit:number;batchLimit:number};quota:{used:number;limit:number;remaining:number;day:string};scope:string};
 type Model={id:string;name:string;vision:boolean};
 
 export function FreeAiPanel(){
@@ -19,6 +19,21 @@ export function FreeAiPanel(){
   catch(e){setMessage((e as Error).message);}
   finally{setBusy(false);}
  };
+ if(data?.provider==="ollama")return <section className="panel config-card free-ai-panel">
+  <h2>Modelo local · Ollama</h2>
+  <p>Classifica canais (nicho, formato e hipótese de rosto pelas capas) neste computador, sem custo e sem limite diário. Em processador comum, cada canal leva cerca de 1 a 2 minutos.</p>
+  <div className="free-ai-status"><strong>Modelo {data.localModel}</strong><span>Grátis · sem limite diário · roda só no painel local</span></div>
+  <div className="workbench-actions">
+   <button className="btn" disabled={busy} onClick={()=>void action(()=>api("/api/ai/test",{method:"POST"}),"O modelo local respondeu no formato esperado.")}>Testar modelo local</button>
+   <button className="btn primary" disabled={busy||active} onClick={()=>void action(()=>start("classify"),"Lote de classificação iniciado. Acompanhe o andamento nas tarefas.")}>Classificar próximo lote</button>
+  </div>
+  <details><summary>Como funciona</summary>
+   <p>O avatar e as capas recentes vão juntos numa grade para o modelo de visão. A resposta é uma hipótese: resultados com confiança baixa entram na fila de revisão.</p>
+   <p>Para classificar a base inteira de uma vez, rode no terminal <code>npm run worker -- ai classify --limit 2000</code> e deixe o computador ligado.</p>
+  </details>
+  {message&&<p role="status">{message}</p>}
+  <p className="muted">Configurado por <code>AI_PROVIDER=ollama</code> e <code>OLLAMA_MODEL</code> no <code>.env</code>. Para voltar ao OpenRouter, troque para <code>openrouter-free</code>.</p>
+ </section>;
  return <section className="panel config-card free-ai-panel">
   <h2>OpenRouter · somente modelos gratuitos</h2>
   <p>Classifique canais, estude títulos e escreva roteiros. Modelos pagos e fallback pago estão bloqueados.</p>

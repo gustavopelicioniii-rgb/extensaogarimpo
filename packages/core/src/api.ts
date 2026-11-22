@@ -1,6 +1,6 @@
 /** Formatos das respostas da API do painel (usados pelo servidor e pelo front-end). */
 import type { NicheAssessment, Rarity } from "./panel";
-import type { ChannelEarnings } from "./earnings";
+import type { ChannelEarnings, MonetizationStatus } from "./earnings";
 
 export interface ChannelCard {
   channelId: string;
@@ -13,6 +13,8 @@ export interface ChannelCard {
   totalViews: number | null;
   videoCount: number | null;
   medianViewsLong: number | null;
+  /** Mediana de views dos Shorts recentes (Shorts têm outro "normal"). */
+  medianViewsShort?: number | null;
   maxOutlier30d: number | null;
   ageDays: number | null;
   ageSource: string | null;
@@ -32,6 +34,8 @@ export interface ChannelCard {
   discoveredVia: string | null;
   rarity: Rarity;
   lastRefreshedAt: string | null;
+  /** Veredito estimado de monetização (sinais públicos; nunca dado oficial). */
+  monetization?: MonetizationStatus;
 }
 
 export interface VideoCard {

@@ -106,3 +106,40 @@ export function earningsBlock(channelId: string, initial: ChannelEarnings | null
   if (needsCheck(initial)) void run();
   return root;
 }
+
+/* ---------------- fila em segundo plano ---------------- */
+
+const QUEUE_EVERY_MS = 30_000;
+const IDLE_BACKOFF_MS = 10 * 60_000;
+const LOCK_KEY = "grmMonetizationLock";
+const owner = Math.random().toString(36).slice(2);
+let nextRun = 0;
+
+/** Só uma aba do YouTube confere por vez (trava com validade no chrome.storage). */
+async function takeLock(now: number): Promise<boolean> {
+  const got = (await chrome.storage.local.get(LOCK_KEY))[LOCK_KEY] as { owner: string; until: number } | undefined;
+  if (got && got.owner !== owner && got.until > now) return false;
+  await chrome.storage.local.set({ [LOCK_KEY]: { owner, until: now + 3 * QUEUE_EVERY_MS } });
+  return true;
+}
+
+async function queueTick() {
+  const now = Date.now();
+  if (state.dead || document.hidden || !state.settings.features.monetizationQueue || now < nextRun) return;
+  if (!(await takeLock(now))) return;
+  nextRun = now + QUEUE_EVERY_MS;
+  const res = await api<{ items: string[]; remaining: number }>("GET", "/api/ext/monetization/queue?limit=1");
+  if (!res.ok || !res.data.items.length) {
+    nextRun = now + IDLE_BACKOFF_MS;
+    return;
+  }
+  try {
+    await checkMonetization(res.data.items[0]!);
+  } catch {
+    // YouTube não respondeu: tenta outro canal no próximo ciclo.
+  }
+}
+
+export function startMonetizationQueue() {
+  setInterval(() => void queueTick().catch(() => undefined), 5_000);
+}

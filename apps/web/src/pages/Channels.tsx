@@ -8,7 +8,7 @@ import { Seg } from "./Videos";
 export function ChannelsPage({ route }: { route: Route }) {
   const { meta } = useMeta();
   const { version } = useTasks();
-  const f = useQueryState(route, { sort: "outlier", faceless: "", niche: "", rarity: "", maxAge: "", maxSubs: "", via: "", q: "" });
+  const f = useQueryState(route, { sort: "outlier", faceless: "", niche: "", rarity: "", maxAge: "", maxSubs: "", via: "", q: "", monetization: "" });
   const currentQuery = f.get("q");
   const [search, setSearch] = useState({ origin: currentQuery, draft: currentQuery });
   const q = search.origin === currentQuery ? search.draft : currentQuery;
@@ -22,6 +22,7 @@ export function ChannelsPage({ route }: { route: Route }) {
     maxAge: f.get("maxAge"),
     maxSubs: f.get("maxSubs"),
     via: f.get("via"),
+    monetization: f.get("monetization"),
     q: f.get("q"),
   };
   const { data, error, loading } = useApi<{ items: ChannelCard[] }>(`/api/channels${qs({ ...params, limit: 300, v: version })}`);
@@ -57,7 +58,7 @@ export function ChannelsPage({ route }: { route: Route }) {
           ))}
         </select>
         <input className="input grow" placeholder="Buscar canal…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar canal" />
-        <details className="list-advanced"><summary>Mais filtros{["rarity", "maxAge", "maxSubs", "via", "faceless"].some((key) => f.get(key)) ? " · há filtros ativos" : ""}</summary><div className="filters">
+        <details className="list-advanced"><summary>Mais filtros{["rarity", "maxAge", "maxSubs", "via", "faceless", "monetization"].some((key) => f.get(key)) ? " · há filtros ativos" : ""}</summary><div className="filters">
         <select className="select" value={f.get("rarity")} onChange={(e) => f.set({ rarity: e.target.value })} aria-label="Selo">
           <option value="">Qualquer selo</option>
           <option value="lendario">Lendário</option>
@@ -83,6 +84,12 @@ export function ChannelsPage({ route }: { route: Route }) {
           <option value="search">Busca</option>
           <option value="similar">Similares</option>
           <option value="related">Relacionados</option>
+        </select>
+        <select className="select" value={f.get("monetization")} onChange={(e) => f.set({ monetization: e.target.value })} aria-label="Monetização">
+          <option value="">Qualquer monetização</option>
+          <option value="likely">Provavelmente monetizado</option>
+          <option value="unlikely">Provavelmente não monetizado</option>
+          <option value="unknown">Ainda sem sinal</option>
         </select>
         <Seg value={f.get("faceless")} onChange={(v) => f.set({ faceless: v })} options={[["", "Todos"], ["yes", "Sem rosto"], ["no", "Com rosto"], ["unknown", "Não classificados"]]} />
         </div></details>

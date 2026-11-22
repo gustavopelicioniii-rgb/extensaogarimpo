@@ -25,9 +25,14 @@ export async function freeAiSettings(db:Db):Promise<FreeAiSettings>{
  const row=(await db.query<{model:string;daily_limit:number;batch_limit:number}>("select model,daily_limit,batch_limit from free_ai_settings where id=1")).rows[0];
  return {model:row?.model??FREE_ROUTER,dailyLimit:row?.daily_limit??40,batchLimit:row?.batch_limit??3};
 }
-export const freeAiMode=(env:NodeJS.ProcessEnv=process.env)=>env.AI_PROVIDER!=="anthropic";
+/** Provedor de IA: Claude (pago), Ollama (modelo local, grátis) ou OpenRouter só com modelos gratuitos (padrão). */
+export type AiProviderName="anthropic"|"ollama"|"openrouter-free";
+export const aiProvider=(env:NodeJS.ProcessEnv=process.env):AiProviderName=>env.AI_PROVIDER==="anthropic"?"anthropic":env.AI_PROVIDER==="ollama"?"ollama":"openrouter-free";
+/** Sem gasto: Ollama local ou OpenRouter gratuito. */
+export const freeAiMode=(env:NodeJS.ProcessEnv=process.env)=>aiProvider(env)!=="anthropic";
 export function aiConfigured(env:NodeJS.ProcessEnv=process.env):boolean{
- return freeAiMode(env)?!!env.OPENROUTER_API_KEY?.trim():!!(env.ANTHROPIC_API_KEY?.trim()||env.ANTHROPIC_AUTH_TOKEN?.trim());
+ const p=aiProvider(env);
+ return p==="ollama"?true:p==="openrouter-free"?!!env.OPENROUTER_API_KEY?.trim():!!(env.ANTHROPIC_API_KEY?.trim()||env.ANTHROPIC_AUTH_TOKEN?.trim());
 }
 export async function freeRequestStatus(db:Db,limit:number,clock:()=>Date=()=>new Date()){
  const day=clock().toISOString().slice(0,10),row=(await db.query<{requests_used:number;blocked:boolean}>("select requests_used,blocked from free_ai_requests where day=$1",[day])).rows[0];

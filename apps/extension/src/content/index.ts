@@ -12,6 +12,7 @@ import { lookupChunk, state } from "./state";
 import { h } from "./ui";
 import { remount } from "./inline";
 import { ensureLauncher } from "./launcher";
+import { startMonetizationQueue } from "./monetization";
 
 /* ------------------------------------------------------------ selos */
 
@@ -149,6 +150,7 @@ async function init() {
     route();
   }, 1000);
   route();
+  startMonetizationQueue();
   // Interruptores mudados no painel valem aqui na próxima página aberta.
   void pullFeatures();
 }

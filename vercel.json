@@ -3,7 +3,7 @@
   "framework": null,
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "apps/web/dist",
-  "crons": [{ "path": "/api/cron/radar", "schedule": "0 9 * * *" }],
+  "crons": [{ "path": "/api/cron/radar", "schedule": "0 9 * * *" }, { "path": "/api/cron/refresh", "schedule": "0 6 * * *" }],
   "functions": {
     "api/garimpo.mjs": { "maxDuration": 300, "includeFiles": "supabase/supabase-ca.crt" }
   },

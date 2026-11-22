@@ -189,6 +189,18 @@ describe("API do painel", () => {
     expect(search.searchParams.has("publishedAfter")).toBe(false);
   });
 
+  it("cron da base atualiza os canais vencidos e exige o segredo", async () => {
+    const v1 = vid("Vídeo da base", 4, 5000);
+    fake = fakeYouTube({ channels: [ch("q", "Base Q", 2000, 100, [v1])] });
+    await db.query("insert into channels (channel_id, title, status) values ($1, 'Base Q', 'active')", [id("q")]);
+    expect((await get("/api/cron/refresh")).status).toBe(401);
+    const res = await app.request("/api/cron/refresh", { headers: { authorization: "Bearer test-radar" } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ due: 1, attempted: 1, refreshed: 1, quotaExhausted: false });
+    const again = await app.request("/api/cron/refresh", { headers: { authorization: "Bearer test-radar" } });
+    expect(await again.json()).toMatchObject({ due: 0, refreshed: 0 });
+  });
+
   it("coleta recomendações no cron autenticado, respeita o limite e roda uma vez por dia", async () => {
     const pt = { ...vid("Como jogar hoje", 2, 40000), audioLanguage: "pt-BR", categoryId: "20" };
     const en = { ...vid("How to play today", 3, 90000), audioLanguage: "en-US", categoryId: "20" };
