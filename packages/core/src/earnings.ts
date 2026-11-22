@@ -19,9 +19,9 @@ export interface RpmRange {
 export type MonthlyViewsSource = "measured-30d" | "projected-7d" | "recent-uploads";
 
 export const MONTHLY_VIEWS_SOURCE_LABEL: Record<MonthlyViewsSource, string> = {
-  "measured-30d": "views ganhas nos últimos 30 dias (medido)",
-  "projected-7d": "views dos últimos 7 dias projetadas para 30",
-  "recent-uploads": "soma das views dos vídeos publicados nos últimos 30 dias (mínimo)",
+  "measured-30d": "medidas nos últimos 30 dias",
+  "projected-7d": "últimos 7 dias projetados para 30",
+  "recent-uploads": "soma dos vídeos publicados nos últimos 30 dias, um mínimo",
 };
 
 export interface MonthlyViews {
