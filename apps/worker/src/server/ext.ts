@@ -1,4 +1,5 @@
 import {
+  rulesRpm,
   EXT_FEATURE_IDS,
   isShort,
   normalizeExtFeatures,
@@ -297,7 +298,7 @@ export function registerExtensionRoutes(app: Hono, deps: ExtDeps) {
         }
       }
     }
-    if (!channelId) return c.json({ tracked: false, channelId: null, card: null, folders: [], panelUrl: null } satisfies ExtChannelResponse);
+    if (!channelId) return c.json({ tracked: false, channelId: null, card: null, folders: [], panelUrl: null, rpm: rulesRpm(rules) } satisfies ExtChannelResponse);
 
     const row = await channelRow(db, channelId);
     const face = row ? (await currentChannelAssessments(db,channelId)).find(a=>a.facet==="faceless") : null;
@@ -309,6 +310,7 @@ export function registerExtensionRoutes(app: Hono, deps: ExtDeps) {
       channelId,
       card,
       earnings,
+      rpm: earnings?.estimate?.rpm ?? rulesRpm(rules),
       folders: folders.map((f) => ({ id: f.id, name: f.name, member: member.has(f.id) })),
       panelUrl: row ? `/#/canal/${channelId}` : null,
       assessment: face ? {status:face.status,method:face.method,model:face.model,confidence:face.confidence,assessedAt:face.assessedAt} : null,

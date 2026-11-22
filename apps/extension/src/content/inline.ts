@@ -4,6 +4,8 @@
  * guarda onde deve ficar e é recolocada se sumir.
  */
 import { state, sleep } from "./state";
+import { recordAnchor } from "../shared/health";
+import { pageKind } from "../shared/parse";
 
 interface Target {
   parent: Element;
@@ -33,7 +35,17 @@ export function mount(node: HTMLElement, find: () => Target | null): boolean {
   node.dataset.grmInline = "1";
   const m = { node, find, token: state.navToken };
   mounted.push(m);
-  return place(m);
+  const ok = place(m);
+  // Dá tempo ao YouTube de montar a página; depois registra se o ponto de encaixe existe.
+  if (node.id) {
+    const token = state.navToken;
+    const page = pageKind(location.href);
+    if (ok) void recordAnchor(node.id, true, page).catch(() => undefined);
+    else setTimeout(() => {
+      if (token === state.navToken && !state.dead) void recordAnchor(node.id, find() !== null, page).catch(() => undefined);
+    }, 8000);
+  }
+  return ok;
 }
 
 /** Recoloca as peças da página atual que o YouTube tirou do lugar. */

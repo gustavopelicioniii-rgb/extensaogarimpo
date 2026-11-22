@@ -5,6 +5,8 @@ import {
   MONTHLY_VIEWS_SOURCE_LABEL,
   watchLengthSec,
   type ChannelEarnings,
+  type ExtChannelResponse,
+  type RpmRange,
 } from "@minerador/core";
 import { fmtC } from "../shared/parse";
 import { api, state } from "./state";
@@ -142,4 +144,41 @@ async function queueTick() {
 
 export function startMonetizationQueue() {
   setInterval(() => void queueTick().catch(() => undefined), 5_000);
+}
+
+/* ---------------- vídeo aberto ---------------- */
+
+/**
+ * "Ganhos deste vídeo": views ÷ 1.000 × RPM do canal (Short ou longo) e, para vídeos longos,
+ * se a página (sem login) traz anúncios programados.
+ */
+export function videoEarningsBlock(videoId: string, views: number | null, isShort: boolean, ch: ExtChannelResponse | null) {
+  const rpm: RpmRange | undefined = ch?.rpm;
+  const root = h("div", { class: "grm-earn grm-earn-video" });
+  const verdict = ch?.earnings?.monetization.status ?? ch?.card?.monetization ?? "unknown";
+  const range = rpm && views !== null ? [views / 1000 * (isShort ? rpm.shortMin : rpm.longMin), views / 1000 * (isShort ? rpm.shortMax : rpm.longMax)] as const : null;
+  const adsLine = h("span", { class: "grm-earn-status" }, isShort ? "Anúncios de Shorts não aparecem na página" : "Conferindo anúncios…");
+  root.append(
+    h("div", { class: "grm-earn-row" },
+      adsLine,
+      range
+        ? h("span", { class: "grm-earn-val", title: `${fmtC(views)} views × RPM ${usd(isShort ? rpm!.shortMin : rpm!.longMin)}–${usd(isShort ? rpm!.shortMax : rpm!.longMax)} (${isShort ? "Shorts" : "longos"}). Ganho acumulado desde a publicação; estimativa, não dado oficial.` },
+            h("b", {}, `${usd(Math.round(range[0] * 100) / 100)} – ${usd(Math.round(range[1] * 100) / 100)}`),
+            h("small", {}, verdict === "likely" ? " estimado no total" : " no total, se monetizado"))
+        : h("span", { class: "grm-earn-val" }, h("small", {}, "Sem views ou RPM para estimar")),
+    ),
+    h("p", { class: "grm-note" }, `Canal: ${MONETIZATION_LABEL[verdict].toLowerCase()}. Ganho acumulado desde a publicação.`),
+  );
+  if (!isShort) {
+    const token = state.navToken;
+    void anonymousPage(`https://www.youtube.com/watch?v=${videoId}`)
+      .then((html) => {
+        if (token !== state.navToken) return;
+        const ads = adsFromWatchHtml(html);
+        adsLine.textContent = ads === null ? "Não deu para conferir anúncios" : ads ? "Vídeo com anúncios" : "Sem anúncios neste vídeo";
+        adsLine.className = `grm-earn-status ${ads ? "ok" : ads === false ? "off" : ""}`;
+      })
+      .catch(() => { adsLine.textContent = "Não deu para conferir anúncios"; });
+  }
+  return root;
 }

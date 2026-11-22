@@ -178,7 +178,7 @@ export function ChannelPage({ id }: { id: string }) {
           <AnalysisMetric icon="trend" label="Visualizações · 30 dias" value={fmtSigned(c.viewsGrowth30d)} detail={c.viewsGrowth30d == null ? "Histórico insuficiente" : "Variação registrada"} />
           <AnalysisMetric icon="user" label="Inscritos · 30 dias" value={fmtSigned(c.subsGrowth30d)} detail={c.subsGrowth30d == null ? "Histórico insuficiente" : "Variação registrada"} />
           <AnalysisMetric icon="play" label="Vídeos publicados · 30 dias" value={fmt(c.uploadsLast30d)} />
-          <AnalysisMetric icon="bolt" label="Mediana de vídeos longos" value={fmtC(c.medianViewsLong)} />
+          <AnalysisMetric icon="bolt" label="Mediana de vídeos longos" value={fmtC(c.medianViewsLong)} detail={c.medianViewsShort != null ? `Shorts: ${fmtC(c.medianViewsShort)} de mediana` : "Sem Shorts suficientes para mediana"} />
         </div>
         <EarningsCard earnings={data.earnings} />
         <div className="analysis-middle">

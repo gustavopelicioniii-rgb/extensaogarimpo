@@ -1,3 +1,4 @@
+import { ANCHOR_LABELS, failing, HEALTH_KEY, readHealth } from "./shared/health";
 import { EXT_FEATURES, isSoonFeature, type ExtFeatureFlags, type ExtFeatureId } from "@minerador/core";
 import type { ApiResult } from "./shared/messages";
 import { CLOUD_SERVER, defaultFeatures, loadSettings, normalizeServerUrl, saveSettings } from "./shared/settings";
@@ -119,7 +120,30 @@ async function renderFeatures() {
   const later = EXT_FEATURES.filter((f) => isSoonFeature(f));
   soon.replaceChildren(...later.map((f) => featureItem(f, features)));
   $("soonTitle").textContent = `Em breve (${later.length})`;
+  ($("soonTitle").parentElement as HTMLElement).hidden = later.length === 0;
   await renderCount();
+}
+
+/* ------------------------------------------------------------ diagnóstico */
+
+async function renderHealth() {
+  const health = await readHealth();
+  const entries = Object.entries(health).sort(([a], [b]) => (ANCHOR_LABELS[a] ?? a).localeCompare(ANCHOR_LABELS[b] ?? b));
+  const bad = failing(health);
+  const box = $("healthBox") as HTMLDetailsElement;
+  $("health-title").textContent = bad.length ? `Diagnóstico no YouTube · ${bad.length} com falha` : "Diagnóstico no YouTube";
+  if (bad.length) box.open = true;
+  $("healthNote").textContent = entries.length
+    ? bad.length
+      ? "O YouTube pode ter mudado a página. Atualize a aba; se continuar, avise para ajustar a extensão."
+      : "Todas as peças encontraram o lugar na última visita."
+    : "Abra um vídeo e um canal no YouTube para gerar o diagnóstico.";
+  $("healthList").replaceChildren(...entries.map(([id, st]) => {
+    const li = document.createElement("li");
+    li.textContent = `${st.ok ? "✓" : "✗"} ${ANCHOR_LABELS[id] ?? id} · ${new Date(st.at).toLocaleString("pt-BR")}`;
+    li.className = st.ok ? "" : "health-bad";
+    return li;
+  }));
 }
 
 /* ------------------------------------------------------------ início */
@@ -195,6 +219,8 @@ async function main() {
   });
 
   await renderFeatures();
+  await renderHealth();
+  $("healthReset").addEventListener("click", () => void chrome.storage.local.remove(HEALTH_KEY).then(renderHealth));
   if (await checkServer()) {
     if (await pullFeatures()) {
       await renderFeatures();

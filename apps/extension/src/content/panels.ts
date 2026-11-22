@@ -11,7 +11,7 @@ import { clearInline, closePopover, mount, popover, waitFor } from "./inline";
 import { clearSimilarChannels, openSimilarChannels } from "./similar-channels";
 import {openComments} from "./comments-tools";
 import {downloadMetricCard,sponsorshipEvidence,timelineTools} from "./video-tools";
-import { earningsBlock } from "./monetization";
+import { earningsBlock, videoEarningsBlock } from "./monetization";
 
 const RARITY: Record<string, [string, string]> = { lendario: ["legend", "Lendário"], epico: ["epico", "Épico"], raro: ["raro", "Raro"] };
 
@@ -313,6 +313,7 @@ export async function renderWatchPanel(videoId: string) {
       { class: "grm-vbody" },
       state.quotaExhausted ? h("p", { class: "grm-note" }, "Cota do YouTube atingida. Exibindo os dados disponíveis; salvar referências continua funcionando.") : null,
       stats,
+      f.monetization ? videoEarningsBlock(videoId, views, isShort, ch?.ok ? ch.data : null) : null,
       thumbRow,
       tools,
       f.timelineTools ? timelineTools(videoId, isShort) : null,
@@ -492,7 +493,7 @@ function quickCard(channelId: string, card: ChannelCard, assessment: ExtChannelR
       { class: "grm-qgrid" },
       metric("Views ganhas", card.viewsGrowth7d === null ? "—" : `${card.viewsGrowth7d >= 0 ? "+" : ""}${fmtN(card.viewsGrowth7d)}`, { period: "7 dias", delta: viewsDelta, hint: "Variação comparada à média semanal dos últimos 30 dias" }),
       metric("Inscritos", card.subsHidden ? "ocultos" : fmtC(card.subs), { period: "30 dias", delta: subsDelta, hint: "Variação de inscritos nos últimos 30 dias" }),
-      metric("Normal por vídeo", fmtC(card.medianViewsLong), { period: "mediana", hint: "Mediana de views dos vídeos longos recentes" }),
+      metric("Normal por vídeo", fmtC(card.medianViewsLong), { period: "longos", hint: "Mediana de views dos vídeos longos recentes", sub: card.medianViewsShort != null ? `Shorts: ${fmtC(card.medianViewsShort)}` : undefined }),
       metric("Maior outlier", x === null ? "—" : `${fmtX(x)}×`, { period: "30 dias", tone: tierOf(x), hint: "Views do melhor vídeo ÷ normal do canal" }),
       metric("Postagens", card.uploadsLast30d === null ? "—" : `${card.uploadsLast30d} vídeos`, { period: "30 dias", sub: card.ageDays === null ? undefined : `canal com ${Math.round(card.ageDays)} dias`, hint: card.ageSource === "first_video" ? "Idade contada desde o 1º vídeo" : "Idade contada desde a criação do canal" }),
     ),

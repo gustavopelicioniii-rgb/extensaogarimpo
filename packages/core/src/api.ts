@@ -1,6 +1,6 @@
 /** Formatos das respostas da API do painel (usados pelo servidor e pelo front-end). */
 import type { NicheAssessment, Rarity } from "./panel";
-import type { ChannelEarnings, MonetizationStatus } from "./earnings";
+import type { ChannelEarnings, MonetizationStatus, RpmRange } from "./earnings";
 
 export interface ChannelCard {
   channelId: string;
@@ -424,6 +424,8 @@ export interface ExtChannelResponse {
   panelUrl: string | null;
   assessment?: {status:string;method:string;model:string|null;confidence:number|null;assessedAt:string} | null;
   earnings?: ChannelEarnings | null;
+  /** RPM usado nas estimativas deste canal (do nicho ou o padrão), mesmo fora da base. */
+  rpm?: RpmRange;
 }
 
 export interface ExtLibraryStatus {
