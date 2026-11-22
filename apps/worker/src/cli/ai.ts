@@ -1,5 +1,5 @@
 import { DAY_MS } from "@minerador/core";
-import {aiConfigured} from "../ai/openrouter";
+import {aiConfigured,aiProvider} from "../ai/openrouter";
 import { aiUsageSince, channelsForReview, channelsToClassify, listMolds, setFacelessManual } from "../db/ai-repo";
 import type { Db } from "../db/client";
 import { findNiche } from "../db/discovery-repo";
@@ -58,8 +58,11 @@ export async function aiCommand(db: Db, aiFactory: () => Promise<AiContext>, res
         console.log("Nenhum canal para classificar (use --force para refazer).");
         return;
       }
+      // Modelo local não tem limite diário: o --limit pedido no terminal vale por inteiro.
+      // No OpenRouter gratuito o teto do lote continua protegendo a cota grátis.
+      const run = aiProvider() === "ollama" ? { ...ctx, rules: { ...ctx.rules, aiMaxChannelsPerRun: Math.max(ctx.rules.aiMaxChannelsPerRun, ids.length) } } : ctx;
       console.log(`Classificando ${ids.length} canais com ${ctx.llm.model}…`);
-      printClassify(await classifyChannels(ctx, ids));
+      printClassify(await classifyChannels(run, ids));
       return;
     }
     case "titles": {
