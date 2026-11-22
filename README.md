@@ -326,6 +326,27 @@ A renderização em nuvem ainda exige conectar e validar um worker e o envio de 
 OAuth e fontes proprietárias continuam necessários para os serviços correspondentes; não há dados
 financeiros inventados. O painel informa as dependências. Consulte [o guia do fluxo](docs/guides/pesquisa-e-estudo.md).
 
+## IA local com Ollama (grátis, sem limite diário)
+
+Com o [Ollama](https://ollama.com) instalado e o modelo baixado (`ollama pull gemma3:4b`), defina no `.env`
+`AI_PROVIDER=ollama` (e, se quiser, `OLLAMA_MODEL`). A classificação, os moldes de título e o roteiro do Estúdio
+passam a rodar neste computador. O avatar e as capas vão juntos numa grade (FFmpeg) para economizar tempo: num
+processador comum, cada canal leva de 1 a 2 minutos. Para a base inteira, deixe rodando
+`npm run worker -- ai classify --limit 2000`. Rosto é hipótese pelas capas; confiança baixa vai para revisão.
+A nuvem (Vercel) não alcança o Ollama: a classificação local grava no mesmo banco.
+
+## Alertas e resumo semanal
+
+O ciclo automático (`serve --scheduler`) e o cron diário da nuvem (`/api/cron/refresh`) procuram vídeos de canais
+salvos acima de `alertMinOutlier` (5×) publicados nos últimos `alertMaxAgeDays` dias e montam um resumo da base uma
+vez por semana. Os alertas aparecem no sino do painel e em **Configurações → Preferências e alertas**. Para receber
+no celular, defina `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` ou `ALERT_WEBHOOK_URL` (Discord/Slack) no servidor.
+
+## Coleta diária na nuvem
+
+Além do Radar (`/api/cron/radar`, 9h UTC), o cron `/api/cron/refresh` (6h UTC) atualiza os canais vencidos da base
+em blocos de 25 por até ~4 minutos, para que as métricas de 7 e 30 dias (e a estimativa de ganhos) fiquem medidas.
+
 ## OpenRouter gratuito
 
 **Configurações → IA e modelos** permite classificar canais, analisar títulos e escrever roteiros
