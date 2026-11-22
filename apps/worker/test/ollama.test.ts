@@ -38,6 +38,16 @@ describe("Ollama (modelo local)", () => {
     await expect(new OllamaLlm({ fetchImpl: missing, host: "http://127.0.0.1:1" }).completeJson(req([{ type: "text", text: "x" }]))).rejects.toBeInstanceOf(LlmAuthError);
   });
 
+  it("tenta de novo em erro 500 e, se insistir, falha só o pedido", async () => {
+    let calls = 0;
+    const flaky = (async () => (++calls < 3 ? new Response("boom", { status: 500 }) : Response.json({ message: { content: '{"ok":true}' } }))) as unknown as typeof fetch;
+    const llm = new OllamaLlm({ fetchImpl: flaky, host: "http://127.0.0.1:1", sleep: async () => undefined });
+    expect((await llm.completeJson(req([{ type: "text", text: "x" }]))).data).toEqual({ ok: true });
+    expect(calls).toBe(3);
+    const always = (async () => new Response("boom", { status: 500 })) as unknown as typeof fetch;
+    await expect(new OllamaLlm({ fetchImpl: always, host: "http://127.0.0.1:1", sleep: async () => undefined }).completeJson(req([{ type: "text", text: "x" }]))).rejects.toBeInstanceOf(LlmOutputError);
+  });
+
   it("só aceita servidor do Ollama neste computador e é tratado como grátis", () => {
     expect(ollamaHost({ OLLAMA_HOST: "localhost:11434" })).toBe("http://localhost:11434");
     expect(() => ollamaHost({ OLLAMA_HOST: "http://192.168.0.5:11434" })).toThrow(LlmAuthError);

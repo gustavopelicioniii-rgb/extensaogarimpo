@@ -59,11 +59,13 @@ export class OllamaLlm implements Llm {
   readonly model: string;
   private readonly host: string;
   private readonly fetcher: typeof fetch;
+  private readonly sleep: (ms: number) => Promise<void>;
 
-  constructor(opts: { model?: string; host?: string; fetchImpl?: typeof fetch } = {}) {
+  constructor(opts: { model?: string; host?: string; fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void> } = {}) {
     this.model = opts.model?.trim() || DEFAULT_OLLAMA_MODEL;
     this.host = opts.host ?? ollamaHost();
     this.fetcher = opts.fetchImpl ?? fetch;
+    this.sleep = opts.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   private async imageBase64(url: string): Promise<string> {
@@ -96,26 +98,33 @@ export class OllamaLlm implements Llm {
         texts.push(`(As ${images.length} imagens acima foram juntadas numa única grade, da esquerda para a direita e de cima para baixo, na mesma ordem.)`);
       }
     }
-    let res: Response;
-    try {
-      res = await this.fetcher(`${this.host}/api/chat`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        signal: AbortSignal.timeout(600_000),
-        body: JSON.stringify({
-          model: this.model,
-          stream: false,
-          format: req.jsonSchema,
-          options: { temperature: 0, num_predict: Math.min(req.maxTokens ?? 2000, 4000) },
-          messages: [
-            { role: "system", content: req.system },
-            { role: "user", content: texts.join("\n\n"), ...(sent.length ? { images: sent } : {}) },
-          ],
-        }),
-      });
-    } catch {
-      throw new LlmAuthError(`O Ollama não respondeu em ${this.host}. Abra o Ollama e confira se o modelo ${this.model} foi baixado.`);
+    const payload = JSON.stringify({
+      model: this.model,
+      stream: false,
+      format: req.jsonSchema,
+      options: { temperature: 0, num_predict: Math.min(req.maxTokens ?? 2000, 4000) },
+      messages: [
+        { role: "system", content: req.system },
+        { role: "user", content: texts.join("\n\n"), ...(sent.length ? { images: sent } : {}) },
+      ],
+    });
+    // Erro 5xx do Ollama costuma ser passageiro (memória, pedido simultâneo): tenta de novo e, se insistir,
+    // falha só este pedido (LlmOutputError), sem derrubar o lote inteiro.
+    let res: Response | null = null;
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        res = await this.fetcher(`${this.host}/api/chat`, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(600_000), body: payload });
+      } catch {
+        throw new LlmAuthError(`O Ollama não respondeu em ${this.host}. Abra o Ollama e confira se o modelo ${this.model} foi baixado.`);
+      }
+      if (res.status < 500) break;
+      lastStatus = res.status;
+      await res.text().catch(() => "");
+      res = null;
+      if (attempt < 2) await this.sleep(5_000 * (attempt + 1));
     }
+    if (!res) throw new LlmOutputError(`O Ollama falhou neste pedido (HTTP ${lastStatus}) mesmo depois de tentar de novo.`, null);
     if (res.status === 404) throw new LlmAuthError(`Modelo ${this.model} não encontrado no Ollama. Rode: ollama pull ${this.model}`);
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
