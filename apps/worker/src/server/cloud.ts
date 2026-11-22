@@ -13,6 +13,7 @@ import { QuotaManager } from "../youtube/quota";
 import { createApp } from "./app";
 import { TaskManager } from "./tasks";
 import { handleMcpRequest } from "../mcp/remote";
+import { mcpChallenge, oauthSecret, registerOAuthRoutes, verifyAccessToken } from "../mcp/oauth";
 
 export async function cloudApp() {
   const config = loadConfig(process.env);
@@ -75,10 +76,18 @@ export async function cloudApp() {
   };
   const { Hono } = await import("hono");
   const app = new Hono();
+  // OAuth para clientes que exigem login (ChatGPT): a senha do painel autoriza o acesso de leitura.
+  const secret = oauthSecret();
+  if (secret) registerOAuthRoutes(app, { secret, password });
   app.use("/mcp", async (c, next) => {
-    const actual = Buffer.from(c.req.header("authorization") ?? "");
-    if (!mcpAuthorization || actual.length !== mcpAuthorization.length || !timingSafeEqual(actual, mcpAuthorization)) {
-      return c.text("Token MCP necessário.", 401, { "WWW-Authenticate": "Bearer", "Cache-Control": "no-store" });
+    const header = c.req.header("authorization") ?? "";
+    const actual = Buffer.from(header);
+    const staticOk = Boolean(mcpAuthorization && actual.length === mcpAuthorization.length && timingSafeEqual(actual, mcpAuthorization));
+    const bearer = header.match(/^Bearer ([\w.-]{1,8192})$/i)?.[1];
+    const origin = new URL(c.req.url).origin;
+    const oauthOk = !staticOk && Boolean(secret && bearer && (await verifyAccessToken(bearer, secret!, origin)));
+    if (!staticOk && !oauthOk) {
+      return c.text("Token MCP necessário.", 401, { "WWW-Authenticate": secret ? mcpChallenge(origin, bearer ? "invalid_token" : undefined) : "Bearer", "Cache-Control": "no-store" });
     }
     if (c.req.header("origin") && c.req.header("origin") !== new URL(c.req.url).origin) return c.text("Origem não permitida.", 403);
     c.header("Cache-Control", "no-store");

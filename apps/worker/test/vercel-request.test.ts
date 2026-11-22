@@ -12,3 +12,8 @@ it("trata MCP e deixa requisições sem rewrite intactas",()=>{
  expect(new URL(restoreVercelRequest(new Request("https://example.com/api/garimpo?__garimpo_path=%2Fmcp")).url).pathname).toBe("/mcp");
  const original=new Request("http://localhost/api/research/videos?days=60");expect(restoreVercelRequest(original)).toBe(original);
 });
+it("encaminha descoberta e endpoints do OAuth sem prefixo /api",()=>{
+ expect(new URL(restoreVercelRequest(new Request("https://example.com/api/garimpo?__garimpo_path=%2F.well-known%2Foauth-protected-resource%2Fmcp")).url).pathname).toBe("/.well-known/oauth-protected-resource/mcp");
+ expect(new URL(restoreVercelRequest(new Request("https://example.com/api/garimpo?__garimpo_path=%2Foauth%2Ftoken")).url).pathname).toBe("/oauth/token");
+ expect(new URL(restoreVercelRequest(new Request("https://example.com/api/garimpo?__garimpo_path=%2F..%2Fetc")).url).pathname).toBe("/api/etc");
+});

@@ -155,9 +155,13 @@ function Integrations() {
     <div className="settings-grid">
       <section className="panel settings-card">
         <h2>ChatGPT</h2>
-        <p>Crie um Secure MCP Tunnel na plataforma OpenAI. Configure o túnel com o comando abaixo e selecione o túnel em <b>Plugins → Add custom MCP server</b> no ChatGPT.</p>
-        <CopyCode value={command} label="Copiar comando MCP" />
-        <a className="btn" href={chatgptDocs} target="_blank" rel="noreferrer">Configurar túnel privado ↗</a>
+        <p>Pela nuvem, sem túnel: no ChatGPT, adicione um servidor MCP personalizado com a URL abaixo e autenticação <b>OAuth</b>. O ChatGPT abre uma página do Garimpo; digite a senha do painel para permitir o acesso de leitura.</p>
+        <CopyCode value={garimpoMcpUrl} label="Copiar URL do MCP" />
+        <details><summary>Alternativa: túnel privado para o servidor local</summary>
+          <p>Crie um Secure MCP Tunnel na plataforma OpenAI com o comando abaixo e selecione o túnel no ChatGPT.</p>
+          <CopyCode value={command} label="Copiar comando MCP" />
+          <a className="btn" href={chatgptDocs} target="_blank" rel="noreferrer">Configurar túnel privado ↗</a>
+        </details>
       </section>
       <section className="panel settings-card">
         <h2>Claude Desktop</h2>
