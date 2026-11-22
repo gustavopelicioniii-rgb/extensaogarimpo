@@ -131,6 +131,10 @@ async function main() {
         kind: (["card", "image", "video", "card"] as const)[i]!,
         media: i === 1 ? upload("foto.png", "image", 600, 800, null) : i === 2 ? upload("clip.mp4", "video", 640, 360, 3) : null,
         durationSec: seconds + 0.3, durationSource: "audio", audio: { file: audio, durationSec: seconds, key },
+        // Exercita os recursos de edição: transição, filtro, texto por cima e animação escolhida.
+        ...(i === 1 ? { transition: "wipe" as const, filter: "bw" as const, motion: "pan-left" as const, overlay: { text: "Faixa de teste", style: "lower" as const } } : {}),
+        ...(i === 2 ? { transition: "slide-left" as const, filter: "warm" as const, overlay: { text: "Inscreva-se", style: "cta" as const } } : {}),
+        ...(i === 3 ? { transition: "zoom" as const } : {}),
       };
     });
     await updateProject(db, project.id, { scenes });
