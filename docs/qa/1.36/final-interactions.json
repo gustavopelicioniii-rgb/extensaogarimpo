@@ -1,0 +1,10 @@
+{
+  "date": "2026-11-18T14:53:41.942Z",
+  "checks": [
+    "Erro 429 com botão liberado",
+    "Descoberta externa de canais: payload e resultado",
+    "Backend final ativo",
+    "Sem erros JavaScript"
+  ],
+  "errors": []
+}

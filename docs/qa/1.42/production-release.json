@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-19T00:55:14.070Z",
+  "deployment": "dpl_DWWKRJGGuqV2QG5JnngwA34stcSR",
+  "state": "READY",
+  "zip": {
+    "http": 200,
+    "type": "application/zip",
+    "bytes": 195434,
+    "sha256": "ee0daf31cfc27a53f53f4d0fd19fb2ab9311593d663a13ea1acee023781e93b6",
+    "matchesLocal": true,
+    "secretMatches": false
+  },
+  "extensionApi": 2,
+  "features": [
+    "library",
+    "audio-metadata",
+    "provenance"
+  ],
+  "freeAiPreserved": true
+}

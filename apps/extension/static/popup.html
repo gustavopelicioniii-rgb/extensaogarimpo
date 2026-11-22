@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Garimpo</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="popup.css"></head>
+<body>
+<header>
+  <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1631a9"/><path d="M10 9.5v13l11-6.5z" fill="#fff"/><path d="M21 9l3-3" stroke="#7cf29a" stroke-width="2.6" stroke-linecap="round"/></svg>
+  <div class="brand"><b>garimpo</b><span>Pesquisa e análise no YouTube</span></div>
+  <small id="version">0.5.0</small>
+  <a class="icon-btn" id="open" href="#" target="_blank" rel="noreferrer" title="Abrir painel" aria-label="Abrir painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9M18 14v6H4V6h6"/></svg></a>
+</header>
+<main>
+  <section class="card" aria-label="Conexão">
+    <div class="status" role="status" aria-live="polite" aria-atomic="true"><span class="dot" id="dot"></span><span id="status">Verificando conexão…</span></div>
+    <details id="connectionBox">
+      <summary>Conexão com o painel</summary>
+      <form id="connection">
+        <label for="serverMode">Conectar ao</label>
+        <select id="serverMode"><option value="cloud">Site oficial · funciona sem seu PC</option><option value="local">Servidor local · neste computador</option></select>
+        <label class="server" id="localServer" hidden>Endereço local<input id="serverUrl" spellcheck="false" placeholder="http://127.0.0.1:5177"></label>
+        <label class="server" id="credentials">Senha do painel<input type="password" id="cloudPassword" autocomplete="current-password" placeholder="Preencha para conectar ou trocar a senha"></label>
+        <button class="btn primary" id="connect" type="submit">Salvar e conectar</button>
+        <button class="link" id="reconnect" type="button">Verificar conexão novamente</button>
+      </form>
+    </details>
+  </section>
+
+  <nav class="tools" aria-label="Ferramentas do Garimpo">
+    <a id="tool-niche" href="#" target="_blank" rel="noreferrer"><span>🎯</span>Localizador de Nicho</a>
+    <a id="tool-search" href="#" target="_blank" rel="noreferrer"><span>🔎</span>Pesquisa</a>
+    <a id="tool-library" href="#" target="_blank" rel="noreferrer"><span>🔖</span>Arquivo de referência</a>
+    <a id="tool-tester" href="#" target="_blank" rel="noreferrer"><span>🖼️</span>Testador de miniaturas</a>
+    <a id="tool-studio" href="#" target="_blank" rel="noreferrer"><span>🎬</span>Estúdio de vídeo</a>
+    <a id="tool-settings" href="#" target="_blank" rel="noreferrer"><span>⚙️</span>Configurações</a>
+  </nav>
+
+  <section aria-labelledby="features-title">
+    <div class="features-head">
+      <h2 id="features-title">Recursos</h2>
+      <span id="featureCount"></span>
+      <button class="link" id="resetAll" type="button">Redefinir tudo</button>
+    </div>
+    <input id="featureSearch" type="search" placeholder="Buscar recurso…" aria-label="Buscar recurso">
+    <p class="sync" id="sync" role="status" aria-live="polite"></p>
+    <ul id="features" class="features"></ul>
+    <details class="soon"><summary id="soonTitle">Em breve</summary><ul id="soonList" class="features"></ul></details>
+  </section>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

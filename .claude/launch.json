@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "painel",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "apps/worker/src/cli.ts",
+        "serve",
+        "--port",
+        "5177"
+      ],
+      "port": 5177
+    }
+  ]
+}

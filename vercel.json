@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "apps/web/dist",
+  "crons": [{ "path": "/api/cron/radar", "schedule": "0 9 * * *" }],
+  "functions": {
+    "api/garimpo.mjs": { "maxDuration": 300, "includeFiles": "supabase/supabase-ca.crt" }
+  },
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api/garimpo?__garimpo_path=/mcp" },
+    { "source": "/api/:path*", "destination": "/api/garimpo?__garimpo_path=:path*" }
+  ]
+}

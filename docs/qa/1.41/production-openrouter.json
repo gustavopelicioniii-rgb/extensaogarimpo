@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-18T23:58:26.945Z",
+  "base": "https://garimpo-youtube-hazel.vercel.app",
+  "checks": [
+    "Catálogo exclusivamente gratuito",
+    "Geração paga bloqueada",
+    "Configuração gratuita salva na interface",
+    "Configurações em desktop e celular sem overflow",
+    "Estúdio acessível"
+  ],
+  "errors": [],
+  "settings": {
+    "model": "inclusionai/ling-3.2-flash:free",
+    "dailyLimit": 40,
+    "batchLimit": 3
+  },
+  "quota": {
+    "day": "2026-11-18",
+    "used": 6,
+    "limit": 40,
+    "remaining": 34,
+    "blocked": false,
+    "scope": "garimpo-local",
+    "reset": "00:00 UTC"
+  },
+  "models": 15
+}

@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "migração para claro preserva preferências",
+    "busca preserva alemão, 60 dias, vídeos longos e feedback de carregamento; API externa simulada",
+    "trocar abas preserva filtros de canais",
+    "18 estilos acessíveis sob demanda",
+    "abas contextuais mantêm área Criar conteúdo ativa",
+    "escolha explícita de tema persiste após recarga",
+    "menu móvel abre, fecha ao navegar e dá acesso a configurações"
+  ],
+  "errors": []
+}

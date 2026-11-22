@@ -1,0 +1,19 @@
+{
+  "referenceDate": "2026-11-18",
+  "timezone": "America/Sao_Paulo",
+  "canvas": "C:/Users/empre/.cursor/projects/C-Users-empre-Documents-Codex-2026-11-14-fa-a-uma-busca-por-mais/canvases/diagnostico-Nexlev-Garimpo.canvas.tsx",
+  "checks": [
+    "42 capacidades com IDs únicos e caminhos de código existentes",
+    "56 páginas oficiais indexadas",
+    "GETs de produção: overview, pesquisa faceless/inglês e status do Estúdio",
+    "Navegação pública e capturas de demonstrações oficiais",
+    "Canvas compilado sem erros de TypeScript",
+    "Sem alterações no runtime, deploy, contratação ou chamadas pagas"
+  ],
+  "limitations": [
+    "Sessão autenticada do Nexlev não controlável por falha de inicialização da ferramenta",
+    "Não foram executadas buscas autenticadas ou funções pagas do Nexlev",
+    "Contratos/documentação e imagens históricas não equivalem à inspeção da conta atual",
+    "Sem acesso a modelos internos, dados proprietários ou precisão das estimativas do fornecedor"
+  ]
+}

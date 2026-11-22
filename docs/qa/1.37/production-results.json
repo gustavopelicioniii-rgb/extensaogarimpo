@@ -1,0 +1,14 @@
+{
+  "url": "https://garimpo-youtube-hazel.vercel.app",
+  "deployment": "dpl_3ep6pw5v9n3s6TZVhM4P9kvNZo2A",
+  "state": "READY",
+  "date": "2026-11-18T18:06:25.567Z",
+  "checks": [
+    "Homepage com bundle novo",
+    "APIs de pesquisa, ranking, buscas salvas, palavras-chave e produção HTTP 200",
+    "Atalhos, seleção e comparação no navegador",
+    "Mobile 375 px sem overflow",
+    "Sem erros JavaScript"
+  ],
+  "errors": []
+}

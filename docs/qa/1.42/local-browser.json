@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-19T00:46:29.290Z",
+  "base": "http://127.0.0.1:5194",
+  "mode": "scripts reais em fixture controlada com API real; não é teste da instalação do Chrome",
+  "checks": [
+    "Salvar vídeo e coleção no Supabase com confirmação",
+    "Projeto e comparação preservam referência",
+    "Popup compacto: conexão, navegação e ajustes recolhidos",
+    "Alternância explícita entre site oficial e local"
+  ],
+  "errors": [],
+  "videoId": "lKWsJYesCqg"
+}

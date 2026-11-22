@@ -1,0 +1,30 @@
+import type { VideoCard } from "@minerador/core";
+import { Icon } from "../Icon";
+import type { Route } from "../lib";
+export const FILTER_DEFAULTS={days:"90",language:"",country:"",minViews:"",minPace:"",minOutlier:"",minSubs:"",maxSubs:"",maxAge:"",faceless:"",sort:"opportunity",gems:"",unknown:"",minVideos:"1"};
+export function researchFilters(route:Route){return Object.fromEntries(Object.entries(FILTER_DEFAULTS).map(([key,value])=>[key,route.params.get(key)??value])) as typeof FILTER_DEFAULTS;}
+export function localVideoMatch(video:VideoCard&{country?:string|null},f:typeof FILTER_DEFAULTS){
+ const minOutlier=Math.max(Number(f.minOutlier)||0,f.gems?5:0);
+ return (!f.minViews||(video.views!=null&&video.views>=Number(f.minViews)))&&(!f.minPace||((video.vph??video.vphLifetime)!=null&&(video.vph??video.vphLifetime)!>=Number(f.minPace)))
+ &&(!minOutlier||(video.outlier!=null&&video.outlier>=minOutlier))&&(!f.minSubs||(video.subs!=null&&video.subs>=Number(f.minSubs)))&&(!f.maxSubs||(video.subs!=null&&video.subs<=Number(f.maxSubs)))
+ &&(!f.faceless||video.isFaceless===(f.faceless==="1"))&&(!f.country||video.country===f.country);
+}
+export function ResearchFilters({filters:f,set,channels,external}:{filters:typeof FILTER_DEFAULTS;set:(patch:Record<string,string|null>)=>void;channels:boolean;external:boolean}){
+ const numeric=(key:keyof typeof FILTER_DEFAULTS,label:string)=> <label>{label}<input className="input" type="number" min={key==="maxAge"||key==="minVideos"?1:0} max={key==="minVideos"&&external?20:key==="minViews"&&external&&channels?1000000000:key==="maxAge"?3650:Number.MAX_SAFE_INTEGER} value={f[key]} placeholder="Sem limite" onChange={e=>set({[key]:e.target.value})}/></label>;
+ return <div className="research-filter-row" aria-label="Filtros da pesquisa">
+  {!channels&&<button type="button" className={`research-filter-chip${f.gems?" selected":""}`} aria-pressed={!!f.gems} title="Vídeos com outlier de pelo menos 5 vezes a mediana do canal" onClick={()=>set({gems:f.gems?"":"1"})}><Icon name="sparkle"/>Joias · 5×+</button>}
+  <details className="research-filter"><summary className={f.minViews?"selected":""}>Visualizações{f.minViews?` · ${Number(f.minViews).toLocaleString("pt-BR")}+`:""}</summary><div>{numeric("minViews",channels&&!external?"Mínimo de views do canal":"Mínimo de views do vídeo")}</div></details>
+  {!(channels&&external)&&<details className="research-filter"><summary className={f.minOutlier?"selected":""}>Outlier{f.minOutlier?` · ${f.minOutlier}×+`:""}</summary><div>{numeric("minOutlier","Mínimo de vezes acima da mediana")}</div></details>}
+  {!channels&&<details className="research-filter"><summary className={f.minPace?"selected":""}>Views/h{f.minPace?` · ${f.minPace}+`:""}</summary><div>{numeric("minPace","Ritmo mínimo por hora")}<small>Usa a média desde a publicação quando não há medições entre coletas.</small></div></details>}
+  <details className="research-filter"><summary className={f.minSubs||f.maxSubs?"selected":""}>Inscritos{f.minSubs||f.maxSubs?" · filtrado":""}</summary><div>{numeric("minSubs","Mínimo de inscritos")}{numeric("maxSubs","Máximo de inscritos")}</div></details>
+  <details className="research-filter"><summary>Publicado · {f.days} dias</summary><div><label>Período<select aria-label="Período" className="select" value={f.days} onChange={e=>set({days:e.target.value})}>{[1,7,30,60,90,180,365].map(day=><option key={day} value={day}>{day===1?"Últimas 24 horas":`Últimos ${day} dias`}</option>)}</select></label>{channels&&numeric("maxAge","Idade máxima do canal (dias)")}</div></details>
+  <details className="research-filter"><summary className={f.country?"selected":""}>{channels&&external?"Região":"País"}{f.country?` · ${f.country}`:" · todos"}</summary><div><label>{channels&&external?"Região da busca no YouTube":"País do canal"}<select aria-label={channels&&external?"Região da busca no YouTube":"País do canal"} className="select" value={f.country} onChange={e=>set({country:e.target.value})}><option value="">Todos os países</option>{[["BR","Brasil"],["US","Estados Unidos"],["GB","Reino Unido"],["CA","Canadá"],["DE","Alemanha"],["RU","Rússia"],["ES","Espanha"],["FR","França"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div></details>
+  <details className="research-filter"><summary className={f.language||f.faceless?"selected":""}>Mais filtros<Icon name="settings"/></summary><div><label>Idioma do áudio<select aria-label="Idioma do áudio" className="select" value={f.language} onChange={e=>set({language:e.target.value})}><option value="">Todos os idiomas</option>{[["pt","Português"],["en","Inglês"],["de","Alemão"],["ru","Russo"],["es","Espanhol"],["fr","Francês"],["it","Italiano"],["ja","Japonês"],["ko","Coreano"],["zh","Chinês"],["ar","Árabe"],["hi","Hindi"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+   {!(channels&&external)&&<label className="research-checkbox"><input type="checkbox" checked={!!f.faceless} onChange={e=>set({faceless:e.target.checked?"1":""})}/>Somente canais sem rosto</label>}
+   {channels&&numeric("minVideos","Quantidade mínima de vídeos")}
+   {external&&<label className="research-checkbox"><input type="checkbox" checked={!!f.unknown} onChange={e=>set({unknown:e.target.checked?"1":""})}/>Incluir idioma não identificado</label>}
+   <button className="btn sm" onClick={()=>set(Object.fromEntries(Object.entries(FILTER_DEFAULTS).map(([key,value])=>[key,value])))}>Limpar filtros</button>
+  </div></details>
+  <label className="research-sort"><Icon name="down"/><select aria-label="Classificar resultados" value={channels&&f.sort==="opportunity"?"outlier":f.sort} onChange={e=>set({sort:e.target.value})}>{!channels&&<option value="opportunity">Melhores oportunidades</option>}<option value="outlier">Maior outlier</option><option value="views">Mais visualizações</option>{!channels&&<option value="pace">Mais views/h</option>}<option value="subs">Mais inscritos</option><option value="recent">Mais recentes</option></select></label>
+ </div>;
+}

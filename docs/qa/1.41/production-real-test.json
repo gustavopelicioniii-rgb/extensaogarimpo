@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-18T23:57:02.231Z",
+  "deployment": "dpl_DAUU1hwo82TXE6SZBZcgGayqJ3qc",
+  "http": 503,
+  "result": {
+    "error": "Limite gratuito do OpenRouter atingido ou capacidade temporariamente indisponível. Tente depois; nenhum modelo pago será usado."
+  },
+  "before": {
+    "day": "2026-11-18",
+    "used": 4,
+    "limit": 40,
+    "remaining": 36,
+    "blocked": false,
+    "scope": "garimpo-local",
+    "reset": "00:00 UTC"
+  },
+  "after": {
+    "day": "2026-11-18",
+    "used": 5,
+    "limit": 40,
+    "remaining": 35,
+    "blocked": false,
+    "scope": "garimpo-local",
+    "reset": "00:00 UTC"
+  }
+}

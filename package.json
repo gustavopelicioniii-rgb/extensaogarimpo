@@ -1,0 +1,45 @@
+{
+  "name": "minerador-canais",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "worker": "tsx apps/worker/src/cli.ts",
+    "db:migrate": "tsx apps/worker/src/cli.ts migrate",
+    "db:import-cloud": "tsx apps/worker/src/db/import-cloud.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json && tsc --noEmit -p apps/extension/tsconfig.json && tsc --noEmit -p packages/video/tsconfig.json",
+    "lint": "eslint .",
+    "serve": "tsx apps/worker/src/cli.ts serve",
+    "mcp": "node --import tsx apps/worker/src/mcp/cli.ts",
+    "web:dev": "npm run dev -w @minerador/web",
+    "web:build": "npm run build -w @minerador/web",
+    "build:vercel": "npm run web:build && node scripts/build-vercel.mjs",
+    "ext:build": "npm run build -w @minerador/extension",
+    "studio:smoke": "tsx apps/worker/src/studio/smoke.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.14.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@vercel/functions": "^3.11.2"
+  },
+  "overrides": {
+    "zod": "^4.6.7"
+  }
+}

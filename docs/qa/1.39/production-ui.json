@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-18T20:13:03.452Z",
+  "base": "https://garimpo-youtube-hazel.vercel.app",
+  "quota": {
+    "day": "2026-11-18",
+    "used": 2463,
+    "limit": 10000,
+    "reserve": 500,
+    "available": 7037,
+    "exhausted": false,
+    "blockedByProvider": false,
+    "legacyUsed": 2463,
+    "search": {
+      "used": 24,
+      "limit": 100,
+      "reserve": 5,
+      "available": 71,
+      "exhausted": false,
+      "blockedByProvider": false,
+      "legacyUsed": 24
+    },
+    "estimateOnly": true,
+    "legacyAccounting": true
+  },
+  "checks": [
+    "Saldos e reservas separados",
+    "Aviso de estimativa e reset",
+    "Quatro regras configuráveis",
+    "Celular sem transbordamento",
+    "Nenhuma coleta externa iniciada",
+    "Sem erros JavaScript"
+  ],
+  "errors": [],
+  "external": []
+}

@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-18T23:21:24.298Z",
+  "base": "https://garimpo-youtube-hazel.vercel.app",
+  "checks": [
+    "/oportunidades desktop/celular",
+    "/cobertura desktop/celular",
+    "/biblioteca desktop/celular",
+    "/acompanhar desktop/celular",
+    "/comparar-canais desktop/celular",
+    "Intenção revisada e filtros aplicados",
+    "Comparação de dois canais no mesmo período",
+    "Notas e tags persistidas no Supabase",
+    "Coleção → briefing → projeto → roteiro persistidos",
+    "Histórico de variante com origem e briefing"
+  ],
+  "errors": [],
+  "externalCalls": 0
+}

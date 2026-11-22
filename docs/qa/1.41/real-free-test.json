@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-18T23:55:36.945Z",
+  "usage": [
+    {
+      "day": "2026-11-18",
+      "model": "inclusionai/ling-3.2-flash:free",
+      "requests": 1,
+      "input_tokens": "2370",
+      "output_tokens": "468",
+      "estimated_cost_usd": 0
+    },
+    {
+      "day": "2026-11-18",
+      "model": "liquid/lfm-3-1.7b:free",
+      "requests": 1,
+      "input_tokens": "36",
+      "output_tokens": "238",
+      "estimated_cost_usd": 0
+    }
+  ],
+  "channel": [
+    {
+      "channel_id": "UChpihrq2RRLyzgLtpcoMVbw",
+      "title": "Nissan Brasil",
+      "ai_model": "inclusionai/ling-3.2-flash:free",
+      "ai_classified_at": "2026-11-18T23:52:26.462Z",
+      "is_faceless": true,
+      "faceless_source": "ai"
+    }
+  ],
+  "evidence": [
+    {
+      "facet": "niche",
+      "status": "inferred",
+      "method": "thumbnails",
+      "model": "inclusionai/ling-3.2-flash:free",
+      "confidence": null
+    },
+    {
+      "facet": "faceless",
+      "status": "inferred",
+      "method": "thumbnails",
+      "model": "inclusionai/ling-3.2-flash:free",
+      "confidence": 0.95
+    }
+  ],
+  "key": {
+    "management": false,
+    "spendingLimitUsd": 0,
+    "freeDaily": {
+      "used": 2,
+      "limit": 50,
+      "remaining": 48
+    }
+  },
+  "paymentMade": false
+}

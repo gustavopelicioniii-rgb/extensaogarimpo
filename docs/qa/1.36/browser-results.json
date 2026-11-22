@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-18T14:54:37.117282+00:00",
+  "base": "http://127.0.0.1:5188",
+  "checks": [
+    "Seis abas com dados reais e capturas em desktop",
+    "Paginação real de 48 resultados sem repetição",
+    "Combinação de 60 dias, idioma e palavra-chave",
+    "Modal com seis ações, métricas, Escape e retorno de foco",
+    "Menu por teclado e fechamento ao clicar fora",
+    "Palavra-chave salva persiste após recarregar; exportação CSV baixada",
+    "Seis abas em 375 px sem overflow da página",
+    "Navegar e consultar a base não altera cota YouTube",
+    "Busca externa explícita, loading, paginação e deduplicação com provedor simulado",
+    "Salvar vídeo preserva views, duração e ritmo no banco; fixture removida",
+    "Título de referência externa chega à página de moldes",
+    "Erro 429 tratado e botão liberado para repetir",
+    "Payload da descoberta de canais respeita idioma, região, idade, inscritos, período e mínimo de vídeos",
+    "Resultado da descoberta de canais exibido na interface",
+    "Sem erros JavaScript nas interações verificadas"
+  ],
+  "notes": "Dados da base e persistência reais. Respostas externas de YouTube e execução da descoberta de canais simuladas no navegador para não gastar cota. Testes HTTP exercitam o servidor com YouTube falso. Nenhuma geração paga de IA foi executada.",
+  "errors": []
+}

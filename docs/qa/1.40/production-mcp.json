@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-18T23:57:03.915Z",
+  "tools": [
+    "garimpo_buscar_videos",
+    "garimpo_recomendacoes_modelagem",
+    "garimpo_buscar_canais",
+    "garimpo_detalhar_canal",
+    "garimpo_listar_colecoes",
+    "garimpo_listar_moldes",
+    "garimpo_oportunidades",
+    "garimpo_cobertura",
+    "garimpo_comparar_canais",
+    "garimpo_biblioteca",
+    "garimpo_acompanhamentos",
+    "garimpo_similares_por_texto"
+  ],
+  "scope": "read",
+  "coverageChannels": 172
+}

@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-18T23:55:06.537Z",
+  "base": "http://127.0.0.1:5191",
+  "checks": [
+    "Catálogo exclusivamente gratuito",
+    "Geração paga bloqueada",
+    "Configuração gratuita salva na interface",
+    "Configurações em desktop e celular sem overflow",
+    "Estúdio acessível"
+  ],
+  "errors": [],
+  "settings": {
+    "model": "openrouter/free",
+    "dailyLimit": 40,
+    "batchLimit": 3
+  },
+  "quota": {
+    "day": "2026-11-18",
+    "used": 4,
+    "limit": 40,
+    "remaining": 36,
+    "blocked": false,
+    "scope": "garimpo-local",
+    "reset": "00:00 UTC"
+  },
+  "models": 15
+}

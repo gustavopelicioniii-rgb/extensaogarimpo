@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-18T23:06:39.902Z",
+  "base": "http://127.0.0.1:5191",
+  "checks": [
+    {
+      "name": "Metadados existentes sem chamadas externas",
+      "result": {
+        "channels": 172,
+        "recorded": 0,
+        "unchanged": 172,
+        "withDeclaredAudioConsensus": 118,
+        "externalCalls": 0,
+        "audioAnalyzed": false,
+        "source": "youtube.videos.snippet.defaultAudioLanguage"
+      }
+    },
+    {
+      "name": "/api/coverage",
+      "count": 172
+    },
+    {
+      "name": "/api/opportunities?language=en&faceless=1",
+      "count": 8
+    },
+    {
+      "name": "/api/opportunities?language=de&unknown=1&faceless=1",
+      "count": 12
+    },
+    {
+      "name": "/api/library",
+      "count": 48
+    },
+    {
+      "name": "/api/library/insights",
+      "count": null
+    },
+    {
+      "name": "/api/watch-searches",
+      "count": 0
+    },
+    {
+      "name": "/api/research-jobs",
+      "count": 0
+    },
+    {
+      "name": "/api/creation/status",
+      "count": null
+    },
+    {
+      "name": "/api/v1/capabilities",
+      "count": null
+    },
+    {
+      "name": "/api/v1/opportunities?language=pt",
+      "count": 12
+    },
+    {
+      "name": "Comparação real em 60 dias",
+      "channels": 2
+    },
+    {
+      "name": "Fila persistida real na base",
+      "state": "done",
+      "results": 76,
+      "apiCalls": 0
+    },
+    {
+      "name": "Projeto e briefing salvos no Supabase"
+    }
+  ],
+  "coverage": {
+    "channels": 172,
+    "videos": 4860,
+    "channelsWithAssessments": 172,
+    "channelsNeedingReview": 172,
+    "channelsWithKnownAudioMetadata": 118,
+    "videosWithAudioMetadata": 2994,
+    "channelsWithVideoEvidence": 0,
+    "audioAnalyzed": 0
+  },
+  "quotaUnchanged": true
+}

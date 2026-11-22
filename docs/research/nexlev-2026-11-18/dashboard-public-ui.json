@@ -1,0 +1,38 @@
+{
+  "url": "https://dashboard.nexlev.io/auth?callback_url=%2F",
+  "title": "Nexlev - Login or Register",
+  "headings": [],
+  "fonts": [
+    "inter, \"inter Fallback\""
+  ],
+  "images": [
+    {
+      "alt": "Review by Mike",
+      "src": "https://dashboard.nexlev.io/images/review3.png",
+      "width": 384,
+      "height": 512
+    },
+    {
+      "alt": "Review by Marvel",
+      "src": "https://dashboard.nexlev.io/images/review1.png",
+      "width": 384,
+      "height": 512
+    },
+    {
+      "alt": "Review by Sarah",
+      "src": "https://dashboard.nexlev.io/images/review2.png",
+      "width": 384,
+      "height": 512
+    }
+  ],
+  "links": [
+    {
+      "text": "Terms & Conditions",
+      "href": "https://www.nexlev.io/terms-conditions"
+    },
+    {
+      "text": "Privacy Policy.",
+      "href": "https://www.nexlev.io/privacy-policy"
+    }
+  ]
+}

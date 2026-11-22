@@ -1,0 +1,86 @@
+# NexLev Docs — Documentation
+
+> Every published documentation page as clean Markdown. Append `.md` to any documentation URL to fetch that page without the surrounding HTML.
+
+## NexLev MCP
+
+- [Quickstart](/docs/mcp/quickstart.md): Connect NexLev MCP to Claude, ChatGPT, or any AI assistant in under 5 minutes and start analyzing YouTube channels with natural language prompts.
+- [Batch Channel Metrics](/docs/mcp/batch-channel-metrics.md): Compare up to 10 YouTube channels side-by-side in a single request. Get RPM, monetization status, average views, and top audience country via your AI assistant.
+- [Channel Analytics](/docs/mcp/channel-analytics.md): Get a full snapshot of any YouTube channel — subscribers, views, upload pace, video length, revenue estimates, and more — through natural language prompts in your AI assistant.
+- [Channel Promotions](/docs/mcp/channel-promotions.md): See how any YouTube channel earns money outside AdSense — its own courses, communities, and SaaS, plus sponsors and affiliate deals, with prices, landing-page data, and per-video attribution.
+- [Channel Resolver](/docs/mcp/channel-resolver.md): Convert any YouTube channel URL, handle, or username into a Channel ID through your AI assistant. Enables all other NexLev MCP tools to work seamlessly.
+- [Channel Search](/docs/mcp/channel-search.md): Search NexLev's YouTube channel database to discover long-form and Shorts channels using natural language prompts in your AI assistant.
+- [CMS Networks](/docs/mcp/cms-networks.md): Find out which YouTube network (CMS content owner) a video or channel belongs to, and explore any network's roster of signed channels with live subscriber and view stats.
+- [Daily Analytics](/docs/mcp/daily-analytics.md): Track day-by-day view and subscriber growth for any YouTube channel. Identify viral spikes, measure upload impact, and monitor growth momentum via your AI assistant.
+- [Faceless Channels](/docs/mcp/faceless-channels.md): Discover and analyze faceless YouTube channels through your AI assistant. Check if a channel is faceless or find high-performing faceless creators in any niche.
+- [Send Feedback to NexLev](/docs/mcp/feedback.md): (New) Report a bug, suggest an improvement, or request a feature straight from Claude, ChatGPT, or any MCP client. You or your AI assistant can file it. 5 per month, free on every plan.
+- [Geography & Revenue](/docs/mcp/geography-revenue.md): Analyze YouTube channel monetization potential and geographic audience breakdown. See viewership by country, RPM, and revenue estimates via your AI assistant.
+- [Monetization](/docs/mcp/monetization.md): Check whether any YouTube channel or video has ads enabled. Useful for niche research, brand safety checks, and evaluating revenue potential via your AI assistant.
+- [Niche Overview](/docs/mcp/niche-overview.md): Get comprehensive niche analysis for any YouTube channel — primary focus, audience profile, content formats, and strategic recommendations via your AI assistant.
+- [Personal Channel Analytics](/docs/mcp/personal-channel-analytics.md): Analyze your own YouTube channel with real data from the YouTube Analytics API — actual views, revenue, audience demographics, traffic sources, and retention curves from your connected channels.
+- [Short vs Long Views](/docs/mcp/short-vs-long-views.md): See how a YouTube channel's views split between Shorts and long-form content. Understand format performance and compare channels side-by-side via your AI assistant.
+- [Similar Channels](/docs/mcp/similar-channel.md): Discover YouTube channels similar to any channel you're researching, from direct competitors to the deeper layer Mariana Search reaches — via your AI assistant.
+- [Similar Thumbnails](/docs/mcp/similar-thumbnails.md): Find YouTube thumbnails visually similar to any reference video. Research design patterns and study high-performing thumbnail styles via your AI assistant.
+- [Similar Videos](/docs/mcp/similar-videos.md): Find YouTube videos similar to any reference video by content topic and audience interest. Research competition and identify content gaps via your AI assistant.
+- [Swipefile](/docs/mcp/swipefile.md): Save, organize, and manage your YouTube research directly from your AI assistant. Create folders, save channels, videos, shorts, and thumbnails through natural language.
+- [Thumbnail Lab](/docs/mcp/thumbnail-lab.md): Generate and AI-edit YouTube thumbnails from your AI assistant — match the style of any reference thumbnail, then refine it in plain language. Same account, allowance, and history as the Nexlev Thumbnail Lab.
+- [Trending Videos](/docs/mcp/trending-videos.md): Search YouTube's auto-updated suggested video catalog or discover viral breakout hits from small channels — with outlier scores, engagement filters, and real-time freshness via your AI assistant.
+- [Video Content](/docs/mcp/video-content.md): Extract transcripts, subtitles, bulk content, and RPM estimates from YouTube videos through natural language prompts in your AI assistant.
+- [Video Frame Extraction](/docs/mcp/video-frame-extraction.md): (New) Extract exact frames from any public YouTube, TikTok, or Instagram video at the timestamps you choose. Study editing rhythm, caption animation, and camera style in timestamped collages.
+- [Visual Video Analysis](/docs/mcp/visual-video-analysis.md): Analyze YouTube, TikTok, and Instagram videos visually and aurally — break down editing styles, hooks, on-screen text, and content performance via your AI assistant.
+- [YouTube Tools](/docs/mcp/youtube-tools.md): Eight YouTube tools covering channel info, videos, shorts, playlists, search, comments, and outliers — all accessible through natural language in your AI assistant.
+
+## n8n for YouTube
+
+- [Quickstart](/docs/n8n/quickstart.md): Get started with NexLev in n8n in under 5 minutes. Build your first workflow to fetch YouTube channel data with step-by-step installation and authentication.
+- [Analyze Channel Niche](/docs/n8n/analyze-channel-niche.md): AI-powered niche analysis for YouTube channels in n8n. Understand channel positioning, content strategy, target audience, and competitive landscape with detailed breakdowns.
+- [Channel Analysis](/docs/n8n/channel-analysis.md): Perform deep-dive channel analysis in n8n using a job-based async API. Get channel performance metrics, content strategy insights, audience demographics, and revenue data.
+- [Channel Analytics](/docs/n8n/channel-analytics.md): Retrieve detailed analytics for any YouTube channel in n8n — subscriber counts, view stats, geography demographics, revenue data, and short vs long-form performance.
+- [Channel Content](/docs/n8n/channel-content.md): Fetch YouTube channel details, videos, shorts, playlists, and outlier analysis in n8n. Access channel metadata and video lists with flexible sorting and filtering options.
+- [Similar Channels](/docs/n8n/search-similar-channel.md): Discover YouTube channels similar to any target channel using n8n. Identify competitors, collaboration opportunities, and channels in the same niche using advanced similarity algorithms.
+- [Search Similar Thumbnails](/docs/n8n/similar-thumbnails.md): Find YouTube videos with visually similar thumbnails in n8n. Identify thumbnail trends, discover content opportunities, and analyze successful thumbnail patterns.
+- [Similar Videos](/docs/n8n/similar-videos.md): Find YouTube videos related to any target video in n8n. Discover content recommendations and competitive analysis using advanced similarity algorithms.
+- [Video Content](/docs/n8n/video-content.md): Retrieve YouTube video details, comments, transcripts, subtitles, and RPM data in n8n. Access video metadata, engagement metrics, and monetization insights in your workflows.
+- [YouTube Search](/docs/n8n/youtube-search.md): Search live YouTube for videos, channels, playlists, and shorts in n8n — filter by type, duration, upload date, features, and region, and paginate with continuation tokens.
+
+## NexLev API
+
+- [Quickstart](/docs/api/quickstart.md): Make your first NexLev API call in under 5 minutes. Get your API key, understand the base URL and auth header, and fetch YouTube channel data with a single curl request.
+- [Authentication](/docs/api/authentication.md): Authenticate requests to the NexLev API using your API key. Learn the required header format and where to create and manage your keys.
+- [Rate Limits & Quota](/docs/api/rate-limits.md): Understand NexLev's quota system — how quota is deducted per request, per-plan limits, and how to monitor usage to avoid interruptions.
+- [Analyze Channel Niche API](/docs/api/analyze-channel-niche.md): REST API reference for AI-powered niche analysis of YouTube channels — channel positioning, content strategy, target audience, and competitive landscape.
+- [Channel Analysis API](/docs/api/channel-analysis.md): REST API reference for deep-dive YouTube channel analysis using a job-based async API — channel performance metrics, content strategy insights, audience demographics, and revenue data.
+- [Channel Analytics API](/docs/api/channel-analytics.md): REST API reference for retrieving YouTube channel analytics — subscriber counts, view stats, geography demographics, revenue data, and short vs long-form performance.
+- [Channel Content API](/docs/api/channel-content.md): REST API reference for fetching YouTube channel details, videos, shorts, playlists, and outlier analysis. Endpoint paths, request/response schemas, and pagination.
+- [Similar Channels API](/docs/api/search-similar-channel.md): REST API reference for discovering YouTube channels similar to any target channel — endpoint, request body, similarity scores, and response schema.
+- [Similar Thumbnails API](/docs/api/similar-thumbnails.md): REST API reference for finding YouTube videos with visually similar thumbnails — text and image-based search, endpoint, and response schema.
+- [Similar Videos API](/docs/api/similar-videos.md): REST API reference for finding YouTube videos related to any target video — endpoint, request body, and response schema for similarity search.
+- [Video Content API](/docs/api/video-content.md): REST API reference for YouTube video details, comments, transcripts, subtitles, and RPM data — endpoints, bulk operations, and response schemas.
+- [YouTube Search API](/docs/api/youtube-search.md): REST API reference for live YouTube search — query videos, channels, playlists, and shorts with type, duration, upload date, feature, and region filters, plus per-type response schemas.
+
+## Troubleshooting
+
+- [Troubleshooting](/docs/troubleshooting/overview.md): Find the fix for common NexLev problems: paid plans that still show locked, MCP access, Channel Tracker, MCP quota and connecting your YouTube channel.
+- [Plans & Features](/docs/troubleshooting/plans-and-features.md): Channel Tracker is locked even though you have Niche Finder or a Chrome extension plan. It needs both.
+- [NexLev MCP](/docs/troubleshooting/mcp.md): Your NexLev MCP limits are lower than expected, or every tool stopped at once. See which quota tier and weekly budget your plan maps to, and how to get calls working again.
+- [YouTube Channel Not Showing](/docs/troubleshooting/youtube-channel.md): Your YouTube channel doesn't show in NexLev Analytics. Connect it from the Analytics page; Analytics needs a Lite, Premium or Pro plan.
+
+## Account & Access
+
+- [Account & Access](/docs/troubleshooting/account-access.md): Fix a NexLev plan that's paid but still locked: signed in to the wrong account on the dashboard, in the Chrome extension, in NexLev MCP, or with an API key.
+- [Dashboard Shows Free After Paying](/docs/troubleshooting/account-access/dashboard-shows-free.md): You paid for NexLev but the dashboard shows Free or No Access. You're signed in with a different Google account from the one you bought NexLev with.
+- [Chrome Extension Still Locked After Purchase](/docs/troubleshooting/account-access/chrome-extension-locked.md): You bought a NexLev plan but the Chrome extension is still locked. The extension is signed in to a different account; here's how to switch.
+- [NexLev MCP Shows the Free Plan](/docs/troubleshooting/account-access/mcp-shows-free-plan.md): NexLev MCP says you're on the Free plan or returns access denied after you paid. Reconnect it with the Google account that holds your plan.
+- [API Key Is Denied](/docs/troubleshooting/account-access/api-key-denied.md): Your NexLev API key returns access denied in n8n or the NexLev API. Keys belong to the account that created them; revoke the old key and create a new one on your paid account.
+
+## Section indexes
+
+- [NexLev MCP](/docs/mcp/llms.txt): 25 pages
+- [n8n for YouTube](/docs/n8n/llms.txt): 10 pages
+- [NexLev API](/docs/api/llms.txt): 12 pages
+- [Troubleshooting](/docs/troubleshooting/llms.txt): 4 pages
+- [Account & Access](/docs/troubleshooting-account/llms.txt): 5 pages
+
+## Full text
+
+- [Full text](/llms-full.txt): all 56 pages in a single file

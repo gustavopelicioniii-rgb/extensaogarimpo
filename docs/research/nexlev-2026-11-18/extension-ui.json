@@ -1,0 +1,176 @@
+{
+  "url": "https://www.nexlev.io/chrome-extension",
+  "title": "Nexlev - AI-Powered YouTube Niche Finder",
+  "headings": [
+    "Supercharge your YouTube experience",
+    "Turn YouTube into a creators toolkit",
+    "Get an unfair advantage",
+    "Similar Channels",
+    "Channel Analytics",
+    "Swipe File",
+    "Most popular features",
+    "Advanced Home Page Filter",
+    "Automatic Ad Placer",
+    "Thumbnail And Title Tester",
+    "Shorts Analytics",
+    "Similar Videos",
+    "Channel Analytics",
+    "See how your entire YouTube business is performing",
+    "Combined channel analytics",
+    "Forecast your channels future",
+    "Top content across your channels",
+    "What people are saying",
+    "Your YouTube upgrade starts here",
+    "Nexlev Lite",
+    "Nexlev Pro",
+    "Frequently Asked Questions",
+    "All the tools you need",
+    "Nexlev Lite",
+    "Nexlev Pro",
+    "N8N Pro"
+  ],
+  "fonts": [
+    "Inter, \"Inter Fallback\"",
+    "\"Plus Jakarta Sans\", \"Plus Jakarta Sans Fallback\""
+  ],
+  "images": [
+    {
+      "alt": "chrome extension banner",
+      "src": "https://assets.tina.io/be1b3b8d-5ba1-4bd2-b3a2-c4c0d5ccd8ec/images/chrome-extension/banner.png",
+      "width": 1152,
+      "height": 610
+    },
+    {
+      "alt": "overview",
+      "src": "https://www.nexlev.io/_next/image?url=%2Fimages%2Fchrome-extension%2Foverview.png&w=640&q=75",
+      "width": 554,
+      "height": 497
+    },
+    {
+      "alt": "Similar Channels",
+      "src": "https://www.nexlev.io/images/chrome-extension/key-feature-1.png",
+      "width": 1132,
+      "height": 980
+    },
+    {
+      "alt": "hero",
+      "src": "",
+      "width": 550,
+      "height": 478
+    }
+  ],
+  "links": [
+    {
+      "text": "",
+      "href": "https://www.nexlev.io/"
+    },
+    {
+      "text": "MCP",
+      "href": "https://www.nexlev.io/mcp"
+    },
+    {
+      "text": "Pricing",
+      "href": "https://www.nexlev.io/pricing"
+    },
+    {
+      "text": "Affiliate",
+      "href": "https://www.nexlev.io/affiliate"
+    },
+    {
+      "text": "Login",
+      "href": "https://dashboard.nexlev.io/auth"
+    },
+    {
+      "text": "Sign up for free",
+      "href": "https://dashboard.nexlev.io/chrome-extension?required_extension_lite_pro_access=true"
+    },
+    {
+      "text": "Sign up for free",
+      "href": "https://dashboard.nexlev.io/chrome-extension?required_extension_lite_pro_access=true"
+    },
+    {
+      "text": "Access Nexlev Lite",
+      "href": "https://dashboard.nexlev.io/chrome-extension?required_extension_lite_pro_access=true"
+    },
+    {
+      "text": "Access Nexlev Lite",
+      "href": "https://dashboard.nexlev.io/chrome-extension?required_extension_lite_pro_access=true"
+    },
+    {
+      "text": "Access Nexlev Lite",
+      "href": "https://dashboard.nexlev.io/chrome-extension?required_extension_lite_pro_access=true"
+    },
+    {
+      "text": "Access Nexlev Lite",
+      "href": "https://dashboard.nexlev.io/chrome-extension?required_extension_lite_pro_access=true"
+    },
+    {
+      "text": "Get access now",
+      "href": "https://dashboard.nexlev.io/chrome-extension?required_extension_lite_pro_access=true"
+    },
+    {
+      "text": "Learn More about Nexlev Lite",
+      "href": "https://www.nexlev.io/pricing"
+    },
+    {
+      "text": "Learn More about Nexlev Pro",
+      "href": "https://www.nexlev.io/pricing"
+    },
+    {
+      "text": "Learn More about N8N Pro",
+      "href": "https://www.nexlev.io/pricing"
+    },
+    {
+      "text": "Niche Finder",
+      "href": "https://www.nexlev.io/niche-finder"
+    },
+    {
+      "text": "Chrome Extension",
+      "href": "https://www.nexlev.io/chrome-extension"
+    },
+    {
+      "text": "Nexlev MCP",
+      "href": "https://www.nexlev.io/mcp"
+    },
+    {
+      "text": "Blog",
+      "href": "https://www.nexlev.io/blog"
+    },
+    {
+      "text": "Tutorials",
+      "href": "https://www.nexlev.io/tutorials"
+    },
+    {
+      "text": "Grow Your Team",
+      "href": "https://www.nexlev.io/grow-your-team"
+    },
+    {
+      "text": "Affiliate",
+      "href": "https://www.nexlev.io/affiliate"
+    },
+    {
+      "text": "Sell Your Channel",
+      "href": "https://www.nexlev.io/sell-channel"
+    },
+    {
+      "text": "Coaching",
+      "href": "https://www.nexlev.io/coaching-programs"
+    },
+    {
+      "text": "Instagram",
+      "href": "https://www.instagram.com/nexlev.io"
+    },
+    {
+      "text": "TikTok",
+      "href": "https://www.tiktok.com/@nexlev.io"
+    },
+    {
+      "text": "Terms & Conditions",
+      "href": "https://www.nexlev.io/terms-conditions"
+    },
+    {
+      "text": "Privacy Policy",
+      "href": "https://www.nexlev.io/privacy-policy"
+    }
+  ]
+}

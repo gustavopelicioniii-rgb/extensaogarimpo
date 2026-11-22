@@ -1,0 +1,13 @@
+.env
+.env.*
+.data
+.claude
+.git
+node_modules
+**/node_modules
+**/dist
+.vercel
+
+docs
+**/test
+coverage

@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-18T23:57:44.794Z",
+  "deployment": "dpl_DAUU1hwo82TXE6SZBZcgGayqJ3qc",
+  "http": 200,
+  "model": "inclusionai/ling-3.2-flash:free",
+  "result": {
+    "ok": true,
+    "model": "inclusionai/ling-3.2-flash:free",
+    "costUsd": 0,
+    "freeOnly": true
+  },
+  "quota": {
+    "day": "2026-11-18",
+    "used": 6,
+    "limit": 40,
+    "remaining": 34,
+    "blocked": false,
+    "scope": "garimpo-local",
+    "reset": "00:00 UTC"
+  }
+}

@@ -1,0 +1,160 @@
+/**
+ * "Achar parecidos" fora da base: usa os títulos que mais estouraram nos canais escolhidos como
+ * buscas no YouTube e lê os canais que eles destacam. Os candidatos passam pelos mesmos filtros da
+ * busca filtrada (idade do canal, idioma, views) e só os aprovados entram na base.
+ */
+import { DAY_MS, titleToQuery, type ChannelSearch, type LookalikeExpandRequest } from "@minerador/core";
+import { discoverBySearch, discoverRelatedFrom, type DiscoverContext, type DiscoverResult } from "./discover";
+import { normalizeLanguage } from "./channel-signals";
+import type { Db } from "../db/client";
+
+export const LOOKALIKE_MAX_SEEDS = 5;
+export const LOOKALIKE_MAX_SEARCHES = 5;
+/** Novos canais por busca: mantém a rodada curta e a cota previsível. */
+const MAX_NEW_PER_SEARCH = 8;
+
+export function parseLookalikeExpand(input: unknown): LookalikeExpandRequest {
+  if (!input || typeof input !== "object") throw new Error("Informe os canais e os filtros.");
+  const b = input as Record<string, unknown>;
+  const ids = Array.isArray(b.ids) ? [...new Set(b.ids.filter((x): x is string => typeof x === "string" && /^UC[\w-]{22}$/.test(x)))] : [];
+  if (!ids.length) throw new Error("Escolha ao menos um canal da base.");
+  if (ids.length > LOOKALIKE_MAX_SEEDS) throw new Error(`Use até ${LOOKALIKE_MAX_SEEDS} canais por vez.`);
+  const int = (key: string, min: number, max: number, fallback: number) => {
+    const v = b[key] ?? fallback;
+    if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) throw new Error(`Valor de ${key} deve ser um inteiro entre ${min} e ${max}.`);
+    return v;
+  };
+  const rawLanguage = typeof b.language === "string" ? b.language.trim() : "";
+  const language = rawLanguage ? normalizeLanguage(rawLanguage) : "";
+  if (language === null) throw new Error("Código de idioma inválido. Use, por exemplo, en, es ou de.");
+  const related = b.related === undefined ? true : b.related;
+  if (typeof related !== "boolean") throw new Error("Opção de canais destacados inválida.");
+  const queries = Array.isArray(b.queries)
+    ? [...new Set(b.queries.filter((q): q is string => typeof q === "string").map((q) => q.trim().slice(0, 100)).filter(Boolean))].slice(0, LOOKALIKE_MAX_SEARCHES)
+    : [];
+  return {
+    ids,
+    queries,
+    searches: queries.length || int("searches", 0, LOOKALIKE_MAX_SEARCHES, 3),
+    related,
+    language,
+    maxAgeDays: int("maxAgeDays", 1, 3650, 365),
+    minViews: int("minViews", 0, 1_000_000_000, 10_000),
+    days: int("days", 1, 365, 90),
+    minVideos: int("minVideos", 1, 20, 2),
+  };
+}
+
+/** Estimativa de unidades de cota (para mostrar antes de buscar). */
+export function lookalikeCost(req: Pick<LookalikeExpandRequest, "ids" | "searches" | "related">): number {
+  // busca 100 + leitura dos vídeos; cada candidato avaliado custa ~2 (lista + vídeos); ~10 candidatos por busca.
+  return req.searches * (101 + 20) + (req.related ? req.ids.length * (1 + 10) : 0);
+}
+
+interface Source {
+  video_id: string;
+  channel_id: string;
+  title: string;
+  niche_id: number | null;
+  audio: string | null;
+}
+
+/** Os vídeos longos que mais passaram do normal, alternando entre os canais escolhidos. */
+async function searchSources(db: Db, ids: string[], count: number): Promise<Source[]> {
+  if (!count) return [];
+  const { rows } = await db.query<Source>(
+    `select v.video_id, v.channel_id, v.title, c.niche_id, v.default_audio_language as audio,
+            row_number() over (partition by v.channel_id order by v.outlier desc nulls last, v.views desc nulls last) as rn
+     from videos v join channels c using (channel_id)
+     where v.channel_id in (select jsonb_array_elements_text($1::jsonb)) and not v.is_short and v.live_status is null
+     order by rn, v.outlier desc nulls last limit $2`,
+    [JSON.stringify(ids), count * 3],
+  );
+  const seen = new Set<string>();
+  const out: Source[] = [];
+  for (const r of rows) {
+    const q = titleToQuery(r.title);
+    if (!q || seen.has(q)) continue;
+    seen.add(q);
+    out.push(r);
+    if (out.length >= count) break;
+  }
+  return out;
+}
+
+/** Termos sugeridos (editáveis na tela) a partir dos títulos que mais estouraram. */
+export async function suggestQueries(db: Db, ids: string[], count: number) {
+  return (await searchSources(db, ids, count)).map((s) => ({ query: titleToQuery(s.title), title: s.title, channelId: s.channel_id, videoId: s.video_id }));
+}
+
+export interface LookalikeExpandResult {
+  added: string[];
+  runIds: number[];
+  rejected: number;
+  unitsUsed: number;
+  quotaExhausted: boolean;
+  quotaMessage?: string;
+}
+
+export async function expandLookalike(ctx: DiscoverContext, req: LookalikeExpandRequest): Promise<LookalikeExpandResult> {
+  const now = (ctx.clock ?? (() => new Date()))();
+  const out: LookalikeExpandResult = { added: [], runIds: [], rejected: 0, unitsUsed: 0, quotaExhausted: false };
+  const absorb = (r: DiscoverResult) => {
+    out.added.push(...r.added);
+    out.runIds.push(r.runId);
+    out.rejected += r.rejected;
+    out.unitsUsed += r.unitsUsed;
+    if (r.quotaExhausted) {
+      out.quotaExhausted = true;
+      out.quotaMessage = r.quotaMessage;
+    }
+  };
+  const filters = (query: string, language: string): ChannelSearch => ({
+    query,
+    language,
+    region: "",
+    minAgeDays: 0,
+    maxAgeDays: req.maxAgeDays,
+    minSubs: null,
+    maxSubs: null,
+    days: req.days,
+    minViews: req.minViews,
+    minVideos: req.minVideos,
+    requireEvidence: false,
+    includeUncertainLanguage: true,
+  });
+
+  const sources = await searchSources(ctx.db, req.ids, Math.max(req.searches, req.queries.length));
+  // Termos digitados na tela substituem os sugeridos (ex.: traduzir para o idioma buscado).
+  const plan = req.queries.length
+    ? req.queries.map((q, i) => ({ q, src: sources[i % Math.max(1, sources.length)] ?? null }))
+    : sources.slice(0, req.searches).map((src) => ({ q: titleToQuery(src.title), src }));
+  for (const { q, src } of plan) {
+    if (!q) continue;
+    const language = req.language || normalizeLanguage(src?.audio ?? "") || "";
+    ctx.log?.(`Busca no YouTube: "${q}"${language ? ` · idioma ${language}` : ""}`);
+    absorb(await discoverBySearch(
+      ctx,
+      {
+        kind: "similar",
+        source: `Parecidos · ${q}`,
+        nicheId: src?.niche_id ?? null,
+        ...(src ? { excludeChannelId: src.channel_id } : {}),
+        foundBy: src?.channel_id ?? req.ids[0] ?? null,
+        params: { q, publishedAfter: new Date(now.getTime() - req.days * DAY_MS), relevanceLanguage: language || null, pages: 1 },
+      },
+      { search: filters(q, language), maxNew: MAX_NEW_PER_SEARCH },
+    ));
+    if (out.quotaExhausted) return out;
+  }
+
+  if (req.related) {
+    const { rows } = await ctx.db.query<{ channel_id: string; niche_id: number | null }>(
+      "select channel_id, niche_id from channels where channel_id in (select jsonb_array_elements_text($1::jsonb))",
+      [JSON.stringify(req.ids)],
+    );
+    ctx.log?.(`Lendo os canais destacados por ${rows.length} canais.`);
+    absorb(await discoverRelatedFrom(ctx, rows, { search: filters("", req.language), maxNew: MAX_NEW_PER_SEARCH }, `Parecidos · destacados por ${rows.length} canais`));
+  }
+  return out;
+}

@@ -1,0 +1,226 @@
+[
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/quickstart",
+    "file": "docs_mcp_quickstart.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/batch-channel-metrics",
+    "file": "docs_mcp_batch-channel-metrics.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/channel-analytics",
+    "file": "docs_mcp_channel-analytics.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/channel-promotions",
+    "file": "docs_mcp_channel-promotions.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/channel-resolver",
+    "file": "docs_mcp_channel-resolver.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/channel-search",
+    "file": "docs_mcp_channel-search.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/cms-networks",
+    "file": "docs_mcp_cms-networks.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/daily-analytics",
+    "file": "docs_mcp_daily-analytics.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/faceless-channels",
+    "file": "docs_mcp_faceless-channels.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/feedback",
+    "file": "docs_mcp_feedback.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/geography-revenue",
+    "file": "docs_mcp_geography-revenue.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/monetization",
+    "file": "docs_mcp_monetization.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/niche-overview",
+    "file": "docs_mcp_niche-overview.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/personal-channel-analytics",
+    "file": "docs_mcp_personal-channel-analytics.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/short-vs-long-views",
+    "file": "docs_mcp_short-vs-long-views.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/similar-channel",
+    "file": "docs_mcp_similar-channel.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/similar-thumbnails",
+    "file": "docs_mcp_similar-thumbnails.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/similar-videos",
+    "file": "docs_mcp_similar-videos.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/swipefile",
+    "file": "docs_mcp_swipefile.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/thumbnail-lab",
+    "file": "docs_mcp_thumbnail-lab.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/trending-videos",
+    "file": "docs_mcp_trending-videos.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/video-content",
+    "file": "docs_mcp_video-content.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/video-frame-extraction",
+    "file": "docs_mcp_video-frame-extraction.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/visual-video-analysis",
+    "file": "docs_mcp_visual-video-analysis.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/mcp/youtube-tools",
+    "file": "docs_mcp_youtube-tools.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/quickstart",
+    "file": "docs_n8n_quickstart.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/analyze-channel-niche",
+    "file": "docs_n8n_analyze-channel-niche.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/channel-analysis",
+    "file": "docs_n8n_channel-analysis.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/channel-analytics",
+    "file": "docs_n8n_channel-analytics.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/channel-content",
+    "file": "docs_n8n_channel-content.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/search-similar-channel",
+    "file": "docs_n8n_search-similar-channel.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/similar-thumbnails",
+    "file": "docs_n8n_similar-thumbnails.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/similar-videos",
+    "file": "docs_n8n_similar-videos.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/video-content",
+    "file": "docs_n8n_video-content.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/n8n/youtube-search",
+    "file": "docs_n8n_youtube-search.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/quickstart",
+    "file": "docs_api_quickstart.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/authentication",
+    "file": "docs_api_authentication.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/rate-limits",
+    "file": "docs_api_rate-limits.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/analyze-channel-niche",
+    "file": "docs_api_analyze-channel-niche.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/channel-analysis",
+    "file": "docs_api_channel-analysis.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/channel-analytics",
+    "file": "docs_api_channel-analytics.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/channel-content",
+    "file": "docs_api_channel-content.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/search-similar-channel",
+    "file": "docs_api_search-similar-channel.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/similar-thumbnails",
+    "file": "docs_api_similar-thumbnails.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/similar-videos",
+    "file": "docs_api_similar-videos.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/video-content",
+    "file": "docs_api_video-content.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/api/youtube-search",
+    "file": "docs_api_youtube-search.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/overview",
+    "file": "docs_troubleshooting_overview.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/plans-and-features",
+    "file": "docs_troubleshooting_plans-and-features.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/mcp",
+    "file": "docs_troubleshooting_mcp.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/youtube-channel",
+    "file": "docs_troubleshooting_youtube-channel.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/account-access",
+    "file": "docs_troubleshooting_account-access.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/account-access/dashboard-shows-free",
+    "file": "docs_troubleshooting_account-access_dashboard-shows-free.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/account-access/chrome-extension-locked",
+    "file": "docs_troubleshooting_account-access_chrome-extension-locked.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/account-access/mcp-shows-free-plan",
+    "file": "docs_troubleshooting_account-access_mcp-shows-free-plan.md"
+  },
+  {
+    "url": "https://docs.nexlev.io/docs/troubleshooting/account-access/api-key-denied",
+    "file": "docs_troubleshooting_account-access_api-key-denied.md"
+  }
+]

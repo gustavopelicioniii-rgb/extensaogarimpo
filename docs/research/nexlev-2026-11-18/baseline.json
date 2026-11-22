@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-18",
+  "timezone": "America/Sao_Paulo",
+  "channels": 172,
+  "videos": 4860,
+  "facelessChannels": 1,
+  "niches": 1,
+  "englishFacelessLongVideos90d": 11,
+  "studioCloudEnabled": false,
+  "authenticatedNexlevAudit": false,
+  "docsIndexed": 56,
+  "notes": "Consultas GET autenticadas ao Garimpo, sem busca externa. Navegação pública do Nexlev redireciona ao login. Capturas oficiais de produto são demonstrações, não sessão do usuário."
+}

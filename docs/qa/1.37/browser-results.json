@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "Ranking com dados reais e explicação por resultado",
+    "Presets substituem filtros anteriores e preservam navegação",
+    "Busca salva persiste e oferece novos publicados desde a última marcação",
+    "Integração com radar envia tema, idioma e formato; gravação simulada sem alterar preferências do usuário",
+    "Seleção múltipla e comparação de duas referências com métricas",
+    "Salvamento em lote real, métricas preservadas, canais deduplicados e coleção aplicada",
+    "Caminho para produção e mobile sem overflow",
+    "Sem consumo de cota YouTube e sem erros JavaScript"
+  ],
+  "errors": [],
+  "date": "2026-11-18T18:02:32.231Z"
+}

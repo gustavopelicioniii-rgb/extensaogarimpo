@@ -1,0 +1,23 @@
+# NexLev Documentation
+
+> Guides, references, and troubleshooting for NexLev — YouTube niche research, channel analytics, and creator tooling.
+
+Every documentation page is available as Markdown at the same path with
+`.md` appended — for example `/docs/api/quickstart.md`. Those files carry
+the page content only: no navigation, sidebar, search, theme controls, or
+footer. They are served to every client; nothing here varies by user agent.
+
+## Documentation
+
+- [All documentation](/docs/llms.txt): index of all 56 pages
+- [Full text](/llms-full.txt): every page's Markdown in a single file
+- [NexLev MCP](/docs/mcp/llms.txt): 25 pages
+- [n8n for YouTube](/docs/n8n/llms.txt): 10 pages
+- [NexLev API](/docs/api/llms.txt): 12 pages
+- [Troubleshooting](/docs/troubleshooting/llms.txt): 4 pages
+- [Account & Access](/docs/troubleshooting-account/llms.txt): 5 pages
+
+## Notes
+
+- Content is generated from the same MDX sources as the HTML pages during the build.
+- Links in these indexes are site-relative; resolve them against this origin.

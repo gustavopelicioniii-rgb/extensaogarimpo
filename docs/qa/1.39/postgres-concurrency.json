@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-18T20:09:47.505Z",
+  "connections": 4,
+  "isolatedSchema": true,
+  "checks": [
+    {
+      "bucket": "general",
+      "attempts": 30,
+      "accepted": 8
+    },
+    {
+      "bucket": "search",
+      "attempts": 20,
+      "accepted": 5
+    }
+  ],
+  "baselineQuota": {
+    "day": "2026-11-18",
+    "used": 2463,
+    "limit": 10000,
+    "available": 7037,
+    "exhausted": false
+  },
+  "legacyLedgerBeforeMigration": {
+    "units_used": 2463,
+    "exhausted": false
+  },
+  "cleanup": true
+}
