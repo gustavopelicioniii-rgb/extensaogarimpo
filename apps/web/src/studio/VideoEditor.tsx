@@ -1,6 +1,7 @@
 import {
-  MAX_SCENE_SEC, MIN_SCENE_SEC, SCENE_MOTIONS, SCENE_MOTION_LABEL, buildRenderProps, shuffleMotions, voiceKey,
-  type SceneMotion, type StudioMedia, type StudioProject, type StudioScene,
+  MAX_SCENE_SEC, MIN_SCENE_SEC, OVERLAY_STYLES, OVERLAY_STYLE_LABEL, SCENE_FILTERS, SCENE_FILTER_LABEL, SCENE_MOTIONS, SCENE_MOTION_LABEL,
+  SCENE_TRANSITIONS, SCENE_TRANSITION_LABEL, buildRenderProps, shuffleMotions, voiceKey,
+  type OverlayStyle, type SceneFilter, type SceneMotion, type SceneTransition, type StudioMedia, type StudioProject, type StudioScene,
 } from "@minerador/core";
 import { GarimpoVideo } from "@minerador/video";
 import { Player, type PlayerRef } from "@remotion/player";
@@ -43,6 +44,9 @@ export function VideoEditor({ project, status, update, locked, runTask, goTo }: 
   const [selectedId, setSelectedId] = useState<string | null>(project.scenes[0]?.id ?? null);
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [bulkMotion, setBulkMotion] = useState<SceneMotion>("zoom-in");
+  const [effect, setEffect] = useState<"animacoes" | "transicoes" | "filtros">("animacoes");
+  const [bulkTransition, setBulkTransition] = useState<SceneTransition>("fade");
+  const [bulkFilter, setBulkFilter] = useState<SceneFilter>("none");
   const [pxPerSec, setPxPerSec] = useState(22);
   const [onlyScene, setOnlyScene] = useState(false);
   const [frame, setFrame] = useState(0);
@@ -193,7 +197,24 @@ export function VideoEditor({ project, status, update, locked, runTask, goTo }: 
   const panel: Record<Tab, ReactNode> = {
     efeitos: (
       <>
-        <div className="ve-subtabs"><span className="on"><Icon name="sparkle" /> Animações</span></div>
+        <div className="ve-subtabs" role="tablist">
+          {([["animacoes", "Animações"], ["transicoes", "Transições"], ["filtros", "Filtros"]] as const).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={effect === id} className={effect === id ? "on" : ""} onClick={() => setEffect(id)}><Icon name="sparkle" /> {label}</button>
+          ))}
+        </div>
+        {effect !== "animacoes" ? <SceneEffects
+          kind={effect === "transicoes" ? "transition" : "filter"}
+          scenes={scenes}
+          current={scene.id}
+          marked={marked}
+          setMarked={setMarked}
+          locked={locked}
+          bulk={effect === "transicoes" ? bulkTransition : bulkFilter}
+          setBulk={(v) => (effect === "transicoes" ? setBulkTransition(v as SceneTransition) : setBulkFilter(v as SceneFilter))}
+          applyMarked={() => edit((p) => ({ scenes: p.scenes.map((s) => (marked.has(s.id) ? (effect === "transicoes" ? { ...s, transition: bulkTransition } : { ...s, filter: bulkFilter }) : s)) }))}
+          change={(id, v) => changeScene(id, effect === "transicoes" ? { transition: v as SceneTransition } : { filter: v as SceneFilter })}
+          select={(i) => selectScene(i)}
+        /> : <>
         <div className="ve-row">
           <label className="ve-check">
             <input
@@ -256,6 +277,7 @@ export function VideoEditor({ project, status, update, locked, runTask, goTo }: 
             );
           })}
         </ol>
+        </>}
       </>
     ),
     midia: (
@@ -480,6 +502,30 @@ export function VideoEditor({ project, status, update, locked, runTask, goTo }: 
           ) : (
             <p className="ve-muted"><Icon name="info" /> Animação é só para cena de imagem{scene.kind === "video" ? ": esta cena é vídeo e já se move sozinha." : "."}</p>
           )}
+
+          <h4>Transição de entrada</h4>
+          <select className="ve-select" value={scene.transition ?? "fade"} disabled={locked || index === 0} aria-label="Transição da cena" onChange={(e) => changeScene(scene.id, { transition: e.target.value as SceneTransition })}>
+            {SCENE_TRANSITIONS.map((t) => <option key={t} value={t}>{SCENE_TRANSITION_LABEL[t]}</option>)}
+          </select>
+
+          <h4>Filtro</h4>
+          <select className="ve-select" value={scene.filter ?? "none"} disabled={locked || scene.kind === "card"} aria-label="Filtro da cena" onChange={(e) => changeScene(scene.id, { filter: e.target.value as SceneFilter })}>
+            {SCENE_FILTERS.map((f) => <option key={f} value={f}>{SCENE_FILTER_LABEL[f]}</option>)}
+          </select>
+
+          <h4>Texto por cima</h4>
+          <input
+            className="ve-input"
+            maxLength={160}
+            placeholder="Ex.: Inscreva-se! ou um título"
+            value={scene.overlay?.text ?? ""}
+            disabled={locked}
+            aria-label="Texto por cima da cena"
+            onChange={(e) => changeScene(scene.id, { overlay: e.target.value ? { text: e.target.value, style: scene.overlay?.style ?? "lower" } : null }, "overlay")}
+          />
+          <select className="ve-select" value={scene.overlay?.style ?? "lower"} disabled={locked || !scene.overlay?.text} aria-label="Estilo do texto por cima" onChange={(e) => scene.overlay && changeScene(scene.id, { overlay: { ...scene.overlay, style: e.target.value as OverlayStyle } })}>
+            {OVERLAY_STYLES.map((o) => <option key={o} value={o}>{OVERLAY_STYLE_LABEL[o]}</option>)}
+          </select>
         </aside>
       </div>
 
@@ -606,4 +652,56 @@ function Timeline({ width, pxPerSec, fps, frame, ticks, onSeek, follow, children
       </div>
     </div>
   );
+}
+
+/** Aba Efeitos → Transições / Filtros: marcar cenas, aplicar em lote e trocar cena a cena. */
+function SceneEffects({ kind, scenes, current, marked, setMarked, locked, bulk, setBulk, applyMarked, change, select }: {
+  kind: "transition" | "filter";
+  scenes: StudioScene[];
+  current: string;
+  marked: Set<string>;
+  setMarked: (fn: Set<string> | ((cur: Set<string>) => Set<string>)) => void;
+  locked: boolean;
+  bulk: string;
+  setBulk: (v: string) => void;
+  applyMarked: () => void;
+  change: (id: string, v: string) => void;
+  select: (i: number) => void;
+}) {
+  const isT = kind === "transition";
+  const options: readonly string[] = isT ? SCENE_TRANSITIONS : SCENE_FILTERS;
+  const label = (v: string) => (isT ? SCENE_TRANSITION_LABEL[v as SceneTransition] : SCENE_FILTER_LABEL[v as SceneFilter]);
+  const valueOf = (s: StudioScene) => (isT ? s.transition ?? "fade" : s.filter ?? "none");
+  const markedCount = scenes.filter((s) => marked.has(s.id)).length;
+  return <>
+    <div className="ve-row">
+      <label className="ve-check"><input type="checkbox" checked={scenes.length > 0 && markedCount === scenes.length} onChange={(e) => setMarked(e.target.checked ? new Set(scenes.map((s) => s.id)) : new Set())} /> Marcar todas</label>
+      <span className="ve-muted">{markedCount} de {scenes.length} cenas marcadas</span>
+    </div>
+    <div className="ve-row">
+      <select className="ve-select" value={bulk} onChange={(e) => setBulk(e.target.value)} aria-label={isT ? "Transição para as marcadas" : "Filtro para as marcadas"}>
+        {options.map((o) => <option key={o} value={o}>{label(o)}</option>)}
+      </select>
+      <button className="ve-btn" disabled={locked || !markedCount} onClick={applyMarked}><Icon name="refresh" /> Aplicar nas marcadas</button>
+    </div>
+    <p className="ve-muted">{isT ? "A transição é como a cena entra por cima da anterior. A primeira cena não tem transição." : "O filtro muda as cores da imagem ou do vídeo da cena. Cartões de texto não mudam."}</p>
+    <ol className="ve-list">
+      {scenes.map((s, i) => (
+        <li key={s.id} className={`ve-item${s.id === current ? " on" : ""}`}>
+          <input type="checkbox" aria-label={`Marcar cena ${sceneNo(i)}`} checked={marked.has(s.id)} onChange={(e) => setMarked((cur) => {
+            const next = new Set(cur);
+            if (e.target.checked) next.add(s.id); else next.delete(s.id);
+            return next;
+          })} />
+          <button className="ve-item-main" onClick={() => select(i)}>
+            <span>Cena {sceneNo(i)}</span>
+            <b className="ve-accent">{label(valueOf(s))}</b>
+          </button>
+          <select className="ve-select sm" value={valueOf(s)} disabled={locked} aria-label={`${isT ? "Transição" : "Filtro"} da cena ${sceneNo(i)}`} onChange={(e) => change(s.id, e.target.value)}>
+            {options.map((o) => <option key={o} value={o}>{label(o)}</option>)}
+          </select>
+        </li>
+      ))}
+    </ol>
+  </>;
 }

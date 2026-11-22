@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  SCENE_TRANSITIONS, SCENE_FILTERS, SCENE_FILTER_CSS, transitionStyle,
   alignToAudio,
   allocateMix,
   applyMix,
@@ -310,5 +311,36 @@ describe("animação das cenas de imagem", () => {
     expect(out[4]!.motion).toBeUndefined();
     expect(out[1]!.motion).not.toBe(out[0]!.motion);
     expect(out[2]!.motion).not.toBe(out[1]!.motion);
+  });
+});
+
+describe("transições, filtros e textos por cima", () => {
+  const settings = defaultStudioSettings();
+  const urls = { media: () => "https://example.com/i.jpg", file: () => "" };
+
+  it("levam a escolha da cena para a prévia e o MP4, sem gravar os padrões", () => {
+    const scenes = [
+      scene({ id: "a", kind: "image", media: media({ type: "image" }), transition: "fade", filter: "none" }),
+      scene({ id: "b", kind: "image", media: media({ type: "image" }), transition: "wipe", filter: "bw", overlay: { text: "  Inscreva-se!  ", style: "cta" } }),
+      scene({ id: "c", kind: "card", overlay: { text: "   ", style: "title" } }),
+    ];
+    const props = buildRenderProps({ title: "", settings, scenes }, urls);
+    expect(props.scenes[0]).not.toHaveProperty("transition");
+    expect(props.scenes[0]).not.toHaveProperty("filter");
+    expect(props.scenes[1]).toMatchObject({ transition: "wipe", filter: "bw", overlay: { text: "Inscreva-se!", style: "cta" } });
+    expect(props.scenes[2]).not.toHaveProperty("overlay");
+  });
+
+  it("cada transição começa fora e termina na cena inteira", () => {
+    for (const t of SCENE_TRANSITIONS) {
+      const end = transitionStyle(t, 1);
+      expect(end.opacity).toBe(1);
+      if (end.transform) expect(end.transform).toMatch(/translate[XY]\(0\.00%\)|scale\(1\.0000\)/);
+      if (end.clipPath) expect(end.clipPath).toBe("inset(0 0.00% 0 0)");
+    }
+    expect(transitionStyle("fade", 0).opacity).toBe(0);
+    expect(transitionStyle("cut", 0).opacity).toBe(1);
+    expect(transitionStyle("slide-left", 0).transform).toBe("translateX(100.00%)");
+    expect(SCENE_FILTERS.every((f) => f === "none" ? SCENE_FILTER_CSS[f] === undefined : typeof SCENE_FILTER_CSS[f] === "string")).toBe(true);
   });
 });

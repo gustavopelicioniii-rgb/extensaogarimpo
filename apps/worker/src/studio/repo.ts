@@ -4,6 +4,9 @@ import {
   MAX_SCENE_SEC,
   SCENE_KINDS,
   SCENE_MOTIONS,
+  SCENE_TRANSITIONS,
+  SCENE_FILTERS,
+  OVERLAY_STYLES,
   STOCK_SOURCES,
   STOCK_LICENSES,
   STUDIO_STYLE_IDS,
@@ -68,6 +71,9 @@ export const SceneSchema = z.object({
   durationSource: z.enum(["estimate", "audio", "manual"]),
   audio: z.object({ file: fileName, durationSec: z.number().min(0).max(600), key: z.string().max(40) }).nullable(),
   motion: z.enum(SCENE_MOTIONS).optional(),
+  transition: z.enum(SCENE_TRANSITIONS).optional(),
+  filter: z.enum(SCENE_FILTERS).optional(),
+  overlay: z.object({ text: z.string().max(160), style: z.enum(OVERLAY_STYLES) }).nullable().optional(),
 });
 
 const percent = z.number().int().min(0).max(100);

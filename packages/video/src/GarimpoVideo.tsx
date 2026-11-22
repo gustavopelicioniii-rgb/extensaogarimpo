@@ -1,4 +1,4 @@
-import { STUDIO_STYLES, motionTransform, sceneMotion, type RenderScene, type StudioRenderProps } from "@minerador/core";
+import { SCENE_FILTER_CSS, STUDIO_STYLES, motionTransform, sceneMotion, transitionStyle, type RenderScene, type SceneOverlay, type StudioRenderProps } from "@minerador/core";
 import { useEffect, useState, type CSSProperties } from "react";
 import { AbsoluteFill, Audio, Img, Loop, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { FONT_FAMILY, loadFonts } from "./fonts";
@@ -33,6 +33,14 @@ export function GarimpoVideo(props: StudioRenderProps) {
           <SceneView scene={scene} fadeIn={i > 0} visual={visual} historical={style === "historical"} />
         </Sequence>
       ))}
+
+      {scenes.map((scene) =>
+        scene.overlay ? (
+          <Sequence key={`texto-${scene.id}`} from={scene.from} durationInFrames={scene.durationInFrames} name="Texto por cima">
+            <Overlay overlay={scene.overlay} visual={visual} />
+          </Sequence>
+        ) : null,
+      )}
 
       {captions &&
         scenes.map((scene) =>
@@ -69,7 +77,8 @@ function SceneView({ scene, fadeIn, visual, historical }: {
   historical: boolean;
 }) {
   const frame = useCurrentFrame();
-  const fadeInOpacity = fadeIn ? interpolate(frame, [0, FADE_FRAMES], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
+  const enter = fadeIn ? transitionStyle(scene.transition ?? "fade", frame / FADE_FRAMES) : { opacity: 1 };
+  const fadeInOpacity = enter.opacity;
   // Cartão que sai some enquanto o próximo entra: duas frases sobrepostas ficam ilegíveis.
   // Vídeo e imagem continuam por baixo, para a transição ficar suave.
   const fadeOutOpacity = scene.kind === "card" || !scene.src
@@ -77,9 +86,12 @@ function SceneView({ scene, fadeIn, visual, historical }: {
     : 1;
   const opacity = fadeInOpacity * fadeOutOpacity;
   const total = scene.durationInFrames + FADE_FRAMES;
-  const filter = historical && scene.src && scene.mediaType ? "sepia(0.22) saturate(0.82) contrast(1.04)" : undefined;
+  const colorFilter = scene.src && scene.mediaType
+    ? [historical ? "sepia(0.22) saturate(0.82) contrast(1.04)" : undefined, scene.filter ? SCENE_FILTER_CSS[scene.filter] : undefined].filter(Boolean).join(" ") || undefined
+    : undefined;
+  const filter = [colorFilter, enter.filter].filter(Boolean).join(" ") || undefined;
   return (
-    <AbsoluteFill style={{ opacity, overflow: "hidden", backgroundColor: visual?.background ?? BG, filter }}>
+    <AbsoluteFill style={{ opacity, overflow: "hidden", backgroundColor: visual?.background ?? BG, filter, transform: enter.transform, clipPath: enter.clipPath }}>
       {scene.src && scene.mediaType === "video" ? (
         <VideoLayer scene={scene} total={total} />
       ) : scene.src && scene.mediaType === "image" ? (
@@ -238,6 +250,46 @@ function AiLabel({ text, visual }: { text: string; visual?: StudioVisual }) {
         }}
       >
         {text}
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+/** Texto por cima da cena: título no centro, faixa no rodapé ou chamada para ação. */
+function Overlay({ overlay, visual }: { overlay: SceneOverlay; visual?: StudioVisual }) {
+  const frame = useCurrentFrame();
+  const { fps, width, height, durationInFrames } = useVideoConfig();
+  const unit = Math.min(width, height);
+  const vertical = height > width;
+  const inP = spring({ frame, fps, config: { damping: 200 } });
+  const out = interpolate(frame, [durationInFrames - 8, durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const accent = visual?.accent ?? ACCENT;
+  if (overlay.style === "title") {
+    return (
+      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: inP * out }}>
+        <div style={{ maxWidth: vertical ? "86%" : "74%", textAlign: "center", color: "#fff", fontWeight: 800, fontSize: unit * 0.085, lineHeight: 1.05, textTransform: "uppercase",
+          textShadow: "0 4px 24px rgba(0,0,0,0.75)", transform: `scale(${0.92 + 0.08 * inP})`, overflowWrap: "anywhere" }}>
+          {overlay.text}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  if (overlay.style === "lower") {
+    return (
+      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "flex-start", padding: `0 0 ${height * (vertical ? 0.3 : 0.17)}px ${unit * 0.05}px`, opacity: out }}>
+        <div style={{ transform: `translateX(${(1 - inP) * -110}%)`, background: "rgba(8,8,11,0.82)", borderLeft: `${unit * 0.012}px solid ${accent}`, color: "#fff",
+          fontWeight: 700, fontSize: unit * 0.042, padding: `${unit * 0.014}px ${unit * 0.028}px`, maxWidth: "70%", overflowWrap: "anywhere" }}>
+          {overlay.text}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  const pulse = 1 + 0.035 * Math.sin((frame / fps) * Math.PI * 2);
+  return (
+    <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: height * (vertical ? 0.12 : 0.08), opacity: inP * out }}>
+      <div style={{ background: accent, color: "#fff", fontWeight: 800, fontSize: unit * 0.05, padding: `${unit * 0.016}px ${unit * 0.04}px`, borderRadius: 999,
+        textTransform: "uppercase", boxShadow: "0 10px 30px rgba(0,0,0,0.45)", transform: `scale(${pulse * (0.8 + 0.2 * inP)})`, maxWidth: "86%", textAlign: "center", overflowWrap: "anywhere" }}>
+        {overlay.text}
       </div>
     </AbsoluteFill>
   );

@@ -494,3 +494,9 @@
   .ve-stage { min-height: 50vh; order: -1; }
   .ve-title { max-width: 40vw; }
 }
+
+/* Efeitos: abas Animações / Transições / Filtros e texto por cima */
+.ve-subtabs button { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; height: 38px; border-radius: 10px; border: 1px solid var(--ve-line, #2a2a30); background: transparent; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.ve-subtabs button.on { border-color: var(--ve-accent); background: var(--ve-accent-soft); }
+.ve-input { width: 100%; box-sizing: border-box; height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--ve-line, #2a2a30); background: #15151a; color: inherit; font: inherit; margin-bottom: 8px; }
+.ve-input:focus { outline: 2px solid var(--ve-accent); outline-offset: 1px; }

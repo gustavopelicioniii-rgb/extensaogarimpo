@@ -69,6 +69,10 @@ function NewProject({ status }: { status: StudioStatus }) {
   const [sources, setSources] = useState<StockSource[]>(STOCK_SOURCES.filter((s) => status.keys[s]));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const validReference = Boolean(reference && /^[\w-]{11}$/.test(reference));
+  // "Fazer um como este": com a referência, a IA grátis já rascunha o roteiro no mesmo tema.
+  const [draftScript, setDraftScript] = useState(validReference && status.keys.claude);
+  const [minutes, setMinutes] = useState(8);
   const base = defaultStudioSettings(format, language);
 
   return (
@@ -91,6 +95,16 @@ function NewProject({ status }: { status: StudioStatus }) {
               method: "POST",
               body: { title, settings: { ...(reference&&/^[\w-]{11}$/.test(reference)?{referenceVideo:reference}:{}),format, language, style, mix, sceneSec: studioStyleDefaults(style, format).sceneSec, sources, narration: { ...base.narration, mode: narration } } },
             });
+            if (draftScript && validReference) {
+              await api(`/api/studio/projects/${project.id}/tasks/script`, {
+                method: "POST",
+                body: {
+                  topic: title.slice(0, 300),
+                  minutes: format === "9:16" ? 1 : minutes,
+                  notes: `Vídeo original no mesmo tema: https://www.youtube.com/watch?v=${reference}. Escreva um roteiro próprio, com outra estrutura e outras palavras; não copie falas do original.`,
+                },
+              }).catch(() => undefined);
+            }
             window.location.hash = href(`/estudio/${project.id}`);
           } catch (err) {
             setError((err as Error).message);
@@ -98,6 +112,21 @@ function NewProject({ status }: { status: StudioStatus }) {
           }
         }}
       >
+        {validReference && (
+          <div className="est-field">
+            <label className="search-check">
+              <input type="checkbox" checked={draftScript} disabled={!status.keys.claude} onChange={(e) => setDraftScript(e.target.checked)} />
+              Rascunhar o roteiro com a IA grátis no mesmo tema{status.keys.claude ? "" : " (configure a IA grátis no servidor)"}
+            </label>
+            {draftScript && format !== "9:16" && (
+              <label className="est-inline">Duração aproximada
+                <select className="select" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+                  {[3, 5, 8, 10, 12, 15].map((m) => <option key={m} value={m}>{m} minutos</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
         <label className="est-field">Título do vídeo
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={150} placeholder="Ex.: GTA 6: o guia do dia do lançamento" required />
         </label>

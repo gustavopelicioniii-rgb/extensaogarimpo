@@ -429,10 +429,10 @@ export class StudioRunner {
 
   private async script(id: number, payload: Record<string, unknown> | undefined, log: Log, progress: Progress) {
     const ai = await this.deps.ai();
-    if (!ai) throw new StudioError("Configure OPENROUTER_API_KEY no servidor para escrever o roteiro com a IA gratuita.", 503);
+    if (!ai) throw new StudioError("Configure a IA grátis (AI_PROVIDER=ollama ou OPENROUTER_API_KEY) no servidor para escrever o roteiro.", 503);
     const req = parseOrThrow(ScriptPayload, payload ?? {});
     const project = await requireProject(this.deps.db, id);
-    log("O Claude está escrevendo o roteiro…");
+    log("A IA está escrevendo o roteiro…");
     const { title, script } = await writeScript({ ...ai, log }, { ...req, language: project.settings.language });
     await updateProject(this.deps.db, id, { script });
     progress(1);

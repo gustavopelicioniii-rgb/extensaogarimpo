@@ -170,7 +170,7 @@ export function registerStudioRoutes(app: Hono, deps: StudioRouteDeps) {
       throw new StudioError("Ative um banco de mídia em Cenas antes de preencher automaticamente.", 503);
     }
     if ((spec.kind === "studio-keywords" || spec.kind === "studio-script") && !deps.claudeKey) {
-      throw new StudioError("Configure OPENROUTER_API_KEY no servidor para usar a IA gratuita no Estúdio.", 503);
+      throw new StudioError("Configure a IA grátis (AI_PROVIDER=ollama ou OPENROUTER_API_KEY) no servidor para usar a IA no Estúdio.", 503);
     }
     if (spec.kind !== "studio-produce" && spec.kind !== "studio-script" && spec.kind !== "studio-render" && payload.setup !== true && !project.scenes.length) throw new StudioError("Divida o roteiro em cenas primeiro.");
     const other = await busy(id);

@@ -88,6 +88,61 @@ export interface StudioScene {
   audio: SceneAudio | null;
   /** Movimento de câmera das cenas de imagem; sem valor, o vídeo sorteia pela cena. */
   motion?: SceneMotion;
+  /** Como a cena entra (sobre a anterior). Sem valor: esmaecer. */
+  transition?: SceneTransition;
+  /** Filtro de cor da mídia. Sem valor: nenhum. */
+  filter?: SceneFilter;
+  /** Texto por cima da cena (título, legenda de rodapé ou chamada para ação). */
+  overlay?: SceneOverlay | null;
+}
+
+/* ------------------------------------------------------------ transições, filtros e textos por cima */
+
+export const SCENE_TRANSITIONS = ["fade", "cut", "slide-left", "slide-up", "zoom", "wipe", "blur"] as const;
+export type SceneTransition = (typeof SCENE_TRANSITIONS)[number];
+export const SCENE_TRANSITION_LABEL: Record<SceneTransition, string> = {
+  fade: "Esmaecer", cut: "Corte seco", "slide-left": "Deslizar da direita", "slide-up": "Deslizar de baixo",
+  zoom: "Zoom de entrada", wipe: "Cortina", blur: "Desfoque",
+};
+
+export const SCENE_FILTERS = ["none", "bw", "sepia", "warm", "cool", "vivid", "faded", "dramatic"] as const;
+export type SceneFilter = (typeof SCENE_FILTERS)[number];
+export const SCENE_FILTER_LABEL: Record<SceneFilter, string> = {
+  none: "Nenhum", bw: "Preto e branco", sepia: "Sépia", warm: "Quente", cool: "Frio", vivid: "Vivo", faded: "Desbotado", dramatic: "Dramático",
+};
+/** Filtro CSS de cada opção (o mesmo na prévia e no MP4). */
+export const SCENE_FILTER_CSS: Record<SceneFilter, string | undefined> = {
+  none: undefined,
+  bw: "grayscale(1) contrast(1.08)",
+  sepia: "sepia(0.75) contrast(1.02)",
+  warm: "sepia(0.25) saturate(1.25) hue-rotate(-8deg)",
+  cool: "saturate(0.9) hue-rotate(12deg) brightness(1.02)",
+  vivid: "saturate(1.45) contrast(1.08)",
+  faded: "saturate(0.65) contrast(0.88) brightness(1.08)",
+  dramatic: "contrast(1.3) saturate(0.85) brightness(0.92)",
+};
+
+export const OVERLAY_STYLES = ["title", "lower", "cta"] as const;
+export type OverlayStyle = (typeof OVERLAY_STYLES)[number];
+export const OVERLAY_STYLE_LABEL: Record<OverlayStyle, string> = { title: "Título no centro", lower: "Faixa no rodapé", cta: "Chamada para ação" };
+export interface SceneOverlay {
+  text: string;
+  style: OverlayStyle;
+}
+
+/** Entrada da cena: opacidade, transform, recorte e desfoque no progresso p (0 → 1) da transição. */
+export function transitionStyle(t: SceneTransition, p: number): { opacity: number; transform?: string; clipPath?: string; filter?: string } {
+  const e = Math.min(1, Math.max(0, p));
+  const ease = 1 - (1 - e) * (1 - e);
+  switch (t) {
+    case "cut": return { opacity: 1 };
+    case "slide-left": return { opacity: 1, transform: `translateX(${((1 - ease) * 100).toFixed(2)}%)` };
+    case "slide-up": return { opacity: 1, transform: `translateY(${((1 - ease) * 100).toFixed(2)}%)` };
+    case "zoom": return { opacity: ease, transform: `scale(${(1.25 - 0.25 * ease).toFixed(4)})` };
+    case "wipe": return { opacity: 1, clipPath: `inset(0 ${((1 - ease) * 100).toFixed(2)}% 0 0)` };
+    case "blur": return { opacity: ease, filter: `blur(${((1 - ease) * 18).toFixed(1)}px)` };
+    default: return { opacity: e };
+  }
 }
 
 /* ------------------------------------------------------------ animação das imagens */
@@ -820,6 +875,9 @@ export interface RenderScene {
   seed: number;
   /** Movimento de câmera da imagem (escolhido ou sorteado pela semente). */
   motion: SceneMotion;
+  transition?: SceneTransition;
+  filter?: SceneFilter;
+  overlay?: SceneOverlay | null;
 }
 
 export interface StudioRenderProps {
@@ -899,6 +957,9 @@ export function buildRenderProps(
       motion: "zoom-in",
     };
     rendered.motion = sceneMotion(scene.motion, rendered.seed);
+    if (scene.transition && scene.transition !== "fade") rendered.transition = scene.transition;
+    if (scene.filter && scene.filter !== "none") rendered.filter = scene.filter;
+    if (scene.overlay?.text.trim()) rendered.overlay = { text: scene.overlay.text.trim(), style: scene.overlay.style };
     from = end;
     return rendered;
   });
