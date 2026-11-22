@@ -104,6 +104,16 @@ export interface Rules {
   rpmLongMax: number;
   rpmShortMin: number;
   rpmShortMax: number;
+
+  /* ---- alertas ---- */
+  /** 1 liga os alertas de outlier e o resumo semanal. */
+  alertsEnabled: number;
+  /** Outlier mínimo (× o normal do canal) para gerar alerta. */
+  alertMinOutlier: number;
+  /** Só vídeos publicados nos últimos N dias. */
+  alertMaxAgeDays: number;
+  /** 0 = só canais salvos em pastas; 1 = toda a base. */
+  alertAllChannels: number;
 }
 
 export const DEFAULT_RULES: Readonly<Rules> = Object.freeze({
@@ -156,6 +166,10 @@ export const DEFAULT_RULES: Readonly<Rules> = Object.freeze({
   rpmLongMax: 4,
   rpmShortMin: 0.01,
   rpmShortMax: 0.1,
+  alertsEnabled: 1,
+  alertMinOutlier: 5,
+  alertMaxAgeDays: 7,
+  alertAllChannels: 0,
 });
 
 /** Faixa de RPM padrão a partir das regras. */

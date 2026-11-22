@@ -13,6 +13,7 @@ const GROUPS: [string, RegExp][] = [
   ["Painel", /^(rarity|scheduler)/],
   ["Extensão", /^ext/],
   ["Estimativa de ganhos (US$ por mil views)", /^rpm/],
+  ["Alertas", /^alert/],
 ];
 
 function RuleRow({ r, onSaved }: { r: RuleApi; onSaved: () => void }) {

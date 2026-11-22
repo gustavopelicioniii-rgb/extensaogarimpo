@@ -3,6 +3,7 @@ import { channelsToClassify } from "../db/ai-repo";
 import type { Db } from "../db/client";
 import { getRules, listDueChannels } from "../db/repo";
 import { classifyChannels, type AiContext } from "../jobs/classify";
+import { runAlerts } from "../jobs/alerts";
 import { discoverFiltered, runQueries, type DiscoverContext } from "../jobs/discover";
 import { refreshChannels } from "../jobs/refresh";
 import { expandLookalike, lookalikeCost, parseLookalikeExpand } from "../jobs/lookalike";
@@ -214,6 +215,10 @@ export class TaskManager {
           steps.push(["classificação", async () => this.classify({ ...ai, log }, log)]);
           steps.push(["moldes", async () => void (await analyzeTitles({ ...ai, log }, { limit: 100, minOutlier: ai.rules.aiTitleMinOutlier }))]);
         } else log("Sem credencial de IA: classificação pulada.");
+        steps.push(["alertas", async () => {
+          const r = await runAlerts(this.deps.db, await getRules(this.deps.db), new Date());
+          log(`${r.outliers} alertas de outlier${r.weekly ? " + resumo semanal" : ""}${r.sent || r.failed ? ` · ${r.sent} enviados, ${r.failed} com erro` : ""}.`);
+        }]);
         for (const [name, step] of steps) {
           log(`— ${name}`);
           try {

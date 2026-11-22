@@ -1,4 +1,5 @@
 import { EarningsSettings } from "./Earnings";
+import { AlertsPanel } from "./Alerts";
 import { useState } from "react";
 import { useMeta } from "../App";
 import { Icon, type IconName } from "../Icon";
@@ -302,7 +303,7 @@ export function SettingsPage({ section }: { section: string | null }) {
     {tab === "creditos" && <Credits />}
     {tab === "plano" && <RulesPage embedded />}
     {tab === "ganhos" && <EarningsSettings />}
-    {tab === "alertas" && <div className="settings-stack"><Activity /><RadarSettingsPanel /></div>}
+    {tab === "alertas" && <div className="settings-stack"><AlertsPanel /><Activity /><RadarSettingsPanel /></div>}
     {tab === "api" && <div className="settings-stack"><CreationConnections /><Integrations /></div>}
     {tab === "ia" && <Models />}
     {tab === "seguranca" && <DataPrivacy expanded />}

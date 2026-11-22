@@ -2,7 +2,7 @@ import type { MetaApi } from "@minerador/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTasks } from "../components";
 import { Icon, type IconName } from "../Icon";
-import { href, useRoute, type Route } from "../lib";
+import { href, useApi, useRoute, type Route } from "../lib";
 import { readPreferences, savePreferences } from "../preferences";
 import { useSeeds } from "./seeds";
 
@@ -311,6 +311,8 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
   const { tool, trail } = crumbsFor(route);
   const { tasks } = useTasks();
   const running = tasks.some((t) => t.status === "running" || t.status === "queued");
+  const alerts = useApi<{ unseen: number }>(`/api/alerts?r=${route.path === "/configuracoes" ? route.params.toString() : "x"}`);
+  const unseen = alerts.data?.unseen ?? 0;
   const name = readPreferences().name.trim();
   const target = `#${route.path}${route.params.toString() ? `?${route.params}` : ""}`;
   const favorites = useFavorites();
@@ -343,9 +345,9 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
       <div className="nx-top-actions">
         <a className="nx-btn outline-primary nx-hide-sm" href={href("/extensao")}><Icon name="puzzle" /> Instalar extensão</a>
         <a className="nx-btn primary nx-hide-sm" href={href("/descoberta", { aba: "canais" })}><Icon name="search" /> Buscar canais</a>
-        <a className="nx-icon-btn" href={href("/acompanhar")} aria-label={running ? "Tarefas em andamento" : "Novidades e tarefas"} title={running ? "Tarefas em andamento" : "Novidades e tarefas"}>
+        <a className="nx-icon-btn" href={unseen ? href("/configuracoes", { secao: "alertas" }) : href("/acompanhar")} aria-label={unseen ? `${unseen} alertas novos` : running ? "Tarefas em andamento" : "Novidades e tarefas"} title={unseen ? `${unseen} alertas novos` : running ? "Tarefas em andamento" : "Novidades e tarefas"}>
           <Icon name="bell" />
-          {running && <span className="nx-dot" />}
+          {unseen > 0 ? <span className="nx-count">{unseen > 99 ? "99+" : unseen}</span> : running && <span className="nx-dot" />}
         </a>
         <ThemeButton />
         <a className="nx-avatar" href={href("/configuracoes")} aria-label="Configurações da conta" title="Configurações da conta">

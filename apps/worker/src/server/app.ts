@@ -64,6 +64,7 @@ import {
 import { listNicheRpm, loadChannelEarnings, setNicheRpm } from "../db/earnings-repo";
 import { getRuleOverrides, getRules, listDueChannels, resetRule, setRule } from "../db/repo";
 import { refreshChannels } from "../jobs/refresh";
+import { deliveryChannels, deliveryConfig, listAlerts, markAlertsSeen, runAlerts, sendTestAlert } from "../jobs/alerts";
 import { findSimilarChannels } from "../jobs/similar";
 import { QuotaManager } from "../youtube/quota";
 import type { DiscoverContext } from "../jobs/discover";
@@ -213,7 +214,8 @@ export function createApp(deps: AppDeps): Hono {
       done += chunk.length;
       if (r.quotaExhausted) { quotaExhausted = true; break; }
     }
-    return c.json({ due: ids.length, attempted: done, refreshed, videos, quotaExhausted, ms: Date.now() - started });
+    const alerts = await runAlerts(db, await getRules(db), clock()).catch((error: Error) => ({ error: error.message }));
+    return c.json({ due: ids.length, attempted: done, refreshed, videos, quotaExhausted, ms: Date.now() - started, alerts });
   });
 
   app.use("*", async (c, next) => {
@@ -748,6 +750,18 @@ export function createApp(deps: AppDeps): Hono {
       }
     }
     return c.json({ ok: true });
+  });
+
+  app.get("/api/alerts", async (c) => c.json({ ...(await listAlerts(db)), delivery: deliveryChannels(deliveryConfig()) }));
+  app.post("/api/alerts/seen", async (c) => { await markAlertsSeen(db, clock()); return c.json({ ok: true }); });
+  app.post("/api/alerts/run", async (c) => c.json(await runAlerts(db, await getRules(db), clock())));
+  app.post("/api/alerts/test", async (c) => {
+    try {
+      await sendTestAlert();
+      return c.json({ ok: true });
+    } catch (error) {
+      throw new BadRequest((error as Error).message);
+    }
   });
 
   app.get("/api/earnings/niches", async (c) => c.json({ items: await listNicheRpm(db) }));

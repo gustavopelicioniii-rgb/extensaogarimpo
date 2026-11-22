@@ -338,3 +338,11 @@ main:focus { outline: none; }
 .earnings-defaults label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .earnings-defaults small { font-weight: 400; }
 .earnings-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Alertas */
+.nx-icon-btn { position: relative; }
+.nx-count { position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.alerts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.alerts-list li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.alerts-list li.unseen { border-color: var(--gold); background: var(--gold-soft, rgba(22,49,169,.06)); }
+.alerts-list p { margin: 4px 0 0; white-space: pre-line; font-size: 13px; }
