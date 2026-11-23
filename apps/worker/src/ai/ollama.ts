@@ -78,6 +78,16 @@ export class OllamaLlm implements Llm {
     return buf.toString("base64");
   }
 
+  /** O servidor do Ollama responde? (consulta leve, sem carregar o modelo) */
+  private async alive(): Promise<boolean> {
+    try {
+      const res = await this.fetcher(`${this.host}/api/version`, { signal: AbortSignal.timeout(10_000) });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   async completeJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
     const texts: string[] = [];
     const images: string[] = [];
@@ -108,15 +118,21 @@ export class OllamaLlm implements Llm {
         { role: "user", content: texts.join("\n\n"), ...(sent.length ? { images: sent } : {}) },
       ],
     });
-    // Erro 5xx do Ollama costuma ser passageiro (memória, pedido simultâneo): tenta de novo e, se insistir,
-    // falha só este pedido (LlmOutputError), sem derrubar o lote inteiro.
+    // Erro 5xx ou pedido sem resposta (tempo esgotado, PC em suspensão, Ollama reiniciando) costuma ser
+    // passageiro: tenta de novo e, se insistir, falha só este pedido (LlmOutputError), sem derrubar o lote.
+    // O lote só para (LlmAuthError) quando o Ollama não responde nem à consulta de versão.
     let res: Response | null = null;
     let lastStatus = 0;
+    let networkFailure = false;
     for (let attempt = 0; attempt < 3; attempt++) {
+      networkFailure = false;
       try {
         res = await this.fetcher(`${this.host}/api/chat`, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(600_000), body: payload });
       } catch {
-        throw new LlmAuthError(`O Ollama não respondeu em ${this.host}. Abra o Ollama e confira se o modelo ${this.model} foi baixado.`);
+        res = null;
+        networkFailure = true;
+        if (attempt < 2) await this.sleep(30_000 * (attempt + 1));
+        continue;
       }
       if (res.status < 500) break;
       lastStatus = res.status;
@@ -124,7 +140,15 @@ export class OllamaLlm implements Llm {
       res = null;
       if (attempt < 2) await this.sleep(5_000 * (attempt + 1));
     }
-    if (!res) throw new LlmOutputError(`O Ollama falhou neste pedido (HTTP ${lastStatus}) mesmo depois de tentar de novo.`, null);
+    if (!res && networkFailure && !(await this.alive()))
+      throw new LlmAuthError(`O Ollama não respondeu em ${this.host}. Abra o Ollama e confira se o modelo ${this.model} foi baixado.`);
+    if (!res)
+      throw new LlmOutputError(
+        networkFailure
+          ? "O Ollama não respondeu a este pedido mesmo depois de tentar de novo."
+          : `O Ollama falhou neste pedido (HTTP ${lastStatus}) mesmo depois de tentar de novo.`,
+        null,
+      );
     if (res.status === 404) throw new LlmAuthError(`Modelo ${this.model} não encontrado no Ollama. Rode: ollama pull ${this.model}`);
     if (!res.ok) {
       const detail = await res.text().catch(() => "");

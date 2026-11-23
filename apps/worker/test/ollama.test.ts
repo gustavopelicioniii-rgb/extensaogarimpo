@@ -48,6 +48,29 @@ describe("Ollama (modelo local)", () => {
     await expect(new OllamaLlm({ fetchImpl: always, host: "http://127.0.0.1:1", sleep: async () => undefined }).completeJson(req([{ type: "text", text: "x" }]))).rejects.toBeInstanceOf(LlmOutputError);
   });
 
+  it("pedido sem resposta tenta de novo; pula só o canal se o Ollama segue no ar e para o lote se caiu", async () => {
+    let chats = 0;
+    const hang = (async (url: string) => {
+      if (String(url).endsWith("/api/version")) return Response.json({ version: "x" });
+      if (++chats < 3) throw new TypeError("fetch failed");
+      return Response.json({ message: { content: '{"ok":true}' } });
+    }) as unknown as typeof fetch;
+    const ok = await new OllamaLlm({ fetchImpl: hang, host: "http://127.0.0.1:1", sleep: async () => undefined }).completeJson(req([{ type: "text", text: "x" }]));
+    expect(ok.data).toEqual({ ok: true });
+    expect(chats).toBe(3);
+
+    const upButStuck = (async (url: string) => {
+      if (String(url).endsWith("/api/version")) return Response.json({ version: "x" });
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    await expect(new OllamaLlm({ fetchImpl: upButStuck, host: "http://127.0.0.1:1", sleep: async () => undefined }).completeJson(req([{ type: "text", text: "x" }]))).rejects.toBeInstanceOf(LlmOutputError);
+
+    const down = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    await expect(new OllamaLlm({ fetchImpl: down, host: "http://127.0.0.1:1", sleep: async () => undefined }).completeJson(req([{ type: "text", text: "x" }]))).rejects.toBeInstanceOf(LlmAuthError);
+  });
+
   it("só aceita servidor do Ollama neste computador e é tratado como grátis", () => {
     expect(ollamaHost({ OLLAMA_HOST: "localhost:11434" })).toBe("http://localhost:11434");
     expect(() => ollamaHost({ OLLAMA_HOST: "http://192.168.0.5:11434" })).toThrow(LlmAuthError);
