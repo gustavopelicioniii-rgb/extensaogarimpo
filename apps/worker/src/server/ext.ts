@@ -14,11 +14,16 @@ import {
   type ExtVideo,
   type Rules,
 } from "@minerador/core";
+
 import type { Context, Hono } from "hono";
+import { configuredAi } from "../ai/context";
+import { searchTitleLanguages } from "../jobs/language-search";
 import type { Db } from "../db/client";
 import { channelFolderIds, channelRow, listFolders, toChannelCard } from "../db/panel-repo";
 import { getRules } from "../db/repo";
 import type { DiscoverContext } from "../jobs/discover";
+import { recordPilotSimilar } from "../db/discovery-pilot-repo";
+import { saoPauloDay } from "../jobs/radar";
 import { findLiveSimilarChannels } from "../jobs/live-similar";
 import { YouTubeApiError } from "../youtube/client";
 import { recalcChannel } from "../jobs/recalc";
@@ -122,7 +127,12 @@ export function registerExtensionRoutes(app: Hono, deps: ExtDeps) {
         if (!ctx) return c.json({ error: "Configure a chave da YouTube Data API no Garimpo para buscar canais." }, 503);
         result = pendingSimilar.get(channelId);
         if (!result) {
-          result = findLiveSimilarChannels(ctx.yt, channelId, clock());
+          const now = clock();
+          result = findLiveSimilarChannels(ctx.yt, channelId, now, async candidates => {
+            // A fila é complementar à busca. Um erro de gravação não esconde recomendações válidas.
+            await recordPilotSimilar(db, saoPauloDay(now), now, channelId, candidates)
+              .catch(() => console.error("Não foi possível registrar a triagem de semelhantes."));
+          });
           pendingSimilar.set(channelId, result);
           void result.finally(() => pendingSimilar.delete(channelId)).catch(() => undefined);
         }
@@ -137,6 +147,31 @@ export function registerExtensionRoutes(app: Hono, deps: ExtDeps) {
         return c.json({ error: rateLimited ? "O YouTube limitou as consultas temporariamente. Aguarde um pouco e tente de novo." : "O YouTube não respondeu à busca. Tente novamente em instantes." }, rateLimited ? 429 : 502);
       }
       throw error;
+    }
+  });
+
+  const languageCache = new LookupCache<Awaited<ReturnType<typeof searchTitleLanguages>>>(200);
+  app.post("/api/ext/video/language-search", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { videoId?: unknown; title?: unknown } | null;
+    if (typeof body?.videoId !== "string" || !VIDEO_ID.test(body.videoId)
+      || typeof body.title !== "string" || !body.title.trim() || body.title.length > 200) {
+      return bad(c, "Vídeo ou título inválido.");
+    }
+    const title = body.title.trim();
+    const key = JSON.stringify([body.videoId, title]);
+    const cached = languageCache.get(key, 30 * 60_000, clock().getTime());
+    if (cached) return c.json({ rows: cached.value });
+    try {
+      const youtube = await deps.youtube?.();
+      if (!youtube) return c.json({ error: "Configure a YouTube Data API no Garimpo." }, 503);
+      const ai = await configuredAi(db);
+      if (!ai) return c.json({ error: "Configure um provedor de IA no Garimpo para traduzir o título." }, 503);
+      const rows = await searchTitleLanguages(ai.llm, youtube.yt, body.videoId, title);
+      if (rows.every(row => !row.error)) languageCache.set(key, rows, clock().getTime());
+      return c.json({ rows });
+    } catch (error) {
+      if (error instanceof QuotaExceededError) return c.json({ error: "Cota do YouTube atingida." }, 429);
+      return c.json({ error: "Não foi possível traduzir o título ou conferir os resultados. Verifique o provedor de IA e tente novamente." }, 502);
     }
   });
 

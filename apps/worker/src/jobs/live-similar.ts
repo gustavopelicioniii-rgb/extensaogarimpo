@@ -1,7 +1,8 @@
-import { cosine, DAY_MS, parseIsoDuration, tokenize, type LiveSimilarResponse } from "@minerador/core";
+import { cosine, DAY_MS, parseIsoDuration, tokenize, type LiveSimilarChannel, type LiveSimilarResponse } from "@minerador/core";
 import type { YouTubeClient } from "../youtube/client";
 import type { YtChannel, YtVideo } from "../youtube/types";
 import { normalizeLanguage } from "./channel-signals";
+import type { CandidateRow } from "../db/discovery-repo";
 import { LIVE_TOPICS, videoTopics } from "./live-similar-topics";
 
 const SAMPLE_SIZE = 10;
@@ -109,7 +110,7 @@ function evidence(
   };
 }
 
-export function scoreLiveChannels(reference: Profile, candidate: Profile) {
+export function scoreLiveChannels(reference: Profile, candidate: Profile, includeTriage = false) {
   if (reference.uploads.length < MIN_SAMPLE || candidate.uploads.length < MIN_SAMPLE) return null;
   const lexical = evidence(reference, candidate, "lexical");
   const thematic = evidence(reference, candidate, "topics");
@@ -119,7 +120,7 @@ export function scoreLiveChannels(reference: Profile, candidate: Profile) {
   const audioKnown = Boolean(reference.audio && candidate.audio);
   const score = (match.weight + 10 * format + (audioKnown && reference.audio === candidate.audio ? 5 : 0)) / (audioKnown ? 105 : 100);
   // A regra usa o valor real para evitar aprovar 80% pelo arredondamento.
-  if (score <= 0.8) return null;
+  if (includeTriage ? score < 0.7 : score <= 0.8) return null;
   return { similarity: Math.min(100, score * 100), sharedTerms: match.sharedTerms, matchedVideos: match.matchedVideos };
 }
 
@@ -141,7 +142,9 @@ async function uploads(yt: YouTubeClient, channel: YtChannel) {
   return playlist ? yt.playlistVideoIds(playlist, SAMPLE_SIZE) : [];
 }
 
-export async function findLiveSimilarChannels(yt: YouTubeClient, channelId: string, now: Date): Promise<LiveSimilarResponse | null> {
+export async function findLiveSimilarChannels(yt: YouTubeClient, channelId: string, now: Date,
+  onTriage?: (candidates: CandidateRow[]) => Promise<void>,
+): Promise<LiveSimilarResponse | null> {
   const [seed] = await yt.channelsByIds([channelId]);
   if (!seed?.snippet) return null;
   const seedSample = sample(await yt.videosByIds(await uploads(yt, seed)), channelId);
@@ -152,6 +155,7 @@ export async function findLiveSimilarChannels(yt: YouTubeClient, channelId: stri
   const hasDominantFormat = Math.max(shortUploads, longUploads) >= MIN_SAMPLE && focused.length >= seedSample.length / 2;
   const format = !hasDominantFormat ? null : shortUploads > longUploads ? "up-to-three-minutes" : "over-three-minutes";
   const source = profile(format ? focused : seedSample);
+  const alternatives: LiveSimilarChannel[] = [];
   const response: LiveSimilarResponse = {
     format,
     reference: { channelId, title: seed.snippet.title, sampledVideos: source.uploads.length },
@@ -160,6 +164,7 @@ export async function findLiveSimilarChannels(yt: YouTubeClient, channelId: stri
     checkedChannels: 0,
     status: "insufficient-reference",
     channels: [],
+    alternatives,
   };
 
   const queries = queriesFor(source);
@@ -187,6 +192,7 @@ export async function findLiveSimilarChannels(yt: YouTubeClient, channelId: stri
   const latest = await Promise.all(candidates.map((channel) => uploads(yt, channel)));
   const videos = await yt.videosByIds([...new Set(latest.flat())]);
   response.status = "complete";
+  const triage: CandidateRow[] = [];
   for (const ch of candidates) {
     if (!ch.snippet) continue;
     const all = sample(videos, ch.id);
@@ -194,18 +200,37 @@ export async function findLiveSimilarChannels(yt: YouTubeClient, channelId: stri
     if (comparable.length < MIN_SAMPLE || comparable.length < all.length / 2) continue;
     const p = profile(comparable);
     response.checkedChannels++;
-    const match = scoreLiveChannels(source, p);
+    const match = scoreLiveChannels(source, p, true);
     if (!match) continue;
     const count = ch.statistics?.subscriberCount;
-    response.channels.push({
+    const subscribers = !ch.statistics?.hiddenSubscriberCount && count && /^\d+$/.test(count) ? Number(count) : null;
+    const card = {
       channelId: ch.id,
       title: ch.snippet.title,
       thumbnailUrl: ch.snippet.thumbnails?.medium?.url ?? ch.snippet.thumbnails?.default?.url ?? null,
-      subscribers: !ch.statistics?.hiddenSubscriberCount && count && /^\d+$/.test(count) ? Number(count) : null,
+      subscribers,
       sampledVideos: p.uploads.length,
       ...match,
-    });
+    };
+    if (match.similarity <= 80) {
+      alternatives.push(card);
+      if (!onTriage) continue;
+      const featured = videos.filter(video => video.snippet?.channelId === ch.id && video.snippet.liveBroadcastContent !== "live")
+        .sort((a, b) => Number(b.statistics?.viewCount ?? 0) - Number(a.statistics?.viewCount ?? 0))[0];
+      triage.push({
+        channel_id: ch.id, channel_title: ch.snippet.title, channel_subs: subscribers,
+        channel_created_at: ch.snippet.publishedAt ?? null, video_id: featured?.id ?? null,
+        video_title: featured?.snippet?.title ?? null, video_published_at: featured?.snippet?.publishedAt ?? null,
+        video_views: featured?.statistics?.viewCount ? Number(featured.statistics.viewCount) : null,
+        decision: "skipped", score: match.similarity / 100,
+        reason: `Similaridade de ${Math.floor(match.similarity * 10) / 10}% · ${match.sharedTerms.join(", ")}`,
+      });
+      continue;
+    }
+    response.channels.push(card);
   }
+  if (triage.length) await onTriage?.(triage);
+  alternatives.sort((a, b) => b.similarity - a.similarity);
   response.channels.sort((a, b) => b.similarity - a.similarity);
   return response;
 }

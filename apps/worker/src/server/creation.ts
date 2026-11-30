@@ -204,7 +204,42 @@ async function resolveRefs(db: Db, p: ProjectRow, refs: CreationRef[], cfg: Conf
  * GARIMPO_RENDER_WORKER_TOKEN; Basic/MCP/CRON nunca substituem esse token.
  * Não instala middleware global, não executa provedores e não altera o estúdio existente.
  */
-export function registerCreationRoutes(app: Hono, db: Db, clock: () => Date) {
+export function registerThumbnailHistoryRoutes(app: Hono, db: Db, clock: () => Date) {
+  const limited = bodyLimit({ maxSize: 32_768, onError: c => c.json({ error: "Conteúdo acima do limite." }, 413) });
+  const id = (c: Context) => parse(UUID, c.req.param("id"));
+
+  app.get("/api/thumbnail-versions", route(async c => {
+    const filter = parse(z.object({ projectId: z.coerce.number().pipe(ProjectId).optional(), videoId: z.string().regex(/^[\w-]{11}$/).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50) }).strict(), c.req.query());
+    const rows = (await db.query<ThumbnailRow>(`select * from thumbnail_versions where ($1::int is null or project_id=$1)
+      and ($2::text is null or video_id=$2) order by created_at desc,id desc limit $3`, [filter.projectId ?? null, filter.videoId ?? null, filter.limit])).rows;
+    return c.json({ items: rows.map(toThumbnail) });
+  }));
+  app.post("/api/thumbnail-versions", limited, route(async c => {
+    const data = parse(Thumbnail, await json(c));
+    if (!thumbnailUrl(data.url, config())) throw new CreationError("URL de thumb inválida. Use HTTPS público do YouTube ou de um prefixo de storage aprovado, sem query/credenciais.");
+    if (data.projectId) await readProject(db, data.projectId);
+    if (data.videoId && !(await db.query(`select 1 from videos where video_id=$1 union all select 1 from discovery_bookmarks where kind='video' and id=$1 limit 1`, [data.videoId])).rows.length) {
+      throw new CreationError("Vídeo não pertence às referências salvas ou analisadas.", 404);
+    }
+    if (data.parentId && !(await db.query(`select 1 from thumbnail_versions where id=$1 and project_id is not distinct from $2::int
+      and video_id is not distinct from $3::text`, [data.parentId, data.projectId ?? null, data.videoId ?? null])).rows.length) {
+      throw new CreationError("A versão de origem deve pertencer ao mesmo projeto/vídeo.", 409);
+    }
+    const rows = (await db.query<ThumbnailRow>(`insert into thumbnail_versions(id,project_id,video_id,parent_id,variant,url,prompt,brief,provider,model,status,created_at)
+      values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning *`, [randomUUID(), data.projectId ?? null, data.videoId ?? null,
+      data.parentId ?? null, data.variant, new URL(data.url).href, data.prompt ?? null, data.brief ?? null, data.provider, data.model, data.status, clock().toISOString()])).rows;
+    return c.json({ version: toThumbnail(rows[0]!), generated: false }, 201);
+  }));
+  app.delete("/api/thumbnail-versions/:id", route(async c => {
+    const rows = (await db.query("delete from thumbnail_versions where id=$1 returning id", [id(c)])).rows;
+    if (!rows.length) throw new CreationError("Versão não encontrada.", 404);
+    return c.json({ removed: true, remoteObjectDeleted: false });
+  }));
+}
+
+/** Legacy worker contract, exercised in isolation for archived projects. */
+export function registerArchivedRenderRoutes(app: Hono, db: Db, clock: () => Date) {
   const limited = bodyLimit({ maxSize: 32_768, onError: c => c.json({ error: "Conteúdo acima do limite." }, 413) });
   const workerAuth = (c: Context): Config => {
     const cfg = config();
@@ -255,35 +290,6 @@ export function registerCreationRoutes(app: Hono, db: Db, clock: () => Date) {
       persistence: { database: db.kind, requiresMigrations: true },
       notes: ["Registrar uma referência não gera uma imagem.", "Fila persistida não comprova worker contratado nem storage conectado.",
         "Zero por padrão; o worker deve recusar qualquer execução acima do orçamento declarado."] });
-  }));
-
-  app.get("/api/thumbnail-versions", route(async c => {
-    const filter = parse(z.object({ projectId: z.coerce.number().pipe(ProjectId).optional(), videoId: z.string().regex(/^[\w-]{11}$/).optional(),
-      limit: z.coerce.number().int().min(1).max(100).default(50) }).strict(), c.req.query());
-    const rows = (await db.query<ThumbnailRow>(`select * from thumbnail_versions where ($1::int is null or project_id=$1)
-      and ($2::text is null or video_id=$2) order by created_at desc,id desc limit $3`, [filter.projectId ?? null, filter.videoId ?? null, filter.limit])).rows;
-    return c.json({ items: rows.map(toThumbnail) });
-  }));
-  app.post("/api/thumbnail-versions", limited, route(async c => {
-    const data = parse(Thumbnail, await json(c));
-    if (!thumbnailUrl(data.url, config())) throw new CreationError("URL de thumb inválida. Use HTTPS público do YouTube ou de um prefixo de storage aprovado, sem query/credenciais.");
-    if (data.projectId) await readProject(db, data.projectId);
-    if (data.videoId && !(await db.query(`select 1 from videos where video_id=$1 union all select 1 from discovery_bookmarks where kind='video' and id=$1 limit 1`, [data.videoId])).rows.length) {
-      throw new CreationError("Vídeo não pertence às referências salvas ou analisadas.", 404);
-    }
-    if (data.parentId && !(await db.query(`select 1 from thumbnail_versions where id=$1 and project_id is not distinct from $2::int
-      and video_id is not distinct from $3::text`, [data.parentId, data.projectId ?? null, data.videoId ?? null])).rows.length) {
-      throw new CreationError("A versão de origem deve pertencer ao mesmo projeto/vídeo.", 409);
-    }
-    const rows = (await db.query<ThumbnailRow>(`insert into thumbnail_versions(id,project_id,video_id,parent_id,variant,url,prompt,brief,provider,model,status,created_at)
-      values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning *`, [randomUUID(), data.projectId ?? null, data.videoId ?? null,
-      data.parentId ?? null, data.variant, new URL(data.url).href, data.prompt ?? null, data.brief ?? null, data.provider, data.model, data.status, clock().toISOString()])).rows;
-    return c.json({ version: toThumbnail(rows[0]!), generated: false }, 201);
-  }));
-  app.delete("/api/thumbnail-versions/:id", route(async c => {
-    const rows = (await db.query("delete from thumbnail_versions where id=$1 returning id", [id(c)])).rows;
-    if (!rows.length) throw new CreationError("Versão não encontrada.", 404);
-    return c.json({ removed: true, remoteObjectDeleted: false });
   }));
 
   app.get("/api/render-jobs", route(async c => {

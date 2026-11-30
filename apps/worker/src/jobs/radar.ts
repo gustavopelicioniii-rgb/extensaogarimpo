@@ -22,7 +22,7 @@ const CATEGORY_NAMES: Record<string, string> = {
   "26": "Tutoriais e estilo", "27": "Educação", "28": "Ciência e tecnologia", "29": "Causas sociais",
 };
 
-function saoPauloDay(now: Date): string {
+export function saoPauloDay(now: Date): string {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
   return ["year", "month", "day"].map((key) => parts.find((part) => part.type === key)?.value).join("-");
 }

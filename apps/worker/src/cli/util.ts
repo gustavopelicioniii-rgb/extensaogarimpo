@@ -16,6 +16,7 @@ export const VALUE_FLAGS = new Set([
   "min-seen",
   "rounds",
   "seeds",
+  "seed",
   "searches",
   "days",
   "min",

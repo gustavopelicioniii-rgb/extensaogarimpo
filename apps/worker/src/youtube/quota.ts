@@ -45,9 +45,9 @@ export class QuotaManager {
   };
   return {day,...bucketStatus("general"),search:bucketStatus("search"),estimateOnly:true,legacyAccounting:legacy>0||Boolean(old.rows[0]?.exhausted)};
  }
- async spend(units:number,bucket:QuotaBucket="general"):Promise<void>{
+ async spend(units:number,bucket:QuotaBucket="general",extraReserve=0):Promise<void>{
   if(!Number.isSafeInteger(units)||units<=0||units>2147483647)throw new Error("O consumo de cota deve ser inteiro positivo de até 2147483647.");
-  const day=quotaDay(this.clock()),{limit,reserve}=this.bounds(bucket),ceiling=Math.max(0,limit-reserve);
+  const day=quotaDay(this.clock()),{limit,reserve}=this.bounds(bucket),ceiling=Math.max(0,limit-reserve-extraReserve);
   const legacy=bucket==="search"?"floor(greatest(0,units_used)/100.0)::int":"greatest(0,units_used)";
   const result=await this.db.query<{units_used:number}>(`
    with legacy as (select coalesce((select ${legacy} from quota_ledger where day=$1),0) as used,

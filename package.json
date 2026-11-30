@@ -22,8 +22,7 @@
     "web:dev": "npm run dev -w @minerador/web",
     "web:build": "npm run build -w @minerador/web",
     "build:vercel": "npm run web:build && node scripts/build-vercel.mjs",
-    "ext:build": "npm run build -w @minerador/extension",
-    "studio:smoke": "tsx apps/worker/src/studio/smoke.ts"
+    "ext:build": "npm run build -w @minerador/extension"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

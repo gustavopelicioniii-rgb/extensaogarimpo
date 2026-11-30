@@ -25,7 +25,7 @@ async function callApi(req: ApiRequest): Promise<ApiResult<unknown>> {
       redirect: "error",
       credentials: "omit",
       body: req.body === undefined ? undefined : JSON.stringify(req.body),
-      signal: AbortSignal.timeout(req.path === "/api/ext/channel/similar" ? 45000 : 20000),
+      signal: AbortSignal.timeout(["/api/ext/channel/similar", "/api/ext/video/language-search"].includes(req.path) ? 45000 : 20000),
     });
     const data = (await res.json().catch(() => null)) as { error?: string } | null;
     if (res.status === 401 && base === CLOUD_SERVER) return { ok: false, status: 401, error: "Senha do painel inválida. Atualize no menu da extensão." };

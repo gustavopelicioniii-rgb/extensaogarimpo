@@ -39,6 +39,7 @@ export interface DiscoverOptions {
   /** Sobrescreve discoverMaxNewPerQuery. */
   maxNew?: number;
   search?: ChannelSearch;
+  pilot?: { day: string; language: string; topic: string };
 }
 
 export interface DiscoverResult {
@@ -97,7 +98,7 @@ async function evaluateChannels(
       video_id: v?.videoId ?? null,
       video_title: v?.title ?? null,
       video_views: v?.views ?? null,
-      video_published_at: v?.publishedAt ?? null,
+      video_published_at: v?.publishedAt || null,
     };
   };
 
@@ -155,7 +156,7 @@ async function evaluateChannels(
   for (const r of rows) {
     if (r.decision !== "added" || toAddSet.has(r.channel_id)) continue;
     r.decision = "skipped";
-    const skipped = opts.dryRun ? "aprovado (simulação, não adicionado)" : `aprovado, mas passou do limite de ${maxNew} novos`;
+    const skipped = opts.pilot && maxNew === 0 ? "aprovado na triagem inicial do piloto" : opts.dryRun ? "aprovado (simulação, não adicionado)" : `aprovado, mas passou do limite de ${maxNew} novos`;
     r.reason = r.reason ? `${r.reason} · ${skipped}` : skipped;
   }
 
@@ -218,7 +219,7 @@ async function withRun(
   const clock = clockOf(ctx);
   const startedAt = clock();
   const usedBefore = ctx.quota.consumed();
-  const runId = await createRun(ctx.db, { ...run, dryRun: Boolean(opts.dryRun), startedAt });
+  const runId = await createRun(ctx.db, { ...run, dryRun: Boolean(opts.dryRun), startedAt, pilot: opts.pilot });
   const result: DiscoverResult = {
     runId,
     kind: run.kind,
@@ -420,6 +421,14 @@ export async function discoverBySearch(ctx: DiscoverContext, spec: SearchSpec, o
       const rank = (x: HitVideo) => (!includeShorts && isShort(x.durationSec, ctx.rules) ? -1 : (x.views ?? 0));
       if (!cur || rank(hit) > rank(cur)) best.set(hit.channelId, hit);
     }
+    if (opts.pilot) {
+      for (const hit of hits) {
+        if (hit.channelId === spec.excludeChannelId || best.has(hit.channelId)) continue;
+        // Preserva a origem mesmo quando os detalhes do vídeo ficaram indisponíveis.
+        best.set(hit.channelId, { videoId: hit.videoId, channelId: hit.channelId,
+          title: "", views: null, durationSec: null, publishedAt: "" });
+      }
+    }
     const nicheId = spec.nicheId ?? null;
     const finder = spec.foundBy ?? null;
     await evaluateChannels(ctx, runId, spec.kind, [...best.keys()], best, () => nicheId, opts, result, () => finder);
@@ -577,7 +586,9 @@ export async function rescueCandidates(db: Db, f: RescueFilter) {
        join discovery_runs r on r.id = d.run_id
        left join discovery_queries q on q.id = r.query_id
        where d.decision = 'rejected'
-       order by d.channel_id, d.video_views desc nulls last
+          or (d.decision = 'skipped' and (r.pilot_day is not null or r.source like 'Triagem de semelhantes%')
+            and r.started_at >= $7::timestamptz - interval '30 days')
+       order by d.channel_id, d.video_views desc nulls last, r.started_at desc
      )
      select s.channel_id, s.niche_id from seen s
      where coalesce(s.video_views, 0) >= $1
@@ -591,7 +602,7 @@ export async function rescueCandidates(db: Db, f: RescueFilter) {
        ))
      order by s.video_views desc nulls last, s.channel_id
      limit $2`,
-    [f.minSeenViews, f.limit, RESCUE_SOURCE, createdAfter, f.maxSubs ?? null, Boolean(f.retry)],
+    [f.minSeenViews, f.limit, RESCUE_SOURCE, createdAfter, f.maxSubs ?? null, Boolean(f.retry), (f.now ?? new Date()).toISOString()],
   );
   return rows;
 }

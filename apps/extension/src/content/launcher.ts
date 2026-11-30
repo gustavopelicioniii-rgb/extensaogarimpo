@@ -57,7 +57,7 @@ function menu(): HTMLElement {
         "a",
         { class: "grm-menu-hero", href: panelUrl("/#/"), target: "_blank" },
         h("span", { class: "grm-menu-hero-ic" }, icon("home", 18)),
-        h("span", {}, h("b", {}, "Painel do Garimpo"), h("small", {}, online ? "Localizador de nicho, pesquisa e estúdio" : "Sem conexão: confira o menu da extensão")),
+        h("span", {}, h("b", {}, "Painel do Garimpo"), h("small", {}, online ? "Pesquisa, análise e referências" : "Sem conexão: confira o menu da extensão")),
         h("span", { class: "grm-menu-cta" }, "Abrir"),
       ),
       h("div", { class: "grm-menu-label" }, "Ferramentas"),

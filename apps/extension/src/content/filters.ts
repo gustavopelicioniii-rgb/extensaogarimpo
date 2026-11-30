@@ -1,4 +1,4 @@
-import { fmtC, fmtX, isSmallHit, outlierTier, parseCount, summarize, toCsv,clipText, type SummaryItem } from "../shared/parse";
+import { fmtC, fmtX, isSmallHit, outlierTier, parseCount, summarize, toCsv, type SummaryItem } from "../shared/parse";
 import { saveFeatures } from "../shared/sync";
 import { cardAgeFromDom, cardViewsFromDom, findCards, searchSummaryHost, setHideShorts, type FoundCard } from "./dom";
 import { state } from "./state";
@@ -219,7 +219,7 @@ function card(r: Row) {
     h("span", { class: "grm-cmeta" }, [r.views !== null ? `${fmtC(r.views)} views` : null, r.publishedAt ? agoShort(r.publishedAt) : null].filter(Boolean).join(" · ") || " "),
     h("span", { class: "grm-cnums" }, badge, r.vph !== null ? h("span", {}, `${fmtC(r.vph)} views/h${state.data.get(r.id)?.vph==null?" médias":" medidas"}`) : null),
     h("span",{class:"grm-cmeta"},metricSource(state.data.get(r.id))),
-  ),h("div",{class:"grm-actions"},save,h("a",{class:"grm-btn",href:state.settings.serverUrl+`/#/estudio?referencia=${r.id}&titulo=${encodeURIComponent(clipText(r.title,150))}`,target:"_blank"},"Preparar projeto")),details);
+  ),h("div",{class:"grm-actions"},save),details);
 }
 
 let lastShown: Row[] = [];

@@ -473,4 +473,38 @@ export interface LiveSimilarResponse {
   checkedChannels: number;
   status: "complete" | "insufficient-reference";
   channels: LiveSimilarChannel[];
+  alternatives?: LiveSimilarChannel[];
+}
+export const PILOT_DAYS = 7;
+export const PILOT_SEARCH_LIMIT = 20;
+
+export interface PilotSearchStats {
+  searches: number;
+  candidates: number;
+  duplicates: number;
+  approved: number;
+  added: number;
+}
+export interface PilotStatus {
+  startedDay: string | null;
+  endsBefore: string | null;
+  today: string;
+  scheduled: boolean;
+  rounds: (PilotSearchStats & {
+    day: string;
+    status: "running" | "done" | "partial";
+    classified: number;
+    classificationNote: string | null;
+    classifying: boolean;
+    error: string | null;
+  })[];
+  segments: (PilotSearchStats & { language: string; topic: string })[];
+  queue: { channelId: string; title: string | null; source: string; status: string; reason: string | null }[];
+}
+
+export interface LanguageSearchRow {
+  language: string;
+  query: string;
+  error: string | null;
+  candidates: { id: string; title: string; channel: string | null; audioLanguage: string | null; exactTitle: boolean }[];
 }

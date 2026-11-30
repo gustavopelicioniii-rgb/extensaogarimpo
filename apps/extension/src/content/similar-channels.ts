@@ -6,6 +6,7 @@ import { h } from "./ui";
 
 const DIALOG_ID = "grm-similar-channels";
 const percent = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const outdated = "Atualize ou reinicie o servidor do Garimpo e tente novamente.";
 
 function channelCard(channel: LiveSimilarChannel) {
   const avatar = h("span", { class: "grm-similar-avatar" }, icon("users", 20));
@@ -17,7 +18,7 @@ function channelCard(channel: LiveSimilarChannel) {
     image.addEventListener("error", () => image.remove(), { once: true });
     avatar.append(image);
   }
-  const score = channel.similarity < 80.05 ? ">80%" : `${percent.format(channel.similarity)}%`;
+  const score = channel.similarity > 80 && channel.similarity < 80.05 ? ">80%" : `${percent.format(channel.similarity)}%`;
   return h("li", { class: "grm-similar-card" },
     avatar,
     h("div", { class: "grm-similar-channel" },
@@ -45,6 +46,14 @@ export function openSimilarChannels(channelId: string, title: string, trigger?: 
   const formatInfo = h("p", { class: "grm-similar-details grm-similar-format" });
   const list = h("ul", { class: "grm-similar-list" });
   const retry = h("button", { class: "grm-btn", type: "button", onclick: () => void load() }, "Buscar novamente");
+  let alternatives: LiveSimilarChannel[] = [];
+  const broaden = h("button", { class: "grm-btn", type: "button", onclick: () => {
+    status.textContent = `${alternatives.length} ${alternatives.length === 1 ? "alternativa" : "alternativas"} entre 70% e 80% de similaridade.`;
+    list.replaceChildren(...alternatives.map(channelCard));
+    broaden.hidden = true;
+    retry.focus();
+  } }, "Ampliar para 70%");
+  broaden.hidden = true;
   const close = h("button", { class: "grm-ibtn grm-similar-close", type: "button", ariaLabel: "Fechar canais semelhantes", onclick: () => dialog.close() }, icon("x", 20));
   close.autofocus = true;
   dialog.setAttribute("aria-labelledby", "grm-similar-heading");
@@ -61,6 +70,7 @@ export function openSimilarChannels(channelId: string, title: string, trigger?: 
     list,
     h("footer", {},
       h("p", { class: "grm-similar-details" }, "Acima de 80% de similaridade pelos temas e formatos dos vídeos recentes. O idioma entra na comparação quando informado pelo YouTube."),
+      broaden,
       retry,
     ),
   );
@@ -74,6 +84,8 @@ export function openSimilarChannels(channelId: string, title: string, trigger?: 
 
   async function load() {
     retry.disabled = true;
+    broaden.hidden = true;
+    alternatives = [];
     list.replaceChildren();
     formatInfo.textContent = "";
     status.replaceChildren(h("span", { class: "grm-similar-spinner" }), "Buscando canais no YouTube…");
@@ -81,14 +93,14 @@ export function openSimilarChannels(channelId: string, title: string, trigger?: 
     if (!dialog.open || !dialog.isConnected || state.navToken !== token) return;
     retry.disabled = false;
     if (!res.ok) {
-      status.textContent = res.status === 404 && /^HTTP 404$/.test(res.error)
-        ? "Atualize o servidor do Garimpo para usar a busca de canais aqui."
+      status.textContent = res.status === 404 && /^(HTTP 404|Rota não encontrada\.?)$/i.test(res.error.trim())
+        ? outdated
         : res.error;
       return;
     }
 
     if (!res.data || !Array.isArray(res.data.channels)) {
-      status.textContent = "Atualize o servidor do Garimpo para usar a busca de canais aqui.";
+      status.textContent = outdated;
       return;
     }
     const { channels, reference, status: resultStatus, checkedChannels, format } = res.data;
@@ -105,5 +117,9 @@ export function openSimilarChannels(channelId: string, title: string, trigger?: 
       ? `${eligible.length} ${eligible.length === 1 ? "resultado" : "resultados"} · ${comparisons} · ${reference.sampledVideos} vídeos do canal de referência`
       : `Nenhum canal passou de 80% nesta busca · ${comparisons}.`;
     list.replaceChildren(...eligible.map(channelCard));
+    alternatives = (res.data.alternatives ?? [])
+      .filter(({ similarity }) => similarity >= 70 && similarity <= 80)
+      .sort((a, b) => b.similarity - a.similarity);
+    broaden.hidden = eligible.length > 0 || alternatives.length === 0;
   }
 }

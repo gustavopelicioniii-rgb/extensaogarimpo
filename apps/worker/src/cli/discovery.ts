@@ -1,4 +1,5 @@
 import { DAY_MS, CHANNEL_SEARCH_DEFAULTS } from "@minerador/core";
+import { discoverPattern } from "../jobs/discover-pattern";
 import type { Db } from "../db/client";
 import {
   addQuery,
@@ -184,6 +185,17 @@ async function discoverSub(
   const printResult = async (db: Db, r: DiscoverResult) => printOne(db, track(r));
 
   switch (sub) {
+    case "pattern": {
+      const [pattern, language, ...words] = params;
+      const topic = words.join(" ").trim();
+      if ((pattern !== "documentary" && pattern !== "animation") || (language !== "pt" && language !== "en") || !topic || topic.length > 145) {
+        throw new Error("Uso: discover pattern <documentary|animation> <pt|en> <tema> [--seed ID]");
+      }
+      const seedId = strFlag(args, "seed");
+      if (seedId && !/^UC[\w-]{22}$/.test(seedId)) throw new Error("--seed deve ser um ID de canal do YouTube.");
+      console.log(JSON.stringify(await discoverPattern(await ctxFactory(), { pattern, language, topic, seedId }), null, 2));
+      return;
+    }
     case "filtered":
     case "english": {
       const filters = parseChannelSearch({

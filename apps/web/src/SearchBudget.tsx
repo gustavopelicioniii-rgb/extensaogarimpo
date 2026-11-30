@@ -1,11 +1,6 @@
 import { href, useApi, ago, fmt } from "./lib";
-import type { Overview, VideoCard } from "@minerador/core";
+import type { Overview } from "@minerador/core";
 import { useEffect } from "react";
-export function ReferenceProject({video}:{video:VideoCard}) {
- const language=video.audioLanguage?.split("-")[0];
- const style=/car|moto|auto/i.test(video.nicheName??"")?"cars":/sport|esport/i.test(video.nicheName??"")?"sports":"documentary";
- return <a className="btn sm" href={href("/estudio",{referencia:video.videoId,titulo:video.title,idioma:language??"",formato:video.isShort?"9:16":"16:9",estilo:style})}>Criar projeto com esta referência</a>;
-}
 export function SearchBudget() {
  const {data,error,reload}=useApi<Overview>("/api/overview");
  useEffect(()=>{window.addEventListener("garimpo:quota",reload);return()=>window.removeEventListener("garimpo:quota",reload);},[reload]);

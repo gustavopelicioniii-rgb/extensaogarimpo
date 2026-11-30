@@ -1,0 +1,14 @@
+.pilot-panel { display: grid; gap: 14px; min-width: 0; overflow-wrap: anywhere; scroll-margin-top: 90px; }
+.pilot-panel h2, .pilot-panel h3, .pilot-panel p { margin: 0; }
+.pilot-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.pilot-head .btn { min-height: 44px; }
+.pilot-latest { background: var(--panel-2); border-radius: 8px; padding: 14px; display: grid; gap: 10px; }
+.pilot-latest h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pilot-counts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr)); gap: 8px 14px; }
+.pilot-counts dt { color: var(--ink-2); font-size: .85em; }
+.pilot-counts dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pilot-panel summary { cursor: pointer; font-weight: 600; padding-block: 8px; }
+.pilot-segments { display: grid; gap: 8px; margin-top: 8px; }
+.pilot-queue { margin: 0; padding: 0; list-style: none; }
+.pilot-queue li { border-bottom: 1px solid var(--line); padding: 10px 0; display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: baseline; }
+.pilot-queue small { flex-basis: 100%; }

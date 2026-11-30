@@ -43,7 +43,12 @@ const KINDS: Record<string, { kind: TaskKind; label: string }> = {
 
 export const studioRef = (id: number) => `studio:${id}`;
 
+/** Mount the archived Studio contract on an isolated app for its fixture and smoke tests. */
 export function registerStudioRoutes(app: Hono, deps: StudioRouteDeps) {
+  app.onError((error, c) => {
+    if (error instanceof StudioError) return c.json({ error: error.message }, error.status);
+    throw error;
+  });
   const { db, tasks } = deps;
   const limited = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => c.json({ error: "Conteúdo acima do limite." }, 413) });
   const projectId = (c: Context) => {

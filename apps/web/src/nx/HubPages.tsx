@@ -51,20 +51,13 @@ export function Dashboard() {
         </article>
 
         <article className="nx-product">
-          <h3><Icon name="film" /> Estúdio de vídeo</h3>
-          <p>Do roteiro ao MP4 sem rosto, no seu computador.</p>
-          <div className="nx-product-preview" aria-hidden="true" style={{ placeItems: "center" }}>
-            <div style={{ display: "grid", gap: 8, width: "100%" }}>
-              {["Roteiro", "Cenas e mídia", "Narração grátis", "Prévia", "Gerar MP4"].map((s, i) => (
-                <div key={s} className="nx-list-item" style={{ background: "var(--nx-card)", padding: "6px 10px" }}><b className="num" style={{ color: "var(--nx-primary)" }}>{i + 1}</b> {s}</div>
-              ))}
-            </div>
-          </div>
+          <h3><Icon name="bookmark" /> Biblioteca</h3>
+          <p>Organize vídeos e canais salvos para usar como referência.</p>
           <ul className="nx-checks">
-            <li><span><b>Mídia licenciada ou sua</b><small>Pixabay, Wikimedia, Internet Archive e seus arquivos.</small></span></li>
-            <li><span><b>Voz grátis no seu PC</b><small>Piper, com vozes de uso comercial liberado.</small></span></li>
+            <li><span><b>Coleções</b><small>Agrupe as referências de cada nicho.</small></span></li>
+            <li><span><b>Anotações e trechos</b><small>Guarde suas observações junto aos vídeos.</small></span></li>
           </ul>
-          <a className="nx-btn primary" href={href("/estudio")}>Abrir Estúdio <Icon name="arrow" /></a>
+          <a className="nx-btn primary" href={href("/biblioteca")}>Abrir Biblioteca <Icon name="arrow" /></a>
         </article>
       </div>
 
@@ -241,11 +234,11 @@ export function ThumbTester() {
 
 const FREE_TOOLS = [
   { title: "Testador de Miniaturas e Títulos", text: "Compare sua capa com os vídeos em alta.", path: "/extensao/testador", icon: "grid" },
+  { title: "Laboratório de Miniaturas", text: "Estude e modele capas a partir de uma referência.", path: "/thumbs", icon: "image" },
   { title: "Transcrição de vídeo", text: "Transcreva áudio ou vídeo para estudar um roteiro.", path: "/transcricao", icon: "mic" },
   { title: "Títulos que rendem", text: "Os moldes de título que mais passaram do normal.", path: "/moldes", icon: "text" },
   { title: "Comparar canais", text: "Coloque canais lado a lado com os números da base.", path: "/comparar-canais", icon: "layers" },
   { title: "Análise de Canal", text: "Métricas, crescimento e vídeos de qualquer canal.", path: "/analise", icon: "chart" },
-  { title: "Estúdio de vídeo", text: "Roteiro, cenas, voz grátis e MP4.", path: "/estudio", icon: "film" },
 ] as const;
 
 export function FreeTools() {

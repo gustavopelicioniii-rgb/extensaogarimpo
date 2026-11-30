@@ -2,7 +2,6 @@ import { opportunity, type VideoCard } from "@minerador/core";
 import { useEffect, useRef } from "react";
 import { Assay, Avatar } from "../components";
 import { SaveButton } from "../Bookmarks";
-import { ReferenceProject } from "../ReferenceProject";
 import { Icon } from "../Icon";
 import { fmtC, fmtAgo, fmtDur, href, ytVideo, fmt } from "../lib";
 
@@ -46,7 +45,7 @@ export function VideoDetails({video:v,onClose}:{video:VideoCard;onClose:()=>void
    <details className="research-why"><summary>Por que estudar esta referência?</summary><ul>{opportunity(v).reasons.map(reason=><li key={reason}>{reason}</li>)}</ul><p>A ordenação combina ritmo, idade, amostra e data da coleta. Não prevê viralização ou receita.</p></details>
    <p className="research-data-note">Última coleta: {v.collectedAt?new Date(v.collectedAt).toLocaleString("pt-BR"):"data indisponível"}.</p><h3>{v.title}</h3><p className="muted">{fmt(v.views)} visualizações · {fmtAgo(v.publishedAt)}</p>
    <a className="chan" href={href("/analise",{q:v.channelId})}><Avatar src={v.channelAvatarUrl}/><strong>{v.channelTitle}</strong><span className="muted">{v.subs==null?"Inscritos não disponíveis":`${fmtC(v.subs)} inscritos`}</span></a>
-   <div className="research-save-row"><SaveButton kind="video" id={v.videoId} data={{title:v.title,channelId:v.channelId,channelTitle:v.channelTitle,thumbUrl:v.thumbUrl,views:v.views,durationSec:v.durationSec,publishedAt:v.publishedAt,vph:v.vph,vphLifetime:v.vphLifetime,outlier:v.outlier}}/><SaveButton kind="channel" id={v.channelId} data={{title:v.channelTitle}}/></div><section className="research-production-path" aria-label="Da referência à produção"><h4>Da referência ao seu vídeo</h4><p>1 · Estude a abordagem. 2 · Crie seu título e sua capa. 3 · Defina uma abordagem original no Estúdio.</p><ReferenceProject video={v}/></section>
+   <div className="research-save-row"><SaveButton kind="video" id={v.videoId} data={{title:v.title,channelId:v.channelId,channelTitle:v.channelTitle,thumbUrl:v.thumbUrl,views:v.views,durationSec:v.durationSec,publishedAt:v.publishedAt,vph:v.vph,vphLifetime:v.vphLifetime,outlier:v.outlier}}/><SaveButton kind="channel" id={v.channelId} data={{title:v.channelTitle}}/></div>
    <p><a href={v.thumbUrl??undefined} target="_blank" rel="noreferrer">Ampliar miniatura original ↗</a></p><h4>Ações rápidas</h4><div className="research-quick-actions" onClick={event=>{if((event.target as Element).closest('a[href^="#"]'))ref.current?.close();}}>
     <a href={ytVideo(v.videoId)} target="_blank" rel="noreferrer"><Icon name="arrow"/>Abrir no YouTube</a>
     <a href={href("/moldes",{video:v.videoId,titulo:v.title})}><Icon name="file"/>Modelar título</a>

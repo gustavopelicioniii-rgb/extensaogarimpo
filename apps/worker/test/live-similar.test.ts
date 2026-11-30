@@ -35,6 +35,7 @@ describe("Canais semelhantes ao vivo", () => {
     };
     const candidate = { ...reference, formats: [1, 0, 0, 0] };
     expect(scoreLiveChannels(reference, candidate)).toBeNull();
+    expect(scoreLiveChannels(reference, candidate, true)?.similarity).toBeCloseTo(80);
     const above = scoreLiveChannels(reference, { ...candidate, formats: [0.8, 0.2, 0, 0] });
     expect(above?.similarity).toBeCloseTo(82);
   });

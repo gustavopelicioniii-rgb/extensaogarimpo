@@ -57,6 +57,9 @@ export interface YouTubeClientOptions {
   fetchImpl?: typeof fetch;
   baseUrl?: string;
   maxRetries?: number;
+  requestTimeoutMs?: number;
+  deadline?: number;
+  extraSearchReserve?: number;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -94,11 +97,16 @@ export class YouTubeClient {
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 
+  /** Limita uma coleta agendada sem alterar as consultas interativas. */
+  forScheduledBatch(deadline: number, extraSearchReserve: number): YouTubeClient {
+    return new YouTubeClient({ ...this.opts, maxRetries: 0, requestTimeoutMs: 6000, deadline, extraSearchReserve });
+  }
+
   private call<T>(endpoint:Endpoint,params:Record<string,string>):Promise<T>{
     // Coalescer leituras idênticas em andamento neste processo; sem cache persistente.
     const scope=this.opts.quota.requestScope;
     let pending=pendingReads.get(scope);if(!pending){pending=new Map();pendingReads.set(scope,pending);}
-    const key=createHash("sha256").update(JSON.stringify([this.opts.apiKey,this.baseUrl,endpoint,Object.entries(params).sort(([a],[b])=>a.localeCompare(b))])).digest("hex");
+    const key=createHash("sha256").update(JSON.stringify([this.opts.apiKey,this.baseUrl,this.opts.deadline,this.opts.extraSearchReserve,endpoint,Object.entries(params).sort(([a],[b])=>a.localeCompare(b))])).digest("hex");
     const existing=pending.get(key);if(existing)return existing as Promise<T>;
     const work=this.callNetwork<T>(endpoint,params);pending.set(key,work);
     void work.finally(()=>pending!.delete(key)).catch(()=>undefined);return work;
@@ -109,11 +117,14 @@ export class YouTubeClient {
     url.searchParams.set("key", this.opts.apiKey);
 
     for (let attempt = 0; ; attempt++) {
+      const remaining = this.opts.deadline === undefined ? Infinity : this.opts.deadline - Date.now();
+      if (remaining < 1) throw new YouTubeApiError(0, "deadline", "Tempo da coleta esgotado.");
+      const timeout = Math.min(remaining, this.opts.requestTimeoutMs ?? 20_000);
       const bucket=endpoint==="search"?"search":"general";
-      await this.opts.quota.spend(QUOTA_COST[endpoint],bucket);
+      await this.opts.quota.spend(QUOTA_COST[endpoint], bucket, bucket === "search" ? this.opts.extraSearchReserve : undefined);
       let res: Response;
       try {
-        res = await this.fetchImpl(url, { headers: { accept: "application/json" }, signal:AbortSignal.timeout(20_000) });
+        res = await this.fetchImpl(url, { headers: { accept: "application/json" }, signal:AbortSignal.timeout(timeout) });
       } catch {
         if (attempt < this.maxRetries) {
           await this.sleep(500 * 2 ** attempt);

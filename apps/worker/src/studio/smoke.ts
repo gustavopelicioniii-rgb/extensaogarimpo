@@ -3,7 +3,7 @@
  * que vem no Remotion, monta um projeto de 4 cenas (cartão, imagem, vídeo em loop, cartão) com voz
  * de teste e legendas, renderiza em 720p e confere o MP4 com o ffprobe.
  *
- *   npm run studio:smoke            (o vídeo fica na pasta temporária indicada no fim)
+ *   node --import tsx apps/worker/src/studio/smoke.ts            (o vídeo fica na pasta temporária indicada no fim)
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,8 @@ import { serve } from "@hono/node-server";
 import { defaultStudioSettings, STUDIO_STYLE_IDS, voiceKey, type StudioMedia, type StudioScene, type TaskApi } from "@minerador/core";
 import { openMemoryDb } from "../db/client";
 import { migrate } from "../db/migrate";
-import { createApp } from "../server/app";
+import { Hono } from "hono";
+import { registerStudioRoutes } from "./routes";
 import { TaskManager } from "../server/tasks";
 import { StudioFiles } from "./files";
 import { createRemotionRenderer } from "./render";
@@ -106,7 +107,8 @@ async function main() {
   };
   const runner = new StudioRunner(deps);
   const tasks = new TaskManager({ db, hasYoutubeKey: false, youtube: async () => { throw new Error("sem YouTube"); }, ai: async () => null, studio: runner });
-  const app = createApp({ db, tasks, meta: { youtubeKey: false, claudeKey: false, claudeModel: "", scheduler: false }, studio: { files, stock: deps.stock, tts, runner } });
+  const app = new Hono();
+  registerStudioRoutes(app, { db, tasks, claudeKey: false, studio: { files, stock: deps.stock, tts, runner } });
   const server = await new Promise<ReturnType<typeof serve>>((done) => {
     const s = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info) => {
       deps.mediaBase = `http://127.0.0.1:${info.port}`;

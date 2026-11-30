@@ -1,6 +1,6 @@
 import type { ChannelCard, ExtChannelResponse, ExtObserveResponse, ExtVideo, TaskApi } from "@minerador/core";
 import type { CaptionTrack, PageChannel, PlayerInfo } from "../shared/messages";
-import { channelRefFromUrl, fmtC, fmtN, fmtX, formatCues, parseTranscript, clipText, type Cue } from "../shared/parse";
+import { channelRefFromUrl, fmtC, fmtN, fmtX, formatCues, parseTranscript, type Cue } from "../shared/parse";
 import { saveSettings } from "../shared/settings";
 import { api, bridge, lookupNow, panelUrl, sleep, state } from "./state";
 import { copyText, h, toast } from "./ui";
@@ -10,6 +10,7 @@ import { icon, logo, type IconName } from "./icons";
 import { clearInline, closePopover, mount, popover, waitFor } from "./inline";
 import { clearSimilarChannels, openSimilarChannels } from "./similar-channels";
 import {openComments} from "./comments-tools";
+import { languageSearch } from "./language-search";
 import {downloadMetricCard,sponsorshipEvidence,timelineTools} from "./video-tools";
 import { earningsBlock, videoEarningsBlock } from "./monetization";
 
@@ -189,6 +190,13 @@ export async function renderWatchPanel(videoId: string) {
     });
   }
 
+  const malandro = title ? languageSearch(videoId, title) : null;
+  const malandroNoYouTube = malandro && !isShort && document.querySelector("ytd-watch-metadata #owner")
+    ? mount(malandro, () => {
+      const owner = document.querySelector("ytd-watch-metadata #owner");
+      return owner ? {parent:owner} : null;
+    }) : false;
+
   /* cartão da análise */
   const root = h("section", { id: "grm-video", class: `grm-vcard${state.settings.panelCollapsed ? " grm-collapsed" : ""}` });
   root.setAttribute("aria-label", "Análise do vídeo no Garimpo");
@@ -198,6 +206,7 @@ export async function renderWatchPanel(videoId: string) {
     logo(24, true),
     h("span", { class: "grm-vtitle" }, h("b", {}, "Garimpo"), h("small", {}, isShort ? "análise do Short" : "análise do vídeo")),
     channelId && h("a", { class: "grm-ibtn", href: panelUrl(tracked ? `/#/canal/${channelId}` : `/#/comparar-canais?ids=${encodeURIComponent(channelId)}`), target: "_blank", title: tracked ? "Abrir canal no Garimpo" : "Comparar canal no Garimpo" }, icon("external", 16)),
+    !malandroNoYouTube ? malandro : null,
     collapseButton(root),
   );
 
@@ -246,7 +255,6 @@ export async function renderWatchPanel(videoId: string) {
     f.transcript && toolButton("text", "Transcrição", { disabled: !info?.tracks.length, title: info?.tracks.length ? "Ler e copiar a legenda" : "Vídeo sem legenda", onclick: () => info && void openTranscript(info) }),
     f.copyTitle && toolButton("copy", "Copiar título", { onclick: () => void copyText(title).then((ok) => toast(ok ? "Título copiado." : "Não deu para copiar.")) }),
     f.saveThumbnail && toolButton("download", "Miniatura", { href: `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`, title: "Capa em tamanho real" }),
-    toolButton("film", "Estúdio", { title: "Preparar projeto no Estúdio com este vídeo como referência", href: panelUrl(`/#/estudio?referencia=${videoId}&titulo=${encodeURIComponent(clipText(title, 150))}`) }),
     channelId && toolButton("columns", "Comparar", { href: panelUrl(`/#/comparar-canais?ids=${encodeURIComponent(channelId)}`) }),
     title && f.similarVideos && toolButton("search", "Parecidos", { href: panelUrl(`/#/descoberta?aba=videos&q=${encodeURIComponent(Array.from(title).slice(0, 100).join(""))}`) }),
     commentButton && !isShort && toolButton("text", "Comentários", {onclick:()=>openComments(f.commentFilter||f.communityActions?"filter":"analysis", commentsOptions)}),

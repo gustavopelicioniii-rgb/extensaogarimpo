@@ -68,6 +68,10 @@ export interface Route {
 function readRoute(): Route {
   const raw = window.location.hash.replace(/^#/, "") || "/";
   const [path, query = ""] = raw.split("?");
+  if (path === "/estudio" || path?.startsWith("/estudio/")) {
+    window.history.replaceState(window.history.state, "", href("/biblioteca"));
+    return { path: "/biblioteca", params: new URLSearchParams() };
+  }
   return { path: path || "/", params: new URLSearchParams(query) };
 }
 

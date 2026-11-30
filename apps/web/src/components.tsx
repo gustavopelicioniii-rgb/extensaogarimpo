@@ -1,6 +1,5 @@
 import type { ChannelCard, ChannelSearch, Rarity, TaskApi, TaskKind, VideoCard } from "@minerador/core";
 import { SaveButton } from "./Bookmarks";
-import { ReferenceProject } from "./ReferenceProject";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, fmt, fmtAgo, fmtC, fmtDur, fmtOutlier, fmtSigned, href, ytVideo } from "./lib";
 
@@ -93,7 +92,6 @@ export function VideoTile({ v, hideChannel, compact, showPace, pacePerDay, rank,
         <SaveButton kind="channel" id={v.channelId} data={{title:v.channelTitle}}/>
       </div>
       {!referenceOnly && <details className="video-model-actions"><summary>Modelar este vídeo</summary><div className="video-produce">
-        <ReferenceProject video={v}/>
         <a href={href("/thumbs", { video: v.videoId })}>Modelar thumb</a>
         <a href={href("/transcricao", { video: v.videoId })}>Transcrição</a>
       </div></details>}
@@ -317,7 +315,7 @@ export function LineChart({ points, label, height = 170 }: { points: Point[]; la
 
 /* ------------------------------------------------------------ tarefas em segundo plano */
 
-/** Tarefa por tipo, por canal, por busca filtrada ou por uma rota própria (ex.: Estúdio). */
+/** Tarefa por tipo, por canal, por busca filtrada ou por uma rota própria. */
 export type TaskStart = TaskKind | { channelId: string } | { search: ChannelSearch } | { path: string; body?: unknown };
 
 interface TasksCtx {

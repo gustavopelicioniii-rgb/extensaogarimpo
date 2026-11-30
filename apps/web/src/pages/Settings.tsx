@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useMeta } from "../App";
 import { Icon, type IconName } from "../Icon";
 import { RadarSettingsPanel } from "../Radar";
-import type { Overview, RadarFeed, StudioStatus } from "@minerador/core";
+import { DiscoveryPilotPanel } from "../DiscoveryPilot";
+import type { Overview, RadarFeed } from "@minerador/core";
 import { fmt, fmtDateTime, fmtUsd, href, useApi } from "../lib";
 import { DEFAULT_PREFERENCES, PREFERENCES_KEY, readPreferences, savePreferences, type Preferences } from "../preferences";
 import { RulesPage } from "./Rules";
-import { CreationConnections } from "../research/CreationPanel";
 import { FreeAiPanel } from "../research/FreeAiPanel";
 
 const chatgptDocs = "https://developers.openai.com/api/docs/guides/secure-mcp-tunnels";
@@ -90,13 +90,10 @@ function Activity() {
 function Services() {
   const { meta } = useMeta();
   const { data } = useApi<{ openai: boolean }>("/api/production");
-  const { data: studio } = useApi<StudioStatus>("/api/studio");
   const services = [
     ["YouTube", "play", meta.youtubeKey, "regras"],
     ["IA gratuita", "sparkle", meta.aiAvailable ?? meta.claudeKey, "ia"],
     ["OpenAI (IA)", "bolt", data?.openai, "ia"],
-    ["Pexels (Estúdio)", "film", studio?.enabled ? studio.keys.pexels : undefined, "estudio"],
-    ["Pixabay (Estúdio)", "image", studio?.enabled ? studio.keys.pixabay : undefined, "estudio"],
   ] as const;
   return <section className="panel config-card">
     <CardHead icon="link" title="Integrações" detail="Serviços e conectores disponíveis para suas análises." />
@@ -104,7 +101,7 @@ function Services() {
       {services.map(([name, icon, ready, section]) => <div className="config-service" key={name}>
         <Icon name={icon} /><strong>{name}</strong>
         <small className={ready ? "configured" : "muted"}>{ready === undefined ? "Status indisponível" : ready ? "● Chave configurada" : "Sem chave"}</small>
-        <a className="btn sm" href={section === "estudio" ? href("/estudio") : href("/configuracoes", { secao: section })}>{section === "estudio" ? "Abrir Estúdio" : "Configurar"}</a>
+        <a className="btn sm" href={href("/configuracoes", { secao: section })}>Configurar</a>
       </div>)}
       <a className="config-service config-add" href={href("/configuracoes", { secao: "api" })}><Icon name="plus" /><strong>Conectar via MCP</strong></a>
     </div>
@@ -307,8 +304,8 @@ export function SettingsPage({ section }: { section: string | null }) {
     {tab === "creditos" && <Credits />}
     {tab === "plano" && <RulesPage embedded />}
     {tab === "ganhos" && <EarningsSettings />}
-    {tab === "alertas" && <div className="settings-stack"><AlertsPanel /><Activity /><RadarSettingsPanel /></div>}
-    {tab === "api" && <div className="settings-stack"><CreationConnections /><Integrations /></div>}
+    {tab === "alertas" && <div className="settings-stack"><AlertsPanel /><Activity /><RadarSettingsPanel /><DiscoveryPilotPanel /></div>}
+    {tab === "api" && <div className="settings-stack"><Integrations /></div>}
     {tab === "ia" && <Models />}
     {tab === "seguranca" && <DataPrivacy expanded />}
     {tab === "ajuda" && <Help />}

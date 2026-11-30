@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildRenderProps, defaultStudioSettings, voiceKey, type StockPage, type StudioProject, type StudioRenderProps, type StudioScene, type StudioStatus, type TaskApi } from "@minerador/core";
 import { openMemoryDb, type Db } from "../src/db/client";
 import { migrate } from "../src/db/migrate";
-import { createApp } from "../src/server/app";
+import { Hono } from "hono";
+import { registerStudioRoutes } from "../src/studio/routes";
 import { TaskManager } from "../src/server/tasks";
 import { StudioFiles } from "../src/studio/files";
 import type { LocalTts } from "../src/studio/piper";
@@ -107,8 +108,9 @@ async function setup(opts: { fetcher?: typeof fetch; studio?: boolean; renderWai
   };
   const runner = new StudioRunner(deps);
   const tasks = new TaskManager({ db, hasYoutubeKey: false, youtube: async () => { throw new Error("unused"); }, ai: async () => null, studio: runner });
-  const app = createApp({
-    db, tasks, meta: { youtubeKey: false, claudeKey: false, claudeModel: "", scheduler: false },
+  const app = new Hono();
+  registerStudioRoutes(app, {
+    db, tasks, claudeKey: false,
     studio: opts.studio === false ? null : { files, stock, tts, runner, localTts: opts.localTts },
   });
   cleanups.push(async () => {

@@ -1,4 +1,4 @@
-import { isAbsolute, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { DEFAULT_CLAUDE_MODEL } from "../ai/llm";
 import {configuredAi} from "../ai/context";
@@ -11,18 +11,6 @@ import { QuotaManager } from "../youtube/quota";
 import { createApp } from "./app";
 import { snapshotWebDist } from "./web-dist";
 import { startScheduler, TaskManager } from "./tasks";
-import { StudioFiles } from "../studio/files";
-import { createPiper } from "../studio/piper";
-import { StudioRunner } from "../studio/runner";
-import { createStockClient } from "../studio/stock";
-import { createTtsClient, DEFAULT_TTS_MODEL } from "../studio/tts";
-
-/** Pasta do Estúdio (mídia baixada, vozes e MP4). STUDIO_DIR permite usar outro disco. */
-export function studioDir(env: NodeJS.ProcessEnv = process.env): string {
-  const dir = env.STUDIO_DIR?.trim() || ".data/studio";
-  return isAbsolute(dir) ? dir : resolve(ROOT_DIR, dir);
-}
-
 export interface ServeOptions {
   port: number;
   host: string;
@@ -45,25 +33,11 @@ export async function startServer(db: Db, config: AppConfig, opts: ServeOptions)
   const loopback = ["127.0.0.1", "localhost", "::1"].includes(opts.host);
   const ai = () => configuredAi(db);
 
-  // Estúdio: a chave paga da OpenAI só vale com o painel restrito a este computador (como na Produção).
-  const files = new StudioFiles(studioDir());
-  const localTts = createPiper(join(studioDir(), "tts"));
-  const stock = createStockClient(db, { pexels: process.env.PEXELS_API_KEY, pixabay: process.env.PIXABAY_API_KEY });
-  const tts = createTtsClient(loopback&&!freeOnly ? process.env.OPENAI_API_KEY?.trim() ?? "" : "", process.env.OPENAI_TTS_MODEL?.trim() || DEFAULT_TTS_MODEL);
-  const selfHost = ["0.0.0.0", "::", "localhost"].includes(opts.host) ? "127.0.0.1" : opts.host.includes(":") ? `[${opts.host}]` : opts.host;
-  const runner = new StudioRunner({
-    db, files, stock, tts, localTts, ai,
-    mediaBase: `http://${selfHost}:${opts.port}`,
-    // Import dinâmico: o Remotion (bundler + Chrome) só carrega na primeira renderização.
-    renderer: async () => (await import("../studio/render")).createRemotionRenderer(),
-  });
-
   const tasks = new TaskManager({
     db,
     hasYoutubeKey: Boolean(config.youtubeApiKey),
     youtube,
     ai,
-    studio: runner,
   });
   const web = snapshotWebDist(resolve(ROOT_DIR, "apps/web/dist"));
   try {
@@ -81,7 +55,6 @@ export async function startServer(db: Db, config: AppConfig, opts: ServeOptions)
       allowAnyHost: !loopback,
       openaiKey: loopback&&!freeOnly ? process.env.OPENAI_API_KEY?.trim() : undefined,
       youtube: async () => (config.youtubeApiKey ? youtube() : null),
-      studio: { files, stock, tts, runner, localTts },
     });
 
     if (!loopback) {

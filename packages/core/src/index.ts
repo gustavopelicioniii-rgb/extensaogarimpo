@@ -1,6 +1,6 @@
 export * from "./ai-cost";
 export type * from "./api";
-export { CHANNEL_SEARCH_DEFAULTS } from "./api";
+export { CHANNEL_SEARCH_DEFAULTS, PILOT_DAYS, PILOT_SEARCH_LIMIT } from "./api";
 export * from "./discovery";
 export * from "./similarity";
 export * from "./duration";

@@ -13,7 +13,6 @@ const LINKS: Record<string, string> = {
   "tool-search": "/#/descoberta",
   "tool-library": "/#/biblioteca",
   "tool-tester": "/#/extensao/testador",
-  "tool-studio": "/#/estudio",
   "tool-settings": "/#/extensao",
 };
 

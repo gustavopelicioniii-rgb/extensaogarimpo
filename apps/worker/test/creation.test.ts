@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite
 import { openMemoryDb, type Db } from "../src/db/client";
 import { migrate } from "../src/db/migrate";
 import { createProject } from "../src/studio/repo";
-import { registerCreationRoutes, type RenderJobContract, type ThumbnailVersionContract } from "../src/server/creation";
+import { registerArchivedRenderRoutes, registerThumbnailHistoryRoutes, type RenderJobContract, type ThumbnailVersionContract } from "../src/server/creation";
 
 let db: Db, app: Hono, now: Date, projectId: number;
 const TOKEN = "worker_test_secret_".repeat(3);
@@ -22,7 +22,7 @@ const envNames = ["GARIMPO_RENDER_MODE", "GARIMPO_RENDER_WORKER_TOKEN", "GARIMPO
 const worker = { "X-Garimpo-Render-Token": TOKEN };
 type Claim = { job: RenderJobContract; lease: { token: string; expiresAt: string } };
 const read = <T>(response: Response) => response.json() as Promise<T>;
-function freshApp() { const a = new Hono(); registerCreationRoutes(a, db, () => now); return a; }
+function freshApp() { const a = new Hono(); registerThumbnailHistoryRoutes(a, db, () => now); registerArchivedRenderRoutes(a, db, () => now); return a; }
 const request = (path: string, body?: unknown, method = "POST", headers: Record<string, string> = {}) => app.request(`http://localhost${path}`, {
   method, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });

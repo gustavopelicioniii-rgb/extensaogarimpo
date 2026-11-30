@@ -1,5 +1,7 @@
 # Criação: histórico de thumbs e contrato de render
 
+> Referência histórica. O Garimpo não expõe mais as rotas da fila de renderização.
+
 Este módulo registra referências e pedidos no banco existente. Não gera imagens, não chama
 OpenAI/Claude, não contrata worker e não conecta um storage automaticamente. O estúdio local
 continua separado. `cloudRender` permanece **false**, inclusive quando há variáveis configuradas:

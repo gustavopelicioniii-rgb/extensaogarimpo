@@ -1,11 +1,5 @@
 import {useState} from "react";
-import {api,href,useApi} from "../lib";
-type Status={capabilities:{cloudRender:boolean};missingDependencies:string[];limits:{maxCostUsdPerJob:number}};
-const labels:Record<string,string>={worker_runtime_not_verified:"Worker de renderização não validado",storage_upload_adapter_not_verified:"Envio de mídia para storage não validado",render_worker_token:"Credencial dedicada do worker",public_storage_prefix:"Destino de mídia",worker_mode_not_enabled:"Modo de execução em nuvem",invalid_configuration:"Revisar configuração"};
-export function CreationConnections(){
- const status=useApi<Status>("/api/creation/status");
- return <section className="panel pad"><h2>Criação em nuvem</h2><p>Biblioteca e pesquisas funcionam no site. Renderizar vídeos exige um worker e armazenamento de mídia.</p>{status.data?<><strong>{status.data.capabilities.cloudRender?"Renderização validada":"Renderização aguardando conexão"}</strong><ul>{status.data.missingDependencies.map(item=><li key={item}>{labels[item]??item}</li>)}</ul><p className="muted">Teto por tarefa: US$ {status.data.limits.maxCostUsdPerJob}. Registrar versões de thumbs não gera imagens nem executa pagamentos.</p></>:<p role={status.error?"alert":"status"}>{status.error??"Consultando conexões…"}</p>}<a className="btn" href={href("/cobertura")}>Qualidade da base</a></section>;
-}
+import {api,useApi} from "../lib";
 type Version={id:string;url:string;variant:string;brief:string|null;provider:string;status:string;createdAt:string};
 export function ThumbnailHistory({videoId}:{videoId:string}){
  const feed=useApi<{items:Version[]}>(videoId?`/api/thumbnail-versions?videoId=${encodeURIComponent(videoId)}`:null);

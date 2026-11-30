@@ -29,8 +29,6 @@ import { SearchPage } from "./pages/Search";
 import { SettingsPage } from "./pages/Settings";
 import { VideosPage } from "./pages/Videos";
 
-// O Estúdio (com o player do Remotion) carrega à parte: não pesa nas outras telas.
-const StudioPage = lazy(() => import("./studio/StudioPage").then((m) => ({ default: m.StudioPage })));
 const CreatorTools = lazy(() => import("./nx/CreatorTools").then((m) => ({ default: m.CreatorTools })));
 
 const MetaCtx = createContext<{ meta: MetaApi; reloadMeta: () => void } | null>(null);
@@ -98,13 +96,6 @@ function Page() {
   if (p === "/nichos") return <NichesPage />;
   if (p === "/moldes") return <MoldsPage route={route} />;
   if (p === "/thumbs" || p === "/transcricao") return <ProductionPage key={p} route={route} mode={p === "/thumbs" ? "thumbs" : "transcricao"} />;
-  if (p === "/estudio" || p.startsWith("/estudio/")) {
-    return (
-      <Suspense fallback={<Loading />}>
-        <StudioPage route={route} />
-      </Suspense>
-    );
-  }
   if (p === "/pastas") return <FoldersPage />;
   if (p.startsWith("/pastas/")) return <FolderPage id={Number(p.slice(8))} />;
   if (p === "/descoberta/historico" || (p === "/descoberta" && route.params.has("run"))) return <DiscoveryPage route={route} />;

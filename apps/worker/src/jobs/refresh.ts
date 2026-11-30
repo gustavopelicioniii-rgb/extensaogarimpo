@@ -29,6 +29,8 @@ export interface RefreshOptions {
   discoveredVia?: string;
   /** Força reler a playlist de uploads de todos os canais. */
   fullVideoList?: boolean;
+  /** Preserve a fila quando a coleta de um canal novo falhar antes de obter seus vídeos. */
+  requireVideos?: boolean;
 }
 
 export interface RefreshResult {
@@ -79,8 +81,8 @@ export async function refreshChannels(
         await markChannelsGone(db, gone, now);
         result.gone.push(...gone);
       }
-      const rows = items.map(toChannelRow);
-      await upsertChannels(db, rows, now, opts.discoveredVia ?? "manual");
+      let rows = items.map(toChannelRow);
+      if (!opts.requireVideos) await upsertChannels(db, rows, now, opts.discoveredVia ?? "manual");
 
       // Decide de onde vêm os IDs de vídeo de cada canal.
       const videoIds: string[] = [];
@@ -112,6 +114,11 @@ export async function refreshChannels(
       const videoRows = videos
         .map((v) => toVideoRow(v, rules))
         .filter((v): v is VideoRow => v !== null && known.has(v.channel_id));
+      if (opts.requireVideos) {
+        const withVideos = new Set(videoRows.map(video => video.channel_id));
+        rows = rows.filter(row => withVideos.has(row.channel_id));
+        await upsertChannels(db, rows, now, opts.discoveredVia ?? "manual");
+      }
       await upsertVideos(db, videoRows, now, rules.videoSnapshotMaxVideoAgeDays);
       await markVideosListed(db, listed, now);
 

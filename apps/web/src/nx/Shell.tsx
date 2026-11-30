@@ -99,6 +99,7 @@ export const TOOLS: NxTool[] = [
           { label: "Meus destaques", path: "/meus-outliers" },
         ],
       },
+      { label: "Moldes de título", path: "/moldes", icon: "text" },
       { label: "Laboratório de Miniaturas", path: "/thumbs", icon: "image" },
       {
         label: "Ferramentas de canal",
@@ -113,16 +114,7 @@ export const TOOLS: NxTool[] = [
       { label: "Ferramentas do Criador", path: "/extensao/recursos", icon: "puzzle" },
     ],
   },
-  {
-    id: "estudio",
-    label: "Estúdio de vídeo",
-    icon: "film",
-    home: { label: "Projetos", path: "/estudio" },
-    nav: [
-      { label: "Projetos de vídeo", path: "/estudio", icon: "film", also: (p) => p.startsWith("/estudio/") },
-      { label: "Títulos que rendem", path: "/moldes", icon: "text" },
-    ],
-  },
+
 ];
 
 /** Itens do painel principal (fora das ferramentas). */
@@ -130,7 +122,7 @@ export const DASHBOARD_NAV: NxItem[] = [
   { label: "Localizador de Nicho", path: "/nicho", icon: "target" },
   { label: "Pesquisa no YouTube", path: "/descoberta", icon: "search", isNew: true },
   { label: "Extensão do Chrome", path: "/extensao", icon: "puzzle" },
-  { label: "Estúdio de vídeo", path: "/estudio", icon: "film" },
+  { label: "Biblioteca", path: "/biblioteca", icon: "bookmark" },
   { label: "API e MCP", path: "/configuracoes", params: { secao: "api" }, icon: "code" },
   { label: "Ferramentas gratuitas", path: "/ferramentas", icon: "wand" },
 ];

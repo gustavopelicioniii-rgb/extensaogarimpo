@@ -153,12 +153,12 @@ export async function markQueryRun(db: Db, id: number, at: Date, added: number):
 
 export async function createRun(
   db: Db,
-  run: { kind: "search" | "similar" | "related"; queryId?: number | null; source: string; dryRun: boolean; startedAt: Date },
+  run: { kind: "search" | "similar" | "related"; queryId?: number | null; source: string; dryRun: boolean; startedAt: Date; pilot?: { day: string; language: string; topic: string } },
 ): Promise<number> {
   const { rows } = await db.query<{ id: number }>(
-    `insert into discovery_runs (kind, query_id, source, dry_run, started_at)
-     values ($1, $2, $3, $4, $5::timestamptz) returning id`,
-    [run.kind, run.queryId ?? null, run.source, run.dryRun, run.startedAt.toISOString()],
+    `insert into discovery_runs (kind, query_id, source, dry_run, started_at, pilot_day, pilot_language, pilot_topic)
+     values ($1, $2, $3, $4, $5::timestamptz, $6::date, $7, $8) returning id`,
+    [run.kind, run.queryId ?? null, run.source, run.dryRun, run.startedAt.toISOString(), run.pilot?.day ?? null, run.pilot?.language ?? null, run.pilot?.topic ?? null],
   );
   return rows[0]!.id;
 }

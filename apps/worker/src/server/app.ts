@@ -72,7 +72,9 @@ import { parseChannelSearch } from "../jobs/discover";
 import { audioLanguage, loadChannelSignals, normalizeLanguage } from "../jobs/channel-signals";
 import { parseChannelRef } from "../youtube/resolve";
 import { channelAnalysis } from "../db/panel-repo";
-import { readRadar, runRadar, updateRadar, RadarPreferencesSchema } from "../jobs/radar";
+import { readDiscoveryPilot, startDiscoveryPilot } from "../db/discovery-pilot-repo";
+import { retryPilotClassification, runDiscoveryPilot } from "../jobs/discovery-pilot";
+import { readRadar, runRadar, saoPauloDay, updateRadar, RadarPreferencesSchema } from "../jobs/radar";
 import { toChannelRow, toVideoRow } from "../youtube/mappers";
 import { YouTubeApiError } from "../youtube/client";
 import { QuotaExceededError } from "../youtube/quota";
@@ -88,7 +90,7 @@ import { registerCoverageRoutes } from "./coverage";
 import { registerOpportunityRoutes } from "./opportunities";
 import { registerLibraryRoutes } from "./library";
 import { registerWatchRoutes } from "./watches";
-import { registerCreationRoutes } from "./creation";
+import { registerThumbnailHistoryRoutes } from "./creation";
 import { processWatchQueue } from "../jobs/watch-searches";
 import { assessStoredAudioMetadata } from "../jobs/metadata-assessments";
 import { registerFreeAiRoutes } from "./free-ai";
@@ -96,8 +98,6 @@ import { registerProductionRoutes } from "./production";
 import { createProductionClient, ProductionError } from "../ai/production";
 import { requestGuard } from "./guard";
 import type { TaskManager } from "./tasks";
-import { StudioError } from "../studio/files";
-import { registerStudioRoutes, type StudioServices } from "../studio/routes";
 
 export interface AppDeps {
   background?: (work: Promise<unknown>) => void;
@@ -119,8 +119,6 @@ export interface AppDeps {
   productionClient?: ReturnType<typeof createProductionClient>;
   authorize?: (request: Request) => boolean;
   radarCronSecret?: string;
-  /** Estúdio de vídeo: só o painel local tem (renderiza no computador). */
-  studio?: StudioServices | null;
 }
 
 class BadRequest extends Error {}
@@ -169,7 +167,6 @@ export function createApp(deps: AppDeps): Hono {
     if (err instanceof QuotaExceededError) return c.json({ error: err.message, bucket: err.bucket }, 429);
     if (err instanceof YouTubeApiError) return c.json({ error: err.message }, err.status === 429 ? 429 : 502);
     if (err instanceof ProductionError) return c.json({ error: err.message }, err.status);
-    if (err instanceof StudioError) return c.json({ error: err.message }, err.status);
     if (err instanceof BadRequest) return c.json({ error: err.message }, 400);
     console.error("Erro na API:", err);
     return c.json({ error: err.message || "Erro interno" }, 500);
@@ -182,11 +179,19 @@ export function createApp(deps: AppDeps): Hono {
       return c.json({ error: "Acesso restrito." }, 401);
     }
     c.header("Cache-Control", "no-store");
+    const deadline = Date.now() + 275_000;
     const watches = await processWatchQueue(db, clock, async () => (await deps.youtube?.()) ?? null, { maxJobs: 10, maxRuntimeMs: 30_000 });
     const youtube = await deps.youtube?.();
     if (!youtube) return c.json({ error: "Chave do YouTube indisponível." }, 503);
-    const result = await runRadar({ ...youtube, clock });
-    return c.json({ result, watches });
+    const [radar, pilot] = await Promise.allSettled([
+      runRadar({ ...youtube, clock }),
+      (async () => {
+        const context = await deps.youtube?.();
+        return context ? runDiscoveryPilot({ ...context, clock }, { deadline }) : false;
+      })(),
+    ]);
+    if (radar.status === "rejected") throw radar.reason;
+    return c.json({ result: radar.value, watches, pilot: pilot.status === "fulfilled" ? pilot.value : false });
   });
 
   /**
@@ -792,11 +797,34 @@ export function createApp(deps: AppDeps): Hono {
   registerBookmarkRoutes(app, db);
   registerStudyRoutes(app, db, clock);
   registerFreeAiRoutes(app, db, clock);
+  app.get("/api/discovery/pilot", c => {
+    const now = clock();
+    c.header("Cache-Control", "no-store");
+    return readDiscoveryPilot(db, saoPauloDay(now), Boolean(deps.radarCronSecret), now).then(status => c.json(status));
+  });
+  app.post("/api/discovery/pilot/start", async c => {
+    const youtube = await deps.youtube?.();
+    if (!youtube) return c.json({ error: "Chave do YouTube indisponível." }, 503);
+    const now = clock();
+    await startDiscoveryPilot(db, saoPauloDay(now));
+    const work = runDiscoveryPilot({ ...youtube, clock })
+      .catch(() => console.error("Não foi possível processar o piloto de descoberta."));
+    if (deps.background) deps.background(work);
+    else void work;
+    return c.json({ ok: true }, 202);
+  });
+  app.post("/api/discovery/pilot/classify", c => {
+    const work = retryPilotClassification(db, clock)
+      .catch(() => console.error("Não foi possível repetir a classificação do piloto."));
+    if (deps.background) deps.background(work);
+    else void work;
+    return c.json({ ok: true }, 202);
+  });
   registerCoverageRoutes(app, db, clock);
   app.post("/api/coverage/metadata", async c => c.json(await assessStoredAudioMetadata(db, clock)));
   registerOpportunityRoutes(app, db, clock);
   registerLibraryRoutes(app, db, clock);
-  registerCreationRoutes(app, db, clock);
+  registerThumbnailHistoryRoutes(app, db, clock);
   app.use("/api/watch-searches/*", async (c, next) => {
     await next();
     if (c.req.method === "POST" && c.req.path.endsWith("/run") && c.res.status === 202) {
@@ -807,11 +835,10 @@ export function createApp(deps: AppDeps): Hono {
   });
   registerWatchRoutes(app, db, clock);
   app.post("/api/research-jobs/process", async c => c.json(await processWatchQueue(db, clock, async () => (await deps.youtube?.()) ?? null, { maxJobs: 2, maxRuntimeMs: 25_000 })));
-  app.get("/api/v1/capabilities", c => c.json({ version: "1", scope: "read", resources: ["opportunities", "coverage", "watch-searches", "library", "research/compare", "creation/status"], note: "Dados locais com origem e datas. Operações de escrita e provedores exigem o painel autenticado." }));
+  app.get("/api/v1/capabilities", c => c.json({ version: "1", scope: "read", resources: ["opportunities", "coverage", "watch-searches", "library", "research/compare", "thumbnail-versions"], note: "Dados locais com origem e datas. Operações de escrita e provedores exigem o painel autenticado." }));
   app.get("/api/v1/*", c => { const url = new URL(c.req.url); url.pathname = url.pathname.replace("/api/v1/", "/api/"); return app.fetch(new Request(url, c.req.raw)); });
   registerResearchRoutes(app, db, clock);
   registerProductionRoutes(app, db, deps.productionClient ?? createProductionClient(deps.openaiKey ?? ""), !deps.meta.freeOnly && Boolean(deps.openaiKey || deps.productionClient));
-  registerStudioRoutes(app, { db, tasks, studio: deps.studio ?? null, claudeKey: deps.meta.aiAvailable ?? deps.meta.claudeKey });
 
   /* ---------------------------------------------------------------- extensão */
 
@@ -824,7 +851,6 @@ export function createApp(deps: AppDeps): Hono {
     app.use("/assets/*", serveStatic({ root: dist }));
     app.use("/favicon.svg", serveStatic({ root: dist }));
     app.use("/garimpo-extension.zip", serveStatic({root:dist}));
-    app.use("/studio-styles.webp", serveStatic({ root: dist }));
     // SPA: qualquer outra rota que não seja da API devolve o index.html.
     app.get("*", (c) =>
       c.req.path.startsWith("/api/") ? c.json({ error: "Rota não encontrada" }, 404) : c.html(readFileSync(join(dist, "index.html"), "utf8")),
@@ -836,4 +862,3 @@ export function createApp(deps: AppDeps): Hono {
   }
   return app;
 }
-

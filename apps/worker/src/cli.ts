@@ -78,7 +78,6 @@ Consultas
   watch-queue [--limit N]     Processa pesquisas acompanhadas persistidas
   produce thumb <id> <arquivo.png> <descrição>
   produce transcript <arquivo de áudio ou vídeo> <arquivo.txt>
-  studio produce <projeto> [--style cars] [--model "Ford Mustang" --year 1967] [--port 5177]
   highlights [--saved|--folder N|--run N|latest] [--days 30] [--limit 12] [--sort vph|views]
                                Vídeos em alta dos canais salvos ou aprovados
 
@@ -95,6 +94,7 @@ Descoberta
                                Busca pelo título de vídeos outlier da base
   discover related [--limit 50]
                                Canais destacados pelos canais da base
+  discover pattern <documentary|animation> <pt|en> <tema> [--seed ID]
   discover lookalike [--rounds 5] [--seeds 3] [--searches 2] [--max-age 1825] [--min-views 20000]
                      [--days 365] [--min-videos 1] [--lang en] [--no-related]
                                "Achar parecidos" em rodadas, a partir dos canais que mais estouraram
@@ -205,29 +205,6 @@ async function main(argv: string[]) {
     return;
   }
 
-  if (command === "studio") {
-    const [action, rawId] = rest;
-    const projectId = Number(rawId);
-    const port = numFlag(args, "port", 5177);
-    const model = strFlag(args, "model");
-    const year = optNumFlag(args, "year");
-    const style = strFlag(args, "style");
-    if (action !== "produce" || rest.length !== 2 || !Number.isSafeInteger(projectId) || projectId <= 0 ||
-      Boolean(model) !== (year !== undefined)) {
-      throw new Error('Use: studio produce <projeto> [--style cars] [--model "Ford Mustang" --year 1967].');
-    }
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Porta do Estúdio inválida.");
-    const base = `http://127.0.0.1:${port}`;
-    const response = await fetch(`${base}/api/studio/projects/${projectId}/tasks/produce`, {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ style, vehicle: model && year !== undefined ? { model, year } : undefined }),
-      signal: AbortSignal.timeout(10_000),
-    }).catch(() => { throw new Error("Estúdio indisponível. Inicie o servidor local com npm run serve."); });
-    const task = await response.json() as { id?: number; error?: string };
-    if (!response.ok) throw new Error(task.error ?? `O Estúdio respondeu HTTP ${response.status}.`);
-    console.log(`Produção #${task.id} iniciada. Prévia: ${base}/#/estudio/${projectId}?etapa=previa`);
-    return;
-  }
   const config = loadConfig();
   if (command === "produce") {
     if(freeAiMode())throw new Error("O modo gratuito bloqueia geração paga de imagem e áudio. Use as referências, transcrições importadas e voz local.");

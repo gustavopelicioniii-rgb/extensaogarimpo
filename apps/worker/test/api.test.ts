@@ -110,6 +110,21 @@ describe("API do painel", () => {
     await db.close();
   });
 
+  it("retira o Estúdio e a fila de renderização do painel", async () => {
+    await db.query("insert into studio_projects (title, settings) values ($1, $2::jsonb)", ["Projeto preservado", JSON.stringify({})]);
+    for (const path of ["/api/studio", "/api/studio/projects", "/api/render-jobs", "/api/creation/status"]) {
+      expect((await app.request(path)).status).toBe(404);
+    }
+    expect((await app.request("/api/render-jobs/claim", { method: "POST" })).status).toBe(404);
+    expect((await app.request("/api/tasks", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "studio-render" }),
+    })).status).toBe(400);
+    expect((await db.query("select title from studio_projects")).rows).toEqual([{ title: "Projeto preservado" }]);
+    for (const path of ["/api/library", "/api/production", "/api/thumbnail-versions"]) {
+      expect((await app.request(path)).status).toBe(200);
+    }
+  });
+
   it("pesquisa a base sem cota, combina filtros, separa formatos e pagina sem duplicatas", async()=>{
     await db.query("update channels set country='DE',is_faceless=true where channel_id=$1",[id("a")]);
     const calls={...fake.calls};

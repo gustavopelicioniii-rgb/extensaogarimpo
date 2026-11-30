@@ -47,15 +47,15 @@ Os favoritos de vídeo preservam visualizações, duração, publicação, ritmo
 
 Em **Em alta**, vídeos longos e Shorts ficam em abas separadas. Expanda **Por que este vídeo?** para conferir sinais observados; a média histórica não é apresentada como aceleração medida. Personalize tema, idiomas, formato e limite de inscritos em **Configurações → Alertas → Meu radar**. As preferências são salvas no banco e orientam o feed e a próxima coleta agendada; salvar não executa uma nova busca.
 
-Em **Biblioteca → Favoritos**, preencha **Coleção do projeto** para agrupar vídeos e canais e use o seletor de coleção. O campo salva ao sair. Em um vídeo, expanda **Modelar este vídeo → Criar projeto com esta referência** para abrir o Estúdio com campos editáveis. A referência fica salva nas configurações do projeto; os idiomas de narração disponíveis continuam sendo Português, Inglês e Espanhol. O atalho não copia o roteiro nem baixa o vídeo original.
+Em **Biblioteca → Favoritos**, preencha **Coleção do projeto** para agrupar vídeos e canais. O campo salva ao sair. Em **Modelar este vídeo**, abra a ferramenta de miniaturas ou a transcrição.
 
 A Descoberta exibe cota e quantidade de vídeos na base antes do formulário. O saldo é o registrado pelo Garimpo; a consulta à base não inicia uma busca externa.
 
 Em **Descobrir**, comece por vídeos ou canais e use um nicho sugerido ou tema livre. Os resultados oferecem **Salvar vídeo** e **Salvar canal**. Os favoritos ficam no banco e podem ser consultados e removidos em **Biblioteca → Favoritos**, inclusive para referências externas ainda não coletadas. Salvar não executa uma coleta nem consome cota do YouTube.
 
-A interface abre em tema claro e organiza o trabalho por objetivo: **Descobrir**, **Em alta**, **Nichos**, **Analisar canal**, **Biblioteca** e **Criar conteúdo**, além de Início e Configurações. Dentro de **Em alta** ficam vídeos, canais e a seleção sem rosto; **Biblioteca** reúne canais salvos, pastas e descobertas; **Criar conteúdo** reúne Estúdio, Títulos, Thumbs e Transcrição. As rotas anteriores continuam funcionando.
+A interface abre em tema claro e organiza o trabalho por objetivo: **Descobrir**, **Em alta**, **Nichos**, **Analisar canal**, **Biblioteca** e **Ferramentas gratuitas**, além de Início e Configurações. Dentro de **Em alta** ficam vídeos, canais e a seleção sem rosto; **Biblioteca** reúne canais salvos, pastas e descobertas; **Ferramentas gratuitas** reúne títulos, miniaturas e transcrição. Links antigos do Estúdio abrem a Biblioteca.
 
-Na Descoberta, use **Mais filtros** para os controles avançados e o painel recolhido para buscas salvas e histórico. No Estúdio, expanda o estilo ou os ajustes de mídia quando precisar. O tema pode ser alterado em **Configurações → Geral**; a atualização para a nova interface aplica o claro uma única vez, preservando as demais preferências deste navegador.
+Na Descoberta, use **Mais filtros** para os controles avançados e o painel recolhido para buscas salvas e histórico. O tema pode ser alterado em **Configurações → Geral**; a atualização para a nova interface aplica o claro uma única vez, preservando as demais preferências deste navegador.
 
 ```bash
 npm run web:build              # gera o painel (uma vez, ou depois de mudar apps/web)
@@ -181,32 +181,7 @@ npm run worker -- produce thumb VIDEO_ID capa.png "Descreva a ideia da capa"
 npm run worker -- produce transcript audio.mp3 transcricao.txt
 ```
 
-### Estúdio de vídeo
-
-Em **Produzir → Estúdio de vídeo** você monta um vídeo narrado e gera o MP4 no próprio computador. O Estúdio só funciona no painel local (`npm run serve`), não na Vercel.
-
-1. **Novo vídeo**: escolha título, formato, idioma e um **estilo de canal** como Documentário, Carros e máquinas ou Esportes. O estilo ajusta a duração alvo das cenas, a busca automática, a tipografia, as cores e a proporção inicial de vídeos, fotos e cartelas. Você pode editar a mistura e trocar o estilo na aba Roteiro. A troca preserva as cenas e mídias já selecionadas.
-2. **Roteiro**: cole o texto ou abra um `.txt`/`.md`. Com "Ignorar notas de edição", títulos, linhas com `>`, `[colchetes]` e `marcações` saem da narração; se o arquivo tiver uma seção `## ROTEIRO`, só ela é usada. Com o Claude configurado, dá para escrever o roteiro a partir de um tema e de uma transcrição salva como referência.
-3. **Dividir em cenas**: agrupa frases seguindo a duração alvo do projeto. O tipo de cada cena segue a mistura, intercalando os tipos. Cenas em que você troca o tipo à mão ficam fixas.
-4. **Cenas e mídia**: **Preencher automaticamente** busca nos bancos selecionados da cena. Wikimedia Commons e Internet Archive funcionam sem chave. Na busca manual, consulte a fonte e a licença, marque o trecho do vídeo e use **Usar na cena**. Também é possível enviar arquivos próprios e abrir a busca de referências Creative Commons do YouTube.
-5. **Narração**: voz por IA **grátis no seu computador** (Piper) ou da OpenAI (paga); nos dois casos cada cena dura o tempo da fala. Também dá para usar seu áudio gravado (as cenas se alinham ao tempo do áudio) ou fazer sem narração. Trilha sonora opcional, só com música licenciada.
-6. **Produzir vídeo** (no Roteiro) encadeia cenas, preenchimento de mídia e narração e abre um primeiro corte para revisão. O painel mostra o progresso, a etapa atual e as mídias à medida que são encontradas. Use **Retomar produção** após uma pausa ou reinício. O modelo e o ano do veículo são opcionais e priorizam correspondências no título da mídia.
-   O estilo direciona as consultas e a prioridade dos bancos. Em Esportes, Carros, Natureza e Culinária, os acervos abertos também passam por um filtro de assunto no título; ele não faz reconhecimento visual. Quando não encontra um take adequado, a cena fica pendente para revisão em vez de aceitar um resultado fora do assunto.
-7. **Prévia** com a mesma composição do MP4 e **Gerar MP4** (1080p ou 720p, com legendas opcionais). Os créditos dos bancos ficam prontos para a descrição.
-
-Chaves no `.env` (reinicie depois): `PIXABAY_API_KEY` (grátis: crie a conta e a chave aparece em [pixabay.com/api/docs](https://pixabay.com/api/docs/), na linha `key`), `PEXELS_API_KEY` ([pexels.com/api](https://www.pexels.com/api/); em 15/11/2026 o Pexels estava com a emissão de chaves novas suspensa) e, só se quiser a voz paga, `OPENAI_API_KEY`. Sem essas chaves, ainda é possível usar os acervos abertos, arquivos próprios, cartões e voz grátis.
-
-**Voz grátis (Piper):** precisa do Python 3.9+ instalado (python.org, com "Add python.exe to PATH"). Na primeira narração o Garimpo cria um Python isolado em `.data/studio/tts` e instala o `piper-tts` 1.8.0 (~170 MB), e baixa cada voz uma vez (~63 MB). Depois roda sem internet e sem custo. Vozes: Faber, Cadu e Jeff (português), Joe, Kristin, John e Norman (inglês), Davefx (espanhol). Todas são CC0 ou domínio público segundo o cartão de cada modelo; a Faber vem de uma base CC BY 4.0 (Hi-Fi TTS) e o crédito entra sozinho na descrição.
-
-- A mídia vem só de bancos com licença de uso (nunca do YouTube). Para o YouTube Partner Program, o que torna o vídeo original é o roteiro e a narração próprios: vídeo só de imagens de banco com narração genérica pode cair na regra de conteúdo reutilizado.
-- A OpenAI exige avisar que a voz é sintética: o Estúdio mostra "Voz gerada por IA" no começo (dá para desligar) e põe o aviso nos créditos. A OpenAI anunciou o fim dos modelos do `/v1/audio/speech` para 06/01/2027; o modelo é configurável em `OPENAI_TTS_MODEL`.
-- A renderização usa o [Remotion](https://www.remotion.dev/) (gratuito para pessoas físicas e empresas de até 3 pessoas). Na primeira vez ele baixa um Chrome próprio de ~100 MB. Os arquivos ficam em `.data/studio` (ou em `STUDIO_DIR`); o Estúdio guarda só o último MP4 de cada projeto e tem um botão para apagar o que nenhum projeto usa.
-
-```bash
-npm run worker -- studio produce 7 --style cars --model "Ford Mustang" --year 1967 --port 5177
-npm run studio:smoke   # renderiza um vídeo de teste de 11 s sem nenhuma chave e confere o MP4
-npm run studio:smoke -- sports   # confere também as cartelas e legendas de um estilo alternativo
-```
+Os arquivos do editor retirado continuam em `.data/studio` ou na pasta definida anteriormente por `STUDIO_DIR`.
 
 ## Classificação com IA (Claude)
 
@@ -329,7 +304,7 @@ financeiros inventados. O painel informa as dependências. Consulte [o guia do f
 ## IA local com Ollama (grátis, sem limite diário)
 
 Com o [Ollama](https://ollama.com) instalado e o modelo baixado (`ollama pull gemma3:4b`), defina no `.env`
-`AI_PROVIDER=ollama` (e, se quiser, `OLLAMA_MODEL`). A classificação, os moldes de título e o roteiro do Estúdio
+`AI_PROVIDER=ollama` (e, se quiser, `OLLAMA_MODEL`). A classificação e os moldes de título
 passam a rodar neste computador. O avatar e as capas vão juntos numa grade (FFmpeg) para economizar tempo: num
 processador comum, cada canal leva de 1 a 2 minutos. Para a base inteira, deixe rodando
 `npm run worker -- ai classify --limit 2000`. Rosto é hipótese pelas capas; confiança baixa vai para revisão.
@@ -346,6 +321,19 @@ no celular, defina `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` ou `ALERT_WEBHOOK_U
 
 Além do Radar (`/api/cron/radar`, 9h UTC), o cron `/api/cron/refresh` (6h UTC) atualiza os canais vencidos da base
 em blocos de 25 por até ~4 minutos, para que as métricas de 7 e 30 dias (e a estimativa de ganhos) fiquem medidas.
+
+### Piloto de ampliação da base
+
+Em **Configurações → Preferências e alertas → Ampliação da base**, o piloto roda por sete
+dias no calendário de Brasília. O primeiro dia pode começar pelo painel. As próximas rodadas
+usam o cron do Radar na nuvem e compartilham a cota do YouTube com as demais telas.
+O piloto reserva até 20 chamadas por rodada e deixa uma margem adicional de 20 chamadas da
+cota de busca para outros fluxos. Os dados de cada rodada ficam no histórico de descoberta.
+
+A coletânea alterna português e inglês, combina temas iniciais com referências de canais
+salvos e do Radar, reaproveita a repescagem e usa somente o provedor gratuito configurado
+na classificação. Os números de idioma no piloto se referem ao idioma pedido à busca.
+O idioma do áudio em cada vídeo depende dos metadados publicados.
 
 ## OpenRouter gratuito
 

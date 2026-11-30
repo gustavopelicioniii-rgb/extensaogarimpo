@@ -5,7 +5,7 @@ import { Empty, ErrorBox, Loading, VideoTile, useTasks } from "../components";
 import { api, fmt, fmtAgo, fmtDateTime, href, qs, useApi, useQueryState, type Route } from "../lib";
 import { readPreferences } from "../preferences";
 import { SaveButton } from "../Bookmarks";
-import { SearchBudget } from "../ReferenceProject";
+import { SearchBudget } from "../SearchBudget";
 
 const DECISION: Record<string, [string, string]> = {
   added: ["adicionado", "ok"],

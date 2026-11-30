@@ -2,7 +2,7 @@ import { opportunity, CHANNEL_SEARCH_DEFAULTS, type ChannelCard, type DiscoveryV
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Empty, ErrorBox, Loading, useTasks } from "../components";
 import { SaveButton } from "../Bookmarks";
-import { SearchBudget } from "../ReferenceProject";
+import { SearchBudget } from "../SearchBudget";
 import { Icon, type IconName } from "../Icon";
 import { api, fmt, fmtC, href, qs, useApi, useQueryState, type Route } from "../lib";
 import { Candidates } from "../pages/Discovery";
