@@ -89,7 +89,7 @@ export function ChannelsFinder({ route, kind }: { route: Route; kind: string }) 
           <select className="nx-select sm" value={state.get("lang")} aria-label="Idioma do áudio" onChange={(e) => state.set({ lang: e.target.value || null, pagina: null })}>
             {LANGUAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <button className="nx-btn sm" type="submit"><Icon name="filter" /> Filtros</button>
+          <button className="nx-btn sm primary" type="submit">Buscar</button>
         </form>
         <Chips label="Filtros rápidos" items={PRESETS.map((p) => ({ ...p }))} value={state.get("preset") as Preset} onChange={(v) => state.set({ preset: v, pagina: null })} />
         <SortBar
@@ -98,7 +98,7 @@ export function ChannelsFinder({ route, kind }: { route: Route; kind: string }) 
           dir={state.get("dir") === "asc" ? "asc" : "desc"}
           onChange={(sort, dir) => state.set({ sort, dir, pagina: null })}
           extra={
-            <button type="button" aria-pressed={hideSeen} onClick={() => setHideSeen(!hideSeen)}>
+            <button type="button" className="nx-chip" aria-pressed={hideSeen} onClick={() => setHideSeen(!hideSeen)}>
               <Icon name={hideSeen ? "eye" : "eyeOff"} /> {hideSeen ? "Mostrar canais vistos" : "Ocultar canais vistos"}
             </button>
           }

@@ -273,14 +273,6 @@ html body .num { font-family: var(--nx-num); font-variant-numeric: tabular-nums;
 .nx-chip[aria-pressed="true"] { background: var(--nx-primary-light); border-color: var(--nx-primary-line); color: var(--nx-primary); font-weight: 600; }
 .nx-chip .icon { width: 13px; height: 13px; color: var(--nx-grey); }
 .nx-chip[aria-pressed="true"] .icon { color: var(--nx-primary); }
-.nx-sortbar { display: flex; flex-wrap: wrap; }
-.nx-sortbar button {
-  flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 40px; border: 0; background: none; color: var(--nx-grey-darker); font: 500 13px var(--nx-font); cursor: pointer;
-}
-.nx-sortbar button:hover { color: var(--nx-fg); background: var(--nx-soft); }
-.nx-sortbar button[aria-pressed="true"] { color: var(--nx-primary); font-weight: 600; }
-.nx-sortbar .icon { width: 14px; height: 14px; }
 
 /* abas pequenas (Últimas 24 horas / 7 dias) */
 .nx-tabs { display: flex; gap: 14px; border-bottom: 1px solid var(--nx-grey-light); }
@@ -639,3 +631,45 @@ html body .nx-money { background: var(--nx-primary); }
 .nx-banner p { opacity: 1; color: var(--nx-grey-darker); }
 .nx-banner .nx-btn.white { background: var(--nx-card); border-color: var(--nx-grey-light); color: var(--nx-fg); }
 .nx-banner .nx-btn.white:hover { border-color: var(--nx-primary); color: var(--nx-primary); }
+
+/* ------------------------------------------------------------ filtros sem setas */
+/* Áreas que abrem e fecham: sem o triângulo do navegador. */
+html body summary { list-style: none; }
+html body summary::-webkit-details-marker { display: none; }
+html body summary::marker { content: ""; }
+/* Padrão: texto com um sinal de mais/menos discreto à esquerda. */
+html body details > summary:not(.btn):not([class*="btn"]) { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; color: var(--nx-fg); }
+html body details > summary:not(.btn):not([class*="btn"])::before {
+  content: "+"; display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px;
+  border: 1px solid var(--nx-grey-light); border-radius: 6px; background: var(--nx-card);
+  color: var(--nx-grey-dark); font: 500 14px/1 var(--nx-font);
+}
+html body details[open] > summary:not(.btn):not([class*="btn"])::before { content: "\2212"; color: var(--nx-primary); border-color: var(--nx-primary-line); background: var(--nx-primary-light); }
+/* "Mais filtros": botão com ícone de filtros. */
+html body details.list-advanced > summary:not(.btn):not([class*="btn"]), html body details.search-advanced > summary:not(.btn):not([class*="btn"]) {
+  height: 36px; padding: 0 14px; border: 1px solid var(--nx-grey-light); border-radius: 10px; background: var(--nx-card); font-size: 13px;
+}
+html body details.list-advanced > summary:not(.btn):not([class*="btn"])::before, html body details.search-advanced > summary:not(.btn):not([class*="btn"])::before,
+html body details[open].list-advanced > summary:not(.btn):not([class*="btn"])::before, html body details[open].search-advanced > summary:not(.btn):not([class*="btn"])::before {
+  content: ""; width: 16px; height: 16px; border: 0; border-radius: 0; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0'/%3E%3Ccircle cx='16' cy='6' r='2'/%3E%3Ccircle cx='10' cy='12' r='2'/%3E%3Ccircle cx='18' cy='18' r='2'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0'/%3E%3Ccircle cx='16' cy='6' r='2'/%3E%3Ccircle cx='10' cy='12' r='2'/%3E%3Ccircle cx='18' cy='18' r='2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+html body .list-advanced > summary:hover, html body .search-advanced > summary:hover { border-color: var(--nx-primary); color: var(--nx-primary); }
+html body details[open].list-advanced > summary:not(.btn):not([class*="btn"]), html body details[open].search-advanced > summary:not(.btn):not([class*="btn"]) { border-color: var(--nx-primary-line); background: var(--nx-primary-light); color: var(--nx-primary); }
+/* Filtros em pílula da pesquisa e o menu "…" dos cartões: sem marcador extra. */
+html body details.research-filter > summary:not(.btn):not([class*="btn"])::before, html body details.research-card-menu > summary:not(.btn):not([class*="btn"])::before { content: none; display: none; }
+html body .research-filter > summary::after { content: none; }
+html body details.research-filter > summary:not(.btn):not([class*="btn"]) { font-size: 12.5px; font-weight: 500; }
+html body details.research-filter > summary.selected, html body details.research-filter[open] > summary:not(.btn):not([class*="btn"]) { border-color: var(--nx-primary-line); background: var(--nx-primary-light); color: var(--nx-primary); }
+
+/* Barra de filtros dos canais: pílulas quebram linha (sem rolagem lateral) e ordenação compacta. */
+.nx-toolbar .nx-searchrow { flex-wrap: wrap; }
+.nx-toolbar .nx-search { flex: 1 1 260px; min-width: 220px; }
+.nx-chips { flex-wrap: wrap; overflow: visible; }
+.nx-sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; }
+.nx-sort-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nx-grey-dark); }
+.nx-sort-field .nx-select { min-width: 210px; }
+.nx-sort-extra { margin-left: auto; display: inline-flex; }
+@media (max-width: 760px) { .nx-sort-extra { margin-left: 0; } .nx-sort-field .nx-select { min-width: 0; } }
+html body details.research-card-menu > summary:not(.btn):not([class*="btn"]) { justify-content: center; padding: 0; }

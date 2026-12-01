@@ -113,29 +113,26 @@ export function Chips<T extends string>({ items, value, onChange, label }: { ite
       {items.map((c) => (
         <button key={c.id} type="button" className="nx-chip" aria-pressed={value === c.id} title={c.hint} onClick={() => onChange(c.id)}>
           {c.label}
-          {c.hint && <Icon name="info" />}
         </button>
       ))}
     </div>
   );
 }
 
+/** Ordenação: um campo "Ordenar por" e o sentido por extenso (sem setas). */
 export function SortBar<T extends string>({ items, sort, dir, onChange, extra }: { items: { id: T; label: string }[]; sort: T; dir: "asc" | "desc"; onChange: (sort: T, dir: "asc" | "desc") => void; extra?: ReactNode }) {
   return (
     <div className="nx-sortbar" role="group" aria-label="Ordenar">
-      {items.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          aria-pressed={sort === s.id}
-          title={sort === s.id ? (dir === "desc" ? "Maior primeiro" : "Menor primeiro") : "Ordenar"}
-          onClick={() => onChange(s.id, sort === s.id && dir === "desc" ? "asc" : "desc")}
-        >
-          <Icon name="sort" /> {s.label}
-          {sort === s.id && <small>{dir === "desc" ? "↓" : "↑"}</small>}
-        </button>
-      ))}
-      {extra}
+      <label className="nx-sort-field">
+        <span>Ordenar por</span>
+        <select className="nx-select sm" value={sort} onChange={(e) => onChange(e.target.value as T, "desc")}>
+          {items.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+      </label>
+      <button type="button" className="nx-btn sm" onClick={() => onChange(sort, dir === "desc" ? "asc" : "desc")} title="Inverter a ordem">
+        {dir === "desc" ? "Maior primeiro" : "Menor primeiro"}
+      </button>
+      {extra && <span className="nx-sort-extra">{extra}</span>}
     </div>
   );
 }
