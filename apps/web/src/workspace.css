@@ -1,7 +1,7 @@
 /* Garimpo workspace: superfícies claras, uma ação principal e detalhes sob demanda. */
 .bookmark-metrics dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin:0;padding:16px 0;border-block:1px solid var(--line);}
 .bookmark-metrics dt{color:var(--ink-3);font-size:11px;}
-.bookmark-metrics dd{margin:4px 0 0;font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;}
+.bookmark-metrics dd{margin:4px 0 0;font-size:15px;font-weight:600;color:var(--ink);font-family: var(--nx-num); font-variant-numeric: tabular-nums;}
 .bookmark-metrics small{display:block;margin-top:10px;font-size:11px;color:var(--ink-3);}
 .radar-personal { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;width:100%;border:1px solid var(--line);padding:20px;border-radius:10px; }
 .radar-personal label,.collection-filter { display:grid;gap:6px;font-size:12px; }
@@ -40,7 +40,7 @@
   --emerald: #16734f;
   --danger: #b52539;
   --ok: #16734f;
-  --display: "Instrument Sans", system-ui, sans-serif;
+  --display: "Poppins", system-ui, sans-serif;
   --side: 230px;
   --radius: 12px;
   --radius-sm: 8px;

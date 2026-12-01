@@ -12,6 +12,15 @@
         "5177"
       ],
       "port": 5177
+    },
+    {
+      "name": "painel-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "web:dev"
+      ],
+      "port": 5178
     }
   ]
 }

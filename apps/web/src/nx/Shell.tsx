@@ -187,9 +187,8 @@ function useFavorites() {
 function Mark() {
   return (
     <svg className="nx-brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#1631a9" />
-      <path d="M10 9.5v13l11-6.5z" fill="#ffffff" />
-      <path d="M21 9l3-3" stroke="#7cf29a" strokeWidth="2.6" strokeLinecap="round" />
+      <rect width="32" height="32" rx="9" fill="#dc2626" />
+      <path d="M11.5 9.5v13l11-6.5z" fill="#ffffff" />
     </svg>
   );
 }

@@ -20,9 +20,9 @@
   --ok: #78d8a1;
   --radius: 10px;
   --radius-sm: 6px;
-  --display: "Barlow", sans-serif;
-  --sans: "Instrument Sans", system-ui, sans-serif;
-  --mono: "Instrument Sans", system-ui, sans-serif;
+  --display: "Poppins", system-ui, sans-serif;
+  --sans: "Poppins", system-ui, sans-serif;
+  --mono: "Poppins", system-ui, sans-serif;
   --side: 226px;
   color-scheme: dark;
 }
@@ -44,7 +44,7 @@ a:hover { color: var(--gold); }
 button, input, select, textarea { font: inherit; color: inherit; }
 ::selection { background: var(--gold); color: #ffffff; }
 
-.num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.num { font-family: var(--nx-num); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .muted { color: var(--ink-3); }
 .soft { color: var(--ink-2); }
 
@@ -144,7 +144,7 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 .assay {
   display: inline-flex; align-items: baseline; gap: 1px;
   font: 600 11px/1 var(--mono); padding: 3px 5px; border-radius: 4px;
-  font-variant-numeric: tabular-nums; white-space: nowrap; color: #fff;
+  font-family: var(--nx-num); font-variant-numeric: tabular-nums; white-space: nowrap; color: #fff;
 }
 .assay small { font-size: 9px; opacity: 0.85; }
 .assay.ox0 { background: #3a3e35; color: #cfc9b8; }
