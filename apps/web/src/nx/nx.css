@@ -673,3 +673,72 @@ html body details.research-filter > summary.selected, html body details.research
 .nx-sort-extra { margin-left: auto; display: inline-flex; }
 @media (max-width: 760px) { .nx-sort-extra { margin-left: 0; } .nx-sort-field .nx-select { min-width: 0; } }
 html body details.research-card-menu > summary:not(.btn):not([class*="btn"]) { justify-content: center; padding: 0; }
+
+/* ================================================================ segunda passada de design */
+
+/* Listas de seleção sem seta: viram pílulas como os filtros. */
+html body select, html body .select, html body .nx-select {
+  -webkit-appearance: none; appearance: none; background-image: none !important;
+  padding-left: 14px; padding-right: 14px; border-radius: 10px; cursor: pointer;
+}
+html body .input, html body .select { min-height: 40px; border-radius: 10px; border-color: var(--nx-grey-light); background-color: var(--nx-card); font-family: var(--nx-font); }
+html body .input:focus, html body .select:focus, html body select:focus { outline: none; border-color: var(--nx-primary); box-shadow: 0 0 0 3px var(--nx-primary-light); }
+
+/* Botões antigos com o mesmo desenho dos novos. */
+html body .btn { min-height: 36px; height: auto; padding: 6px 14px; border: 1px solid var(--nx-grey-light); border-radius: 10px; background: var(--nx-card); color: var(--nx-fg); font: 500 13px/1.2 var(--nx-font); box-shadow: none; }
+html body .btn.sm { min-height: 32px; padding: 4px 12px; font-size: 12.5px; }
+html body .btn:hover:not(:disabled) { border-color: var(--nx-primary); color: var(--nx-primary); }
+html body .btn.primary { background: var(--nx-primary); border-color: var(--nx-primary); color: #ffffff; font-weight: 600; }
+html body .btn.primary:hover:not(:disabled) { background: var(--nx-primary-hover); border-color: var(--nx-primary-hover); color: #ffffff; }
+html body .btn.ghost { background: transparent; border-color: transparent; }
+
+/* Seletores segmentados: trilho cinza, opção ativa branca com texto vermelho. */
+html body .seg, html body .research-source, html body .research-period, html body .research-subtabs {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 0; border-radius: 12px; background: var(--nx-grey-lighter); overflow: visible;
+}
+html body .seg button, html body .research-source > button, html body .research-period > button, html body .research-subtabs button {
+  min-height: 32px; height: auto; padding: 0 14px; border: 0; border-radius: 9px; background: transparent;
+  color: var(--nx-grey-darker); font: 500 13px var(--nx-font); cursor: pointer;
+}
+html body .seg button + button { border-left: 0; }
+html body .seg button.on, html body .seg button[aria-pressed="true"],
+html body .research-source > button[aria-pressed="true"], html body .research-period > button[aria-pressed="true"],
+html body .research-subtabs button.active {
+  background: var(--nx-card); color: var(--nx-primary); font-weight: 600; box-shadow: 0 1px 3px rgba(24, 24, 27, 0.1);
+}
+
+/* Pesquisa: busca larga, dois cartões de ajuda e um painel único de fonte, filtros e ordenação. */
+.nx-sectioned .research-search { max-width: none; min-height: 52px; border-radius: 14px; border-color: var(--nx-grey-light); background: var(--nx-card); box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04); }
+.nx-sectioned .research-search input { font-size: 14px; }
+.nx-sectioned .research-header { margin-bottom: 18px; }
+.research-helpers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; align-items: start; }
+.research-helpers > details { margin: 0; border: 1px solid var(--nx-grey-light); border-radius: 14px; background: var(--nx-card); }
+.research-helpers > details[open] { grid-column: 1 / -1; }
+html body .research-helpers > details > summary:not(.btn):not([class*="btn"]) { display: flex; width: 100%; padding: 14px 16px; border: 0; border-radius: 14px; background: none; font-size: 14px; font-weight: 600; }
+html body .research-helpers > details > summary:not(.btn):not([class*="btn"]):hover { color: var(--nx-primary); }
+.research-helpers > details > :not(summary) { padding: 0 16px 16px; }
+.research-shortcuts { margin-bottom: 16px; }
+.research-shortcut-row > span { font-size: 12.5px; color: var(--nx-grey-dark); }
+html body .research-shortcut-row .btn.sm { border-radius: 99px; }
+.research-toolbar { display: grid; gap: 14px; margin: 4px 0 22px; padding: 14px 16px; border: 1px solid var(--nx-grey-light); border-radius: 14px; background: var(--nx-card); }
+.research-toolbar .research-source-row, .research-toolbar .research-subtabs { margin: 0; }
+.research-toolbar .research-source-row > span { font-size: 12.5px; color: var(--nx-grey-dark); }
+.research-toolbar .research-data-note { margin: 0; }
+.research-toolbar .research-filter-row { margin: 0; padding-top: 14px; border-top: 1px solid var(--nx-grey-lighter); }
+html body details.research-filter > summary:not(.btn):not([class*="btn"]), html body .research-filter-chip {
+  min-height: 34px; padding: 0 14px; border: 1px solid var(--nx-grey-light); border-radius: 99px; background: var(--nx-card); color: var(--nx-grey-darker); font: 500 12.5px var(--nx-font);
+}
+html body details.research-filter > summary:not(.btn):not([class*="btn"]):hover, html body .research-filter-chip:hover { border-color: var(--nx-primary); color: var(--nx-primary); }
+html body .research-filter-chip.selected { border-color: var(--nx-primary-line); background: var(--nx-primary-light); color: var(--nx-primary); }
+.research-filter > div { border-radius: 14px; border-color: var(--nx-grey-light); box-shadow: 0 16px 40px rgba(24, 24, 27, 0.12); }
+html body .research-sort { gap: 8px; min-height: 34px; padding: 0 4px 0 14px; border: 1px solid var(--nx-grey-light); border-radius: 99px; background: var(--nx-card); font-size: 12.5px; }
+html body .research-sort > span { color: var(--nx-grey-dark); }
+html body .research-sort select { min-height: 30px; max-width: 200px; padding: 0 10px 0 0; border: 0; background: transparent; color: var(--nx-fg); font: 600 12.5px var(--nx-font); box-shadow: none; }
+
+/* Cartões com sombra suave ao passar o mouse. */
+.research-card, .nx-channel, .nx-product, .nx-kpi { transition: box-shadow 0.18s, transform 0.18s, border-color 0.18s; }
+html body .research-card:hover, .nx-channel:hover, a.nx-product:hover { border-color: var(--nx-grey-light); box-shadow: 0 10px 28px rgba(24, 24, 27, 0.08); transform: translateY(-1px); }
+html body .research-card:has(.research-pick input:checked) { border-color: var(--nx-primary); box-shadow: 0 0 0 1px var(--nx-primary); }
+.research-section-head h2 { color: var(--nx-fg); font-weight: 600; font-size: 16px; }
+@media (max-width: 760px) { .research-helpers { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .research-card, .nx-channel, .nx-product, .nx-kpi { transition: none; } html body .research-card:hover, .nx-channel:hover, a.nx-product:hover { transform: none; } }
