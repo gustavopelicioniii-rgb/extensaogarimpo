@@ -72,7 +72,7 @@ export function Home() {
           <b>{data ? fmt(data.counts.videos) : "—"}</b>
           <span>{data ? `${fmt(data.counts.niches)} nichos` : "—"}</span>
         </a>
-        <a className="nx-kpi" href={href("/configuracoes", { secao: "creditos" })}>
+        <a className="nx-kpi" href={href("/configuracoes", { secao: "uso" })}>
           <small>Cota do YouTube hoje</small>
           <b>{quota ? fmt(quota.available) : "—"}</b>
           <span className={quota?.exhausted ? "bad" : "warn"}>{quota ? (quota.exhausted ? "esgotada até a virada do dia" : `disponíveis de ${fmt(quota.limit)}`) : "—"}</span>

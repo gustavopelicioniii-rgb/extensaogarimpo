@@ -20,7 +20,7 @@ export function Radar({ compact = false }: { compact?: boolean }) {
         <h2 id="radar-heading">Recomendações para modelagem</h2>
         {data?.completedAt && <p className="muted">{data.scanned} canais analisados · {fmtDateTime(data.completedAt)}</p>}
       </div>
-      <a className="btn" href={compact ? href("/videos", { aba: "radar" }) : href("/configuracoes", { secao: "radar" })}>
+      <a className="btn" href={compact ? href("/videos", { aba: "radar" }) : href("/configuracoes", { secao: "alertas" })}>
         {compact ? "Ver recomendações" : "Configurar varredura"}
       </a>
     </div>

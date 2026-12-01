@@ -62,7 +62,7 @@ export function TodayPage() {
       {radarError ? <ErrorBox error={radarError} /> : !radar ? <Loading h={170} /> : radar.videos.length
         ? <div className="home-video-grid">{radar.videos.slice(0, 4).map((video) => <VideoTile key={video.videoId} v={video} showPace />)}</div>
         : <Empty title={radar.completedAt ? "Nenhum vídeo nesta coleta" : "Aguardando a primeira varredura"}>
-          <a href={href("/configuracoes", { secao: "radar" })}>Ver status da coleta</a>
+          <a href={href("/configuracoes", { secao: "alertas" })}>Ver status da coleta</a>
         </Empty>}
     </section>
 

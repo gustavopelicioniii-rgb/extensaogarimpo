@@ -15,7 +15,7 @@ export function EarningsCard({ earnings }: { earnings: ChannelEarnings | undefin
   return <section className="panel analysis-card earnings-card">
     <div className="analysis-card-head">
       <h2><Icon name="chart" />Monetização e ganhos estimados</h2>
-      <a href={href("/configuracoes", { secao: "ganhos" })}>Ajustar RPM →</a>
+      <a href={href("/configuracoes", { secao: "ia" })}>Ajustar RPM →</a>
     </div>
     <div className="earnings-row">
       <span className={`earnings-status ${tone}`}>{MONETIZATION_LABEL[m.status]}</span>

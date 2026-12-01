@@ -24,7 +24,7 @@ export function AlertsPanel() {
   return <section className="nx-card nx-card-pad" style={{ display: "grid", gap: 12 }}>
     <div className="settings-card-head"><h2 className="nx-h2">Alertas de outlier e resumo semanal</h2>{data && data.unseen > 0 && <span className="pill ok">{data.unseen} novos</span>}</div>
     <p className="nx-sub-line">
-      Avisa quando um vídeo de canal salvo passa de 5× o normal do canal (ajuste em <a href={href("/configuracoes", { secao: "plano" })}>Plano de uso → Alertas</a>) e
+      Avisa quando um vídeo de canal salvo passa de 5× o normal do canal (ajuste em <a href={href("/configuracoes", { secao: "uso" })}>Uso e cota → Plano de uso</a>) e
       monta um resumo da base uma vez por semana. Roda no ciclo automático e no cron diário da nuvem.
     </p>
     {error && <ErrorBox error={error} />}

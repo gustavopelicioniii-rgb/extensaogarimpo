@@ -10,6 +10,7 @@ import { fmt, fmtDateTime, fmtUsd, href, useApi } from "../lib";
 import { DEFAULT_PREFERENCES, PREFERENCES_KEY, readPreferences, savePreferences, type Preferences } from "../preferences";
 import { RulesPage } from "./Rules";
 import { FreeAiPanel } from "../research/FreeAiPanel";
+import { ExtensionHub } from "../nx/HubPages";
 
 const chatgptDocs = "https://developers.openai.com/api/docs/guides/secure-mcp-tunnels";
 const claudeDocs = "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp";
@@ -96,14 +97,14 @@ function Services() {
     ["OpenAI (IA)", "bolt", data?.openai, "ia"],
   ] as const;
   return <section className="panel config-card">
-    <CardHead icon="link" title="Integrações" detail="Serviços e conectores disponíveis para suas análises." />
+    <CardHead icon="key" title="Chaves e serviços" detail="Quais chaves de API estão configuradas no servidor." />
     <div className="config-services">
       {services.map(([name, icon, ready, section]) => <div className="config-service" key={name}>
         <Icon name={icon} /><strong>{name}</strong>
         <small className={ready ? "configured" : "muted"}>{ready === undefined ? "Status indisponível" : ready ? "● Chave configurada" : "Sem chave"}</small>
         <a className="btn sm" href={href("/configuracoes", { secao: section })}>Configurar</a>
       </div>)}
-      <a className="config-service config-add" href={href("/configuracoes", { secao: "api" })}><Icon name="plus" /><strong>Conectar via MCP</strong></a>
+      <a className="config-service config-add" href={href("/configuracoes", { secao: "integracoes" })}><Icon name="plus" /><strong>Conectar via MCP</strong></a>
     </div>
   </section>;
 }
@@ -116,7 +117,7 @@ function DataPrivacy({ expanded = false }: { expanded?: boolean }) {
     <div className="config-actions">
       <a className="btn sm" href="/api/channels.csv" download><Icon name="download" /> Exportar canais</a>
       <a className="btn sm" href="/api/videos.csv?days=3650&shorts=include" download><Icon name="download" /> Exportar vídeos</a>
-      <a className="btn sm" href={href("/configuracoes", { secao: "seguranca" })}>Segurança</a>
+      <a className="btn sm" href={href("/configuracoes", { secao: "integracoes" })}>Segurança</a>
     </div>
     {expanded && <>
       <p>Banco conectado: <strong>{meta.database === "postgres" ? "PostgreSQL" : "PGlite"}</strong>.</p>
@@ -180,20 +181,27 @@ function Integrations() {
 }
 
 const TABS = [
-  ["perfil", "Perfil", "user"],
-  ["cobranca", "Cobrança", "card"],
-  ["creditos", "Créditos de uso", "chart"],
-  ["plano", "Plano de Uso", "gear"],
-  ["ganhos", "Ganhos estimados", "chart"],
-  ["alertas", "Preferências e alertas", "bell"],
-  ["api", "Integrações e API", "code"],
-  ["ia", "IA e modelos", "sparkle"],
-  ["seguranca", "Segurança", "shield"],
-  ["ajuda", "Ajuda", "help"],
+  ["geral", "Geral", "user"],
+  ["uso", "Uso e cota", "chart"],
+  ["alertas", "Alertas e radar", "bell"],
+  ["ia", "IA e ganhos", "sparkle"],
+  ["integracoes", "Integrações", "code"],
 ] as const satisfies readonly [string, string, IconName][];
+type TabId = (typeof TABS)[number][0] | "ajuda";
 /** Endereços antigos continuam abrindo a aba equivalente. */
-const LEGACY: Record<string, string> = { geral: "perfil", mcp: "api", regras: "plano", radar: "alertas", extensao: "api", equipe: "perfil" };
-const tabLink = (id: string) => href("/configuracoes", { secao: id === "perfil" ? null : id });
+export const LEGACY_SETTINGS: Record<string, TabId> = {
+  perfil: "geral", equipe: "geral",
+  cobranca: "uso", creditos: "uso", plano: "uso", regras: "uso",
+  radar: "alertas",
+  ganhos: "ia",
+  api: "integracoes", mcp: "integracoes", extensao: "integracoes", seguranca: "integracoes",
+};
+export function settingsTab(section: string | null): TabId {
+  const raw = section ?? "geral";
+  if (raw === "ajuda") return "ajuda";
+  return TABS.some(([id]) => id === raw) ? (raw as TabId) : LEGACY_SETTINGS[raw] ?? "geral";
+}
+const tabLink = (id: string) => href("/configuracoes", { secao: id === "geral" ? null : id });
 
 function NxProfile() {
   const [draft, setDraft] = useState(readPreferences);
@@ -269,17 +277,16 @@ function Credits() {
         {q.search && <UsageBar label="Buscas (search.list)" used={q.search.used} limit={q.search.limit} detail={`${fmt(q.search.available)} disponíveis${q.search.blockedByProvider ? " · bloqueada pelo YouTube hoje" : ""}`} />}
       </> : <p className="nx-note">Carregando…</p>}
     </section>
-    <FreeAiPanel />
   </div>;
 }
 
 function Help() {
   const items = [
-    ["Como a cota funciona?", "A API do YouTube dá 10.000 unidades por dia. Cada busca custa cerca de 100; atualizar canais custa poucas unidades. Veja o consumo em Créditos de uso."],
+    ["Como a cota funciona?", "A API do YouTube dá 10.000 unidades por dia. Cada busca custa cerca de 100; atualizar canais custa poucas unidades. Veja o consumo em Configurações → Uso e cota."],
     ["O que é valor atípico (outlier)?", "Quantas vezes as views de um vídeo passaram da mediana do próprio canal. 3× quer dizer três vezes o normal."],
     ["Por que alguns números aparecem como “—”?", "O Garimpo não inventa dados: se um número ainda não foi coletado ou não existe numa fonte pública, ele fica em branco."],
-    ["Como conectar a extensão?", "Instale pela Extensão do Chrome → Visão geral e escolha Site oficial ou Servidor local no menu da extensão."],
-    ["Monetização e receita aparecem?", "Como estimativa. O YouTube não publica esses dados de canais de terceiros. A extensão confere anúncios nos vídeos recentes para dizer se a monetização é provável, e a faixa de ganhos usa views do mês × o RPM que você define em Ganhos estimados."],
+    ["Como conectar a extensão?", "Instale em Configurações → Integrações e escolha Site oficial ou Servidor local no menu da extensão."],
+    ["Monetização e receita aparecem?", "Como estimativa. O YouTube não publica esses dados de canais de terceiros. A extensão confere anúncios nos vídeos recentes para dizer se a monetização é provável, e a faixa de ganhos usa views do mês × o RPM que você define em Configurações → IA e ganhos."],
   ] as const;
   return <section className="nx-card nx-card-pad" style={{ display: "grid", gap: 10 }}>
     <h2 className="nx-h2">Perguntas frequentes</h2>
@@ -288,31 +295,22 @@ function Help() {
   </section>;
 }
 
-export function SettingsPage({ section }: { section: string | null }) {
-  const raw = section ?? "perfil";
-  const tab = (TABS.some(([id]) => id === raw) ? raw : LEGACY[raw] ?? "perfil") as (typeof TABS)[number][0];
+export function SettingsPage({ section, extension }: { section: string | null; extension?: boolean }) {
+  const tab = extension ? "integracoes" : settingsTab(section);
   return <div>
     <div className="nx-page-head" style={{ alignItems: "center" }}>
-      <h1 className="nx-h1">Configurações da conta</h1>
-      <a className="nx-btn primary" href={tabLink("plano")}>Ver regras e limites</a>
+      <h1 className="nx-section-title">{tab === "ajuda" ? "Ajuda" : "Configurações"}</h1>
     </div>
     <nav className="nx-settings-tabs" aria-label="Seções de configurações">
       {TABS.map(([id, label, icon]) => <a key={id} href={tabLink(id)} aria-current={tab === id ? "page" : undefined}><Icon name={icon} />{label}</a>)}
     </nav>
-    {tab === "perfil" && <div className="settings-stack"><NxProfile /><PlatformPreferences /></div>}
-    {tab === "cobranca" && <Billing />}
-    {tab === "creditos" && <Credits />}
-    {tab === "plano" && <RulesPage embedded />}
-    {tab === "ganhos" && <EarningsSettings />}
-    {tab === "alertas" && <div className="settings-stack"><AlertsPanel /><Activity /><RadarSettingsPanel /><DiscoveryPilotPanel /></div>}
-    {tab === "api" && <div className="settings-stack"><Integrations /></div>}
-    {tab === "ia" && <Models />}
-    {tab === "seguranca" && <DataPrivacy expanded />}
+    {tab === "geral" && <div className="settings-stack"><NxProfile /><PlatformPreferences /></div>}
+    {tab === "uso" && <div className="settings-stack"><Credits /><Billing /><RulesPage embedded /><DiscoveryPilotPanel /></div>}
+    {tab === "alertas" && <div className="settings-stack"><AlertsPanel /><Activity /><RadarSettingsPanel /></div>}
+    {tab === "ia" && <div className="settings-stack"><FreeAiPanel /><EarningsSettings /></div>}
+    {tab === "integracoes" && <div className="settings-stack"><ExtensionHub /><Integrations /><DataPrivacy expanded /></div>}
     {tab === "ajuda" && <Help />}
   </div>;
 }
 
-function Models() {
-  return <FreeAiPanel/>;
-}
 

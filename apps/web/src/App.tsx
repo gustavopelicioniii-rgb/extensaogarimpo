@@ -18,7 +18,7 @@ import { NxShell } from "./nx/Shell";
 import { ChannelsFinder } from "./nx/ChannelsFinder";
 import { ChannelTracker, NicheDecks, NicheOverview } from "./nx/NichePages";
 import { LookalikePage } from "./nx/Lookalike";
-import { ExtensionHub, FreeTools, ThumbTester } from "./nx/HubPages";
+import { FreeTools, ThumbTester } from "./nx/HubPages";
 import { Home } from "./nx/Home";
 import { FolderPage, FoldersPage } from "./pages/Folders";
 import { MoldsPage } from "./pages/Molds";
@@ -57,7 +57,7 @@ function Page() {
   if (p === "/nicho/decks") return <NicheDecks />;
   if (p === "/nicho/rastreador") return <ChannelTracker />;
   if (p === "/nicho/parecidos") return <LookalikePage route={route} />;
-  if (p === "/extensao") return <ExtensionHub />;
+  if (p === "/extensao") return <SettingsPage section={null} extension />;
   if (p === "/extensao/testador") return <ThumbTester />;
   if (p === "/extensao/recursos") return <Suspense fallback={<Loading />}><CreatorTools route={route} /></Suspense>;
   if (p === "/ferramentas") return <FreeTools />;

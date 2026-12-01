@@ -119,7 +119,7 @@ export function NichesPage() {
         </section>}
       </> : <Empty title={radar?.completedAt ? "Nenhum nicho com esses filtros" : "Aguardando a primeira varredura"}>
         {radar?.completedAt ? <button className="btn" onClick={() => { setQuery(""); setCountry(""); setLanguage(""); setDays("7"); setMinChannels(1); }}>Limpar filtros</button>
-          : <a className="btn" href={href("/configuracoes", { secao: "radar" })}>Ver status da coleta</a>}
+          : <a className="btn" href={href("/configuracoes", { secao: "alertas" })}>Ver status da coleta</a>}
       </Empty>}
       <section className="section" aria-labelledby="tracked-niches">
       <div className="section-head"><h2 id="tracked-niches">Nichos acompanhados</h2></div>
