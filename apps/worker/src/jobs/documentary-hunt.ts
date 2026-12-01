@@ -4,7 +4,7 @@
  * na base já com os vídeos coletados e, no fim, são classificados pela IA local. Rodar de novo no mesmo
  * dia continua de onde parou, sem repetir termos.
  */
-import { DAY_MS, HUNT_LANGUAGE_LABEL, HUNT_REGION, huntQueries, isHuntLanguage, type ChannelSearch, type HuntDay, type HuntLanguage, type HuntQuery, type HuntSeed, type HuntStatus } from "@minerador/core";
+import { DAY_MS, HUNT_LANGUAGE_LABEL, HUNT_REGION, huntQueries, isHuntLanguage, type ChannelSearch, type HuntDay, type HuntLanguage, type HuntQuery, type HuntSeed, type HuntStatus, type BlockedNiche } from "@minerador/core";
 import type { Db } from "../db/client";
 import { QuotaExceededError } from "../youtube/quota";
 import { classifyChannels, type AiContext } from "./classify";
@@ -12,12 +12,15 @@ import { discoverBySearch, discoverRelatedFrom, type DiscoverContext } from "./d
 import { refreshChannels } from "./refresh";
 import { listDueChannels } from "../db/repo";
 
+/** Nome mantido para a retomada e o histórico continuarem encontrando as execuções antigas. */
 export const HUNT_SOURCE = "Caça documentários";
 /** Buscas deixadas para o radar e a pesquisa do painel no mesmo dia. */
 export const HUNT_SEARCH_RESERVE = 5;
 /** Unidades gerais deixadas para a atualização diária da nuvem (6h UTC) e para o uso do painel. */
 export const HUNT_GENERAL_RESERVE = 1500;
 const MAX_NEW_PER_SEARCH = 10;
+/** Nichos que a caça recusa (pedido de 01/12/2026: foco em histórias e animação 2D). */
+export const HUNT_EXCLUDE: readonly BlockedNiche[] = ["react", "music"];
 
 /**
  * Tempo máximo de classificação por execução: com a IA local (1 a 2 minutos por canal), a fila inteira
@@ -71,14 +74,16 @@ export function huntFilters(language: HuntLanguage | "", query: string): Channel
 }
 
 /**
- * Canais de documentário da base: o canal se declara documentário (formato ou descrição) ou o nicho é de
- * história. "História" solta na descrição não basta: muitos canais de games e música usam a palavra.
+ * Canais do foco da caça na base: documentário, histórias ou animação (formato ou descrição), ou nicho de
+ * história/histórias. "História" solta na descrição não basta: muitos canais de games e música usam a palavra.
+ * Canais com nome de música ou react ficam de fora, para não virarem referência.
  */
 const DOC_CHANNELS_SQL = `
   select c.channel_id from channels c left join niches n on n.id = c.niche_id
   where c.status = 'active'
-    and (concat_ws(' ', c.content_format, c.description) ~* '(documentar|documental|dokument|документальн)'
-         or concat_ws(' ', n.name, c.subniche) ~* '(document|history|histór|histori|geschicht|storia|истори)')`;
+    and c.title !~* '(m[uú]sic|musik|музык|lo-?fi|playlist|react|reage|reacci|реакц)'
+    and (concat_ws(' ', c.content_format, c.description) ~* '(documentar|documental|dokument|документальн|animad|animat|animiert|анимац|мультфильм|stickman|cartoon|desenho animado|dibujos animados|cartone animato)'
+         or concat_ws(' ', n.name, c.subniche) ~* '(document|history|histór|histori|geschicht|storia|storie|stories|cuento|conto|contos|relato|märchen|fiab|сказк|истори|anima|анимац|mitolog|mytholog|terror|horror)')`;
 
 /** Vídeos que mais estouraram nos canais de documentário da base, por idioma do áudio. */
 async function loadSeeds(db: Db, now: Date): Promise<HuntSeed[]> {
@@ -127,7 +132,7 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
     return false;
   });
   result.planned = Math.min(plan.length, limit);
-  log(`Caça de documentários · dia ${status.day} (Pacífico) · ${status.search.available} buscas e ${status.available.toLocaleString("pt-BR")} unidades disponíveis.`);
+  log(`Caça diária (histórias, documentários e animação 2D) · dia ${status.day} (Pacífico) · ${status.search.available} buscas e ${status.available.toLocaleString("pt-BR")} unidades disponíveis.`);
   log(`${result.planned} buscas planejadas${result.skippedDone ? ` · ${result.skippedDone} já feitas hoje` : ""} · reserva de ${HUNT_SEARCH_RESERVE} buscas e ${HUNT_GENERAL_RESERVE.toLocaleString("pt-BR")} unidades.`);
   if (!limit) result.stoppedBy = searchBudget ? "limite pedido" : "cota de buscas";
 
@@ -151,7 +156,7 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
           ...(q.seedId ? { excludeChannelId: q.seedId, foundBy: q.seedId } : {}),
           params: { q: q.query, pages: 1, relevanceLanguage: q.language, regionCode: HUNT_REGION[q.language], order: "relevance", publishedAfter: new Date(now.getTime() - 90 * DAY_MS) },
         },
-        { search: huntFilters(q.language, q.query), maxNew: MAX_NEW_PER_SEARCH },
+        { search: huntFilters(q.language, q.query), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE },
       );
       result.added.push(...r.added);
       result.rejected += r.rejected;
@@ -206,7 +211,7 @@ async function phaseTwo(ctx: DiscoverContext, now: Date, result: HuntResult, log
     );
     if (!rows.length) break;
     try {
-      const r = await discoverRelatedFrom(ctx, rows, { search: huntFilters("", ""), maxNew: MAX_NEW_PER_SEARCH }, `${HUNT_SOURCE} · destacados · ${rows.length} canais`);
+      const r = await discoverRelatedFrom(ctx, rows, { search: huntFilters("", ""), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE }, `${HUNT_SOURCE} · destacados · ${rows.length} canais`);
       result.relatedChecked += rows.length;
       result.added.push(...r.added);
       result.rejected += r.rejected;

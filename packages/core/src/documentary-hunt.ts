@@ -1,5 +1,5 @@
 /**
- * Caça diária de documentários: termos de busca em seis idiomas, alternados para que cada idioma
+ * Caça diária (histórias, documentários e animação 2D): termos de busca em seis idiomas, alternados para que cada idioma
  * receba buscas todos os dias e o tema mude de um dia para o outro.
  */
 import { DAY_MS } from "./stats";
@@ -15,48 +15,46 @@ export const HUNT_LANGUAGE_LABEL: Record<HuntLanguage, string> = {
 /** Região que orienta a busca do YouTube para cada idioma (não confirma o país do canal). */
 export const HUNT_REGION: Record<HuntLanguage, string> = { en: "US", pt: "BR", es: "MX", de: "DE", ru: "RU", it: "IT" };
 
-/** A palavra "documentário" em cada idioma, somada aos termos que vêm de títulos. */
-export const DOCUMENTARY_WORD: Record<HuntLanguage, string> = {
-  en: "documentary", pt: "documentário", es: "documental", de: "Dokumentation", ru: "документальный фильм", it: "documentario",
-};
-
-/** Os mesmos 15 assuntos de documentário, na mesma ordem, em cada idioma. */
-export const DOCUMENTARY_THEMES: Record<HuntLanguage, readonly string[]> = {
+/**
+ * Os mesmos 16 assuntos, na mesma ordem, em cada idioma: histórias (História, mistérios, mitologia, histórias
+ * narradas) e animação 2D de personagens em vários estilos. Música e react ficam de fora (pedido de 01/12/2026).
+ */
+export const HUNT_THEMES: Record<HuntLanguage, readonly string[]> = {
   en: [
-    "ancient civilizations documentary", "world war 2 documentary", "medieval history documentary", "engineering megaprojects documentary",
-    "space exploration documentary", "wildlife nature documentary", "unsolved historical mysteries documentary", "historical disasters documentary",
-    "roman empire documentary", "cold war documentary", "history documentary for sleep", "shipwrecks documentary",
-    "historical figures biography documentary", "archaeology discoveries documentary", "how it's made factory documentary",
+    "ancient history documentary", "world war 2 stories", "medieval history stories", "unsolved mysteries stories",
+    "true stories narrated", "scary stories narrated", "bible stories", "mythology stories",
+    "history for sleep", "life story biography", "2d animated story", "animated stories cartoon",
+    "stickman animation history", "2d animation explained", "animated horror stories", "animated fairy tales",
   ],
   pt: [
-    "documentário civilizações antigas", "documentário segunda guerra mundial", "documentário história medieval", "documentário megaconstruções engenharia",
-    "documentário exploração espacial", "documentário natureza vida selvagem", "documentário mistérios da história", "documentário grandes desastres históricos",
-    "documentário império romano", "documentário guerra fria", "documentário história para dormir", "documentário naufrágios",
-    "documentário biografia personagens históricos", "documentário descobertas arqueológicas", "documentário como é feito fábrica",
+    "documentário história antiga", "histórias da segunda guerra mundial", "histórias da idade média", "histórias de mistérios não resolvidos",
+    "histórias reais narradas", "histórias de terror narradas", "histórias bíblicas", "histórias da mitologia",
+    "história para dormir", "história de vida biografia", "história animada 2d", "histórias animadas desenho",
+    "animação stickman história", "animação 2d explicando", "histórias de terror animadas", "contos de fadas animados",
   ],
   es: [
-    "documental civilizaciones antiguas", "documental segunda guerra mundial", "documental historia medieval", "documental megaconstrucciones ingeniería",
-    "documental exploración espacial", "documental naturaleza vida salvaje", "documental misterios de la historia", "documental grandes desastres históricos",
-    "documental imperio romano", "documental guerra fría", "documental historia para dormir", "documental naufragios",
-    "documental biografía personajes históricos", "documental descubrimientos arqueológicos", "documental cómo se fabrica",
+    "documental historia antigua", "historias de la segunda guerra mundial", "historias de la edad media", "historias de misterios sin resolver",
+    "historias reales narradas", "historias de terror narradas", "historias bíblicas", "historias de mitología",
+    "historia para dormir", "historia de vida biografía", "historia animada 2d", "historias animadas caricatura",
+    "animación stickman historia", "animación 2d explicada", "historias de terror animadas", "cuentos de hadas animados",
   ],
   de: [
-    "Dokumentation antike Zivilisationen", "Dokumentation Zweiter Weltkrieg", "Dokumentation Mittelalter Geschichte", "Dokumentation Megabauwerke Technik",
-    "Dokumentation Weltraumforschung", "Dokumentation Natur Tierwelt", "Dokumentation Rätsel der Geschichte", "Dokumentation historische Katastrophen",
-    "Dokumentation Römisches Reich", "Dokumentation Kalter Krieg", "Geschichte Dokumentation zum Einschlafen", "Dokumentation Schiffswracks",
-    "Dokumentation Biografie historische Persönlichkeiten", "Dokumentation archäologische Entdeckungen", "Dokumentation wie wird es hergestellt",
+    "Dokumentation antike Geschichte", "Geschichten Zweiter Weltkrieg", "Geschichten aus dem Mittelalter", "ungelöste Rätsel Geschichten",
+    "wahre Geschichten erzählt", "Gruselgeschichten erzählt", "biblische Geschichten", "Mythologie Geschichten",
+    "Geschichte zum Einschlafen", "Lebensgeschichte Biografie", "2D animierte Geschichte", "animierte Geschichten Cartoon",
+    "Strichmännchen Animation Geschichte", "2D Animation erklärt", "animierte Horrorgeschichten", "animierte Märchen",
   ],
   ru: [
-    "документальный фильм древние цивилизации", "документальный фильм вторая мировая война", "документальный фильм средневековье история", "документальный фильм мегасооружения инженерия",
-    "документальный фильм освоение космоса", "документальный фильм дикая природа", "документальный фильм тайны истории", "документальный фильм исторические катастрофы",
-    "документальный фильм римская империя", "документальный фильм холодная война", "история перед сном документальный", "документальный фильм кораблекрушения",
-    "документальный фильм биография исторических личностей", "документальный фильм археологические открытия", "документальный фильм как это сделано",
+    "документальный фильм древняя история", "истории второй мировой войны", "истории средневековья", "истории нераскрытых тайн",
+    "реальные истории рассказ", "страшные истории рассказ", "библейские истории", "мифология истории",
+    "история перед сном", "история жизни биография", "2д анимация история", "анимационные истории мультфильм",
+    "стикмен анимация история", "2д анимация объяснение", "страшные истории анимация", "анимированные сказки",
   ],
   it: [
-    "documentario civiltà antiche", "documentario seconda guerra mondiale", "documentario storia medievale", "documentario mega costruzioni ingegneria",
-    "documentario esplorazione spaziale", "documentario natura animali selvatici", "documentario misteri della storia", "documentario grandi disastri storici",
-    "documentario impero romano", "documentario guerra fredda", "documentario storia per dormire", "documentario naufragi",
-    "documentario biografia personaggi storici", "documentario scoperte archeologiche", "documentario come è fatto fabbrica",
+    "documentario storia antica", "storie della seconda guerra mondiale", "storie del medioevo", "storie di misteri irrisolti",
+    "storie vere narrate", "storie horror narrate", "storie bibliche", "storie di mitologia",
+    "storia per dormire", "storia di vita biografia", "storia animata 2d", "storie animate cartone",
+    "animazione stickman storia", "animazione 2d spiegata", "storie horror animate", "fiabe animate",
   ],
 };
 
@@ -85,7 +83,7 @@ export const isHuntLanguage = (value: string | null | undefined): value is HuntL
 export function huntQueries(day: string, seeds: readonly HuntSeed[], count: number): HuntQuery[] {
   const rotation = Math.floor(Date.parse(day) / DAY_MS);
   const perLanguage = HUNT_LANGUAGES.map((language) => {
-    const themes = DOCUMENTARY_THEMES[language];
+    const themes = HUNT_THEMES[language];
     const ordered = themes.map((_, i) => themes[(rotation + i) % themes.length]!);
     const fromSeeds: HuntQuery[] = [];
     const used = new Set(ordered.map((q) => q.toLocaleLowerCase()));
@@ -93,14 +91,14 @@ export function huntQueries(day: string, seeds: readonly HuntSeed[], count: numb
       if (seed.language !== language) continue;
       const topic = titleToTopicQuery(seed.title, 3);
       if (!topic.includes(" ")) continue;
-      const query = `${topic} ${DOCUMENTARY_WORD[language]}`;
+      const query = topic;
       if (used.has(query.toLocaleLowerCase())) continue;
       used.add(query.toLocaleLowerCase());
       fromSeeds.push({ language, query, topic: "Referência da base", seedId: seed.channelId });
     }
     const out: HuntQuery[] = [];
     for (let i = 0; i < Math.max(ordered.length, fromSeeds.length); i++) {
-      if (ordered[i]) out.push({ language, query: ordered[i]!, topic: DOCUMENTARY_THEMES.en[(rotation + i) % themes.length]!, seedId: null });
+      if (ordered[i]) out.push({ language, query: ordered[i]!, topic: HUNT_THEMES.en[(rotation + i) % themes.length]!, seedId: null });
       if (fromSeeds[i]) out.push(fromSeeds[i]!);
     }
     return out;

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DOCUMENTARY_THEMES, HUNT_LANGUAGES, huntQueries } from "../src";
+import { HUNT_THEMES, HUNT_LANGUAGES, huntQueries } from "../src";
 
 describe("caça diária de documentários", () => {
-  it("tem os mesmos 15 temas em cada um dos seis idiomas", () => {
+  it("tem os mesmos 16 temas em cada um dos seis idiomas", () => {
     expect(HUNT_LANGUAGES).toEqual(["en", "pt", "es", "de", "ru", "it"]);
-    for (const language of HUNT_LANGUAGES) expect(DOCUMENTARY_THEMES[language]).toHaveLength(15);
+    for (const language of HUNT_LANGUAGES) expect(HUNT_THEMES[language]).toHaveLength(16);
   });
 
   it("alterna os idiomas e muda o tema de um dia para o outro", () => {
@@ -24,13 +24,13 @@ describe("caça diária de documentários", () => {
     ];
     const plan = huntQueries("2026-12-01", seeds, 30);
     const fromSeeds = plan.filter((q) => q.seedId);
-    expect(fromSeeds.map((q) => q.query)).toEqual(["Mayflower 1620 Voyage documentary", "verdadeira história Titanic documentário"]);
+    expect(fromSeeds.map((q) => q.query)).toEqual(["Mayflower 1620 Voyage", "verdadeira história Titanic"]);
     expect(new Set(plan.map((q) => q.query.toLowerCase())).size).toBe(plan.length);
   });
 
-  it("dá até 90 buscas por dia sem repetir termos", () => {
+  it("dá até 96 buscas por dia sem repetir termos", () => {
     const plan = huntQueries("2026-12-01", [], 200);
-    expect(plan).toHaveLength(90);
-    expect(new Set(plan.map((q) => q.query)).size).toBe(90);
+    expect(plan).toHaveLength(96);
+    expect(new Set(plan.map((q) => q.query)).size).toBe(96);
   });
 });

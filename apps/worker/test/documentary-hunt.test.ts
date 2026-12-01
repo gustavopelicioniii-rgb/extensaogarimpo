@@ -61,6 +61,18 @@ describe("caça diária de documentários", () => {
     expect(rows[0]!.n).toBeGreaterThan(0);
   });
 
+  it("recusa canais de música e de react mesmo passando nos filtros", async () => {
+    state.channels.push(
+      { ...ch("m", 150, [vid(`${first.query} lofi beats`, 5, 80_000), vid(`${first.query} playlist`, 6, 70_000)]), title: "Chill Music Vibes" },
+      { ...ch("r", 150, [vid(`${first.query} REACT`, 5, 80_000), vid(`Reacting to ${first.query}`, 6, 70_000)]), title: "Kamen TV" },
+    );
+    const r = await huntDocumentaries(await context(), { maxSearches: 1, classify: false });
+    expect(r.added).toEqual([id("a")]);
+    const { rows } = await db.query<{ channel_id: string; reason: string }>(
+      "select channel_id, reason from discovery_candidates where channel_id in ($1, $2) order by channel_id", [id("m"), id("r")]);
+    expect(rows.map((x) => x.reason)).toEqual(["canal de música (nome do canal)", "canal de react (títulos dos vídeos)"]);
+  });
+
   it("rodar de novo no mesmo dia continua do próximo termo", async () => {
     await huntDocumentaries(await context(), { maxSearches: 1, classify: false });
     const again = await huntDocumentaries(await context(), { maxSearches: 1, classify: false });

@@ -1,4 +1,4 @@
-import { DAY_MS, CHANNEL_SEARCH_DEFAULTS, NEW_CHANNEL_MAX_AGE_DAYS, evaluateCandidate, isShort, parseIsoDuration, titleToQuery, type ChannelSearch, type Rules } from "@minerador/core";
+import { DAY_MS, CHANNEL_SEARCH_DEFAULTS, NEW_CHANNEL_MAX_AGE_DAYS, blockedNicheReason, evaluateCandidate, isShort, parseIsoDuration, titleToQuery, type BlockedNiche, type ChannelSearch, type Rules } from "@minerador/core";
 import type { Db } from "../db/client";
 import { upsertVideos, type VideoRow } from "../db/repo";
 import {
@@ -39,6 +39,8 @@ export interface DiscoverOptions {
   /** Sobrescreve discoverMaxNewPerQuery. */
   maxNew?: number;
   search?: ChannelSearch;
+  /** Nichos recusados mesmo passando nos filtros (só vale com `search`). */
+  exclude?: readonly BlockedNiche[];
   pilot?: { day: string; language: string; topic: string };
 }
 
@@ -124,7 +126,7 @@ async function evaluateChannels(
     const v = bestVideo.get(id);
     const base = { channel_id: id, channel_title: ch.title, channel_subs: ch.subs, channel_created_at: ch.created_at_yt, ...videoFields(id) };
     if (opts.search) {
-      const match = await evaluateFilteredChannel(ctx, ch, opts.search, now);
+      const match = await evaluateFilteredChannel(ctx, ch, opts.search, now, opts.exclude);
       if (match.ok && match.videos && known.has(id)) reviewed.set(id, match.videos);
       if (match.count > 0) {
         base.video_id = match.best?.video_id ?? null;
@@ -342,7 +344,7 @@ export function parseChannelSearch(input: unknown): ChannelSearch {
   };
 }
 
-async function evaluateFilteredChannel(ctx: DiscoverContext, channel: ReturnType<typeof toChannelRow>, filters: ChannelSearch, now: Date) {
+async function evaluateFilteredChannel(ctx: DiscoverContext, channel: ReturnType<typeof toChannelRow>, filters: ChannelSearch, now: Date, exclude: readonly BlockedNiche[] = []) {
   const created = Date.parse(channel.created_at_yt ?? "");
   const age = Math.floor((now.getTime() - created) / DAY_MS);
   if (!Number.isFinite(age) || age < 0) return { ok: false, count: 0, reason: "idade do canal desconhecida" };
@@ -362,6 +364,10 @@ async function evaluateFilteredChannel(ctx: DiscoverContext, channel: ReturnType
     const row = toVideoRow(video, ctx.rules);
     return row && row.channel_id === channel.channel_id && !row.live_status && Date.parse(row.published_at) <= now.getTime() ? [row] : [];
   });
+  if (exclude.length) {
+    const blocked = blockedNicheReason({ channelTitle: channel.title, videos }, exclude);
+    if (blocked) return { ok: false, count: 0, reason: blocked };
+  }
   const signals = summarizeSignals(videos, channel.channel_id);
   const uncertain = Boolean(filters.language && !signals.language && filters.includeUncertainLanguage
     && Object.keys(signals.audioCounts).every((code) => code === filters.language));

@@ -4,7 +4,7 @@ import { fmt, fmtDateTime, href, useApi } from "./lib";
 
 const dayLabel = (day: string) => day.split("-").slice(1).reverse().join("/");
 
-/** Configurações → Uso e cota: o que a caça diária de documentários (agendada no PC) trouxe nos últimos dias. */
+/** Configurações → Uso e cota: o que a caça diária (histórias, documentários e animação 2D) (agendada no PC) trouxe nos últimos dias. */
 export function HuntPanel() {
   const { data, error } = useApi<HuntStatus>("/api/hunt");
   const today = data?.days[0];
@@ -12,10 +12,11 @@ export function HuntPanel() {
     <section className="nx-card nx-card-pad hunt-panel">
       <div className="hunt-head">
         <div>
-          <h2 className="nx-h2">Caça diária de documentários</h2>
+          <h2 className="nx-h2">Caça diária de canais</h2>
           <p className="nx-sub-line">
-            Roda no seu PC todo dia às 7h (ou quando ele ligar) e gasta a cota do dia em buscas em inglês, português, espanhol,
-            alemão, russo e italiano; o que sobrar da cota atualiza a base inteira. Deixa 5 buscas e 1.500 unidades de reserva.
+            Roda no seu PC todo dia às 7h (ou quando ele ligar) e gasta a cota do dia procurando canais de histórias,
+            documentários e animação 2D em inglês, português, espanhol, alemão, russo e italiano. Canais de react e de música
+            são recusados. O que sobrar da cota atualiza a base inteira. Deixa 5 buscas e 1.500 unidades de reserva.
           </p>
         </div>
         <a className="nx-btn sm" href={href("/descoberta/historico")}>Ver buscas</a>
