@@ -1,4 +1,4 @@
-import type { Overview, VideoCard } from "@minerador/core";
+import type { AddedDay, Overview, VideoCard } from "@minerador/core";
 import { useMeta } from "../App";
 import { Avatar, ErrorBox, hideBroken, MonetizationPill, useTasks } from "../components";
 import { Icon } from "../Icon";
@@ -42,6 +42,10 @@ export function Home() {
   const overview = useApi<Overview>(`/api/overview?v=${version}`);
   const alerts = useApi<{ items: AlertItem[]; unseen: number }>(`/api/alerts?v=${version}`);
   const data = overview.data;
+  const added = useApi<{ days: AddedDay[] }>(`/api/added?days=1&v=${version}`);
+  // A API devolve as últimas 24 horas por dia; aqui só entra o dia de hoje em Brasília.
+  const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const today = added.data?.days.filter((d) => d.day === todayKey).flatMap((d) => d.rows) ?? [];
   const name = readPreferences().name.trim().split(/\s+/)[0];
   const quota = data?.quota;
   const usedPct = quota && quota.limit ? Math.min(100, Math.round((quota.used / quota.limit) * 100)) : 0;
@@ -62,10 +66,13 @@ export function Home() {
       {overview.error && <ErrorBox error={overview.error} onRetry={overview.reload} />}
 
       <div className="nx-kpis">
-        <a className="nx-kpi" href={href("/canais")}>
+        <a className="nx-kpi" href={href("/entraram", { days: 1 })} title="Ver os canais que entraram na base">
           <small>Canais na base</small>
           <b>{data ? fmt(data.counts.channels) : "—"}</b>
-          <span className={meta.counts.addedToday ? "up" : ""}>{meta.counts.addedToday ? `+${fmt(meta.counts.addedToday)} hoje` : `${data ? fmt(data.counts.faceless) : "—"} sem rosto`}</span>
+          {(() => {
+            const n = added.data ? today.length : meta.counts.addedToday;
+            return <span className={n ? "up" : ""}>{n ? `+${fmt(n)} hoje · ver os novos` : `${data ? fmt(data.counts.faceless) : "—"} sem rosto`}</span>;
+          })()}
         </a>
         <a className="nx-kpi" href={href("/videos")}>
           <small>Vídeos acompanhados</small>
@@ -93,6 +100,27 @@ export function Home() {
           <div className="nx-home-videos">{(data?.top ?? []).slice(0, 4).map((v) => <OutlierTile key={v.videoId} v={v} />)}</div>
         )}
       </section>
+
+      {today.length > 0 && (
+        <section>
+          <div className="nx-home-sec">
+            <h2 className="nx-h2">Entraram hoje <span className="nx-home-pill">{fmt(today.length)}</span></h2>
+            <a className="nx-link" href={href("/entraram", { days: 1 })}>Ver todos <Icon name="arrow" /></a>
+          </div>
+          <div className="nx-new-grid">
+            {[...today].sort((a, b) => (b.subs ?? 0) - (a.subs ?? 0)).slice(0, 12).map((c) => (
+              <a key={c.channelId} className="nx-new-chan" href={href(`/canal/${c.channelId}`)}>
+                <Avatar src={c.avatarUrl} />
+                <span>
+                  <b>{c.title}</b>
+                  <small>{c.subsHidden ? "inscritos ocultos" : `${fmtShort(c.subs)} inscritos`}{c.language ? ` · ${c.language.toUpperCase()}` : ""}{c.nicheName ? ` · ${c.nicheName}` : ""}</small>
+                </span>
+                {c.maxOutlier30d != null && c.maxOutlier30d >= 2 && <span className={outlierBadgeClass(c.maxOutlier30d)}>{fmtTimes(c.maxOutlier30d)}</span>}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="nx-home-cols">
         <section className="nx-card nx-card-pad">

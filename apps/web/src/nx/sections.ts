@@ -117,6 +117,7 @@ export const SECTIONS: Section[] = [
     icon: "bookmark",
     lede: "Tudo o que você salvou, acompanha e já pesquisou.",
     tabs: [
+      { id: "novos", label: "Novos na base", views: [{ label: "Novos na base", path: "/entraram" }] },
       {
         id: "salvos",
         label: "Salvos",
@@ -134,7 +135,6 @@ export const SECTIONS: Section[] = [
         views: [
           { label: "Buscas", path: "/descoberta/historico", also: isDiscoveryHistory },
           { label: "Encontrados", path: "/acharam" },
-          { label: "Entraram na base", path: "/entraram" },
           { label: "Qualidade da base", path: "/cobertura" },
         ],
       },

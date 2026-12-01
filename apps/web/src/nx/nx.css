@@ -781,3 +781,12 @@ html body .research-card:has(.research-pick input:checked) { border-color: var(-
 .hunt-lang b { font: 600 20px/1.2 var(--nx-num); font-variant-numeric: tabular-nums; }
 .hunt-lang small { font-size: 12px; color: var(--nx-primary); font-weight: 500; }
 @media (max-width: 900px) { .hunt-langs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Início: canais que entraram hoje */
+.nx-home-pill { display: inline-block; margin-left: 6px; padding: 1px 9px; border-radius: 99px; background: var(--nx-primary); color: #ffffff; font: 600 12px/1.6 var(--nx-num); vertical-align: 2px; }
+.nx-new-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.nx-new-chan { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--nx-grey-light); border-radius: 12px; background: var(--nx-card); color: var(--nx-fg); }
+.nx-new-chan:hover { border-color: var(--nx-primary-line); box-shadow: 0 8px 22px rgba(24, 24, 27, 0.07); color: var(--nx-fg); }
+.nx-new-chan > span:not(.nx-ox) { display: grid; min-width: 0; flex: 1; }
+.nx-new-chan b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx-new-chan small { font-size: 12px; color: var(--nx-grey-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
