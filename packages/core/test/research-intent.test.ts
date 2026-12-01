@@ -42,6 +42,7 @@ it("sem IA, as regras locais também levam a pesquisa ao YouTube",()=>{
 it("canal novo vale até 3 anos quando o pedido não diz a idade",()=>{
  const r=buildAiIntent("canais em inglês sobre carros e motos",fields({searchTerms:["car review","motorcycle review"],language:"en"}),"m");
  expect(r.criteria).toMatchObject({aba:"canais",maxAge:"1095",days:"90"});
+ expect(r.explanations).toContain("Canais criados há no máximo 3 anos");
  expect(r.estimatedUnits).toBe(220);
  expect(rulesSearchIntent("canais novos de culinária").criteria.maxAge).toBe("1095");
  expect(buildAiIntent("vídeos de carros",fields({target:"videos"}),"m").criteria.maxAge).toBeUndefined();

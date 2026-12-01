@@ -111,7 +111,8 @@ export function buildAiIntent(text: string, ai: AiIntentFields, model: string): 
   const maxAge = int(ai.maxChannelAgeDays, 1, 3650) ?? (rules.maxAge ? Number(rules.maxAge) : null) ?? (tab === "canais" ? NEW_CHANNEL_MAX_AGE_DAYS : null);
   if (maxAge !== null) {
     criteria.maxAge = String(maxAge);
-    explanations.push(`Canais criados há no máximo ${maxAge} dias`);
+    const years = maxAge % 365 === 0 ? maxAge / 365 : null;
+    explanations.push(`Canais criados há no máximo ${years ? `${years} ${years === 1 ? "ano" : "anos"}` : `${maxAge} dias`}`);
     if (tab !== "canais") warnings.push("A idade do canal só filtra a pesquisa de canais.");
     else if (maxAge <= NEW_CHANNEL_MAX_AGE_DAYS) explanations.push("Busca pelos envios mais recentes, que trazem mais canais novos");
   }

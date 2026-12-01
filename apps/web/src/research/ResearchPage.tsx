@@ -80,7 +80,9 @@ export function ResearchPage({route}:{route:Route}){
  };
  const autoKey=route.params.get("auto")==="1"?route.params.toString():"";const autoRan=useRef("");
  useEffect(()=>{
-  if(!autoKey||autoRan.current===autoKey)return;autoRan.current=autoKey;
+  // A trava evita rodar duas vezes o mesmo pedido; ela se solta quando o "auto" sai do endereço, para o mesmo pedido poder ser repetido.
+  if(!autoKey){autoRan.current="";return;}
+  if(autoRan.current===autoKey)return;autoRan.current=autoKey;
   state.set({auto:null});setSubmitting(false);void runSearch(query);
  },[autoKey]);
  const loadExternal=async()=>{
