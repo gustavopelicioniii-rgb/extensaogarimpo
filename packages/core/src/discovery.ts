@@ -134,6 +134,8 @@ export function titleToTopicQuery(title: string, maxWords = 4): string {
 
 /** Prefixo das linhas do log de "Achar parecidos" que listam um canal recusado e o motivo. */
 export const LOOKALIKE_REJECTION_PREFIX = "Fora dos filtros · ";
+/** Prefixo das linhas do log que anunciam um canal novo na base: "Novo na base · título · inscritos · ID". */
+export const LOOKALIKE_ADDED_PREFIX = "Novo na base · ";
 
 export interface RefreshPriorityInput {
   ageDays: number | null;

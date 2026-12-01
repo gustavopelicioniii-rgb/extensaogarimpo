@@ -7,7 +7,6 @@ import { runAlerts } from "../jobs/alerts";
 import { discoverFiltered, runQueries, type DiscoverContext } from "../jobs/discover";
 import { refreshChannels } from "../jobs/refresh";
 import { expandLookalike, lookalikeCost, parseLookalikeExpand } from "../jobs/lookalike";
-import { LOOKALIKE_REJECTION_PREFIX } from "@minerador/core";
 import { runRadar } from "../jobs/radar";
 import { analyzeTitles } from "../jobs/titles";
 import { analyzeLocalTitles } from "../jobs/local-titles";
@@ -183,8 +182,7 @@ export class TaskManager {
         log(`Procurando parecidos com ${req.ids.length} ${req.ids.length === 1 ? "canal" : "canais"} · estimativa de ${lookalikeCost(req)} unidades.`);
         const r = await expandLookalike(await this.withYoutube(log), req);
         if (r.runIds[0] !== undefined) task.runId = r.runIds[0];
-        for (const x of r.rejections.slice(0, 30)) log(`${LOOKALIKE_REJECTION_PREFIX}${x.title}: ${x.reason}`);
-        log(`${r.added.length} canais novos entraram na base · ${r.rejections.length || r.rejected} fora dos filtros · ${r.unitsUsed} unidades.`);
+        log(`${r.added.length} canais novos entraram na base · ${r.rejections.length || r.rejected} fora dos filtros · ${r.unitsUsed} unidades${r.failures ? ` · ${r.failures} ${r.failures === 1 ? "termo falhou" : "termos falharam"} e foi pulado` : ""}.`);
         if (r.quotaExhausted) throw new Error(r.quotaMessage ?? "Cota esgotada.");
         return;
       }

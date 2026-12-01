@@ -753,3 +753,20 @@ html body .research-card:has(.research-pick input:checked) { border-color: var(-
 .nx-rejections li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-rejections li span { color: var(--nx-grey-darker); }
 @media (max-width: 760px) { .nx-rejections li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* Achar parecidos: canais encontrados em tempo real. */
+.nx-live { display: grid; gap: 10px; margin: 0 0 12px; padding: 14px 16px; border-color: var(--nx-primary-line); }
+.nx-live header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.nx-live header b { font-size: 14px; font-weight: 600; }
+.nx-live header small { flex-basis: 100%; font-size: 12.5px; color: var(--nx-grey-dark); }
+.nx-live-count { min-width: 24px; padding: 1px 8px; border-radius: 99px; background: var(--nx-primary); color: #ffffff; font: 600 12px/1.6 var(--nx-num); text-align: center; }
+.nx-live-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--nx-primary); animation: nx-pulse 1.2s ease-in-out infinite; }
+@keyframes nx-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .nx-live-dot { animation: none; } }
+.nx-live ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.nx-live li { display: grid; gap: 1px; padding: 8px 12px; border: 1px solid var(--nx-grey-light); border-radius: 10px; background: var(--nx-primary-lighter); animation: nx-in 0.25s ease-out; }
+@keyframes nx-in { from { opacity: 0; transform: translateY(4px); } }
+.nx-live li a { font-size: 13px; font-weight: 600; color: var(--nx-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx-live li a:hover { color: var(--nx-primary); }
+.nx-live li span { font-size: 12px; color: var(--nx-grey-dark); }
+.nx-rejections > .nx-btn { justify-self: start; }

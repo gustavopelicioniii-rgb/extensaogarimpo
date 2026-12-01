@@ -2,7 +2,7 @@
  * "Achar parecidos": escolha 1 a 5 canais e veja os parecidos da base (grátis) ou mande buscar
  * mais no YouTube com os filtros (gasta cota, com estimativa antes).
  */
-import { LOOKALIKE_REJECTION_PREFIX, type ChannelRowApi, type LookalikeResponse, type TaskApi } from "@minerador/core";
+import { LOOKALIKE_ADDED_PREFIX, LOOKALIKE_REJECTION_PREFIX, type ChannelRowApi, type LookalikeResponse, type TaskApi } from "@minerador/core";
 import { useEffect, useMemo, useState } from "react";
 import { Empty, ErrorBox, useTasks } from "../components";
 import { Icon } from "../Icon";
@@ -136,6 +136,42 @@ function ExpandPanel({ seeds, onStarted, running }: { seeds: Seed[]; onStarted: 
   );
 }
 
+/** Canais que entraram na base durante a busca, lidos do andamento da tarefa ("Novo na base · título · inscritos · ID"). */
+function addedFromLog(log: string[]) {
+  return log.filter((l) => l.startsWith(LOOKALIKE_ADDED_PREFIX)).map((l) => {
+    const parts = l.slice(LOOKALIKE_ADDED_PREFIX.length).split(" · ");
+    const id = parts.pop() ?? "";
+    const subs = parts.pop() ?? "";
+    return { id, subs, title: parts.join(" · ") || id };
+  });
+}
+
+/** Painel ao vivo: os canais aparecem aqui assim que entram na base, sem esperar a busca terminar. */
+function LiveFound({ log, live }: { log: string[]; live: boolean }) {
+  const rows = addedFromLog(log);
+  const step = [...log].reverse().find((l) => !l.startsWith(LOOKALIKE_ADDED_PREFIX) && !l.startsWith(LOOKALIKE_REJECTION_PREFIX));
+  if (!live && !rows.length) return null;
+  return (
+    <section className="nx-card nx-live" aria-label="Canais encontrados" aria-live="polite">
+      <header>
+        {live && <span className="nx-live-dot" aria-hidden="true" />}
+        <b>{live ? "Encontrados até agora" : "Entraram na base nesta busca"}</b>
+        <span className="nx-live-count">{rows.length}</span>
+        {live && step && <small>{step}</small>}
+      </header>
+      {rows.length ? (
+        <ul>
+          {rows.map((r) => (
+            <li key={r.id}><a href={href(`/canal/${r.id}`)}>{r.title}</a><span>{r.subs}</span></li>
+          ))}
+        </ul>
+      ) : (
+        <p className="nx-note">Nenhum canal passou nos filtros ainda. Eles aparecem aqui assim que entrarem na base.</p>
+      )}
+    </section>
+  );
+}
+
 /** Canais que a busca no YouTube encontrou e os filtros recusaram, com o motivo de cada um. */
 function Rejections({ log }: { log: string[] }) {
   const rows = log.filter((l) => l.startsWith(LOOKALIKE_REJECTION_PREFIX)).map((l) => {
@@ -143,7 +179,9 @@ function Rejections({ log }: { log: string[] }) {
     const cut = text.lastIndexOf(": ");
     return cut > 0 ? { title: text.slice(0, cut), reason: text.slice(cut + 2) } : { title: text, reason: "" };
   });
+  const [all, setAll] = useState(false);
   if (!rows.length) return null;
+  const shown = all ? rows : rows.slice(0, 8);
   return (
     <section className="nx-card nx-rejections" aria-label="Canais fora dos filtros">
       <header>
@@ -151,8 +189,9 @@ function Rejections({ log }: { log: string[] }) {
         <small>Para trazer canais assim, aumente “Canal com até” ou diminua “Vídeos com pelo menos”.</small>
       </header>
       <ul>
-        {rows.map((r) => <li key={r.title}><b>{r.title}</b><span>{r.reason}</span></li>)}
+        {shown.map((r) => <li key={r.title}><b>{r.title}</b><span>{r.reason}</span></li>)}
       </ul>
+      {rows.length > shown.length && <button type="button" className="nx-btn sm" onClick={() => setAll(true)}>Ver todos os {rows.length}</button>}
     </section>
   );
 }
@@ -198,6 +237,11 @@ export function LookalikePage({ route }: { route: Route }) {
   const running = useMemo(() => tasks.find((t) => t.id === taskId && (t.status === "queued" || t.status === "running")) ?? null, [tasks, taskId]);
   const finished = tasks.find((t) => t.id === taskId && (t.status === "done" || t.status === "error")) ?? null;
   const fresh = data?.rows.filter((r) => r.fresh) ?? [];
+  // A cada canal novo, a lista de parecidos da base é recarregada (os novos sobem marcados como "Novo na base").
+  const liveAdded = addedFromLog(running?.log ?? []).length;
+  useEffect(() => {
+    if (liveAdded) reload();
+  }, [liveAdded]);
 
   const dismiss = async (row: ChannelRowApi) => {
     await api("/api/lookalike/dismiss", { method: "POST", body: { channelId: row.channelId } });
@@ -241,7 +285,8 @@ export function LookalikePage({ route }: { route: Route }) {
           {fresh.length ? ` Os ${fresh.length} canais novos aparecem primeiro, marcados como “Novo na base”.` : ""}
         </p>
       )}
-      {finished && <Rejections log={finished.log} />}
+      {(running || finished) && <LiveFound log={(running ?? finished)!.log} live={Boolean(running)} />}
+      {(running || finished) && <Rejections log={(running ?? finished)!.log} />}
 
       {seeds.length > 0 && (
         <div className="nx-toolbar">

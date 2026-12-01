@@ -24,13 +24,35 @@ export async function openDb(config: DbConfig): Promise<Db> {
   return openPglite(config.pgliteDir ?? ".data/pglite");
 }
 
+/**
+ * Falha de conexão (não de SQL): o Supabase derruba conexões paradas e a rede oscila. Nesses casos a
+ * consulta é refeita uma vez numa conexão nova. Cada chamada é uma transação própria (`pool.query`),
+ * e as escritas do Garimpo são upserts ou somas de cota, então refazer não corrompe dados.
+ */
+export function isConnectionError(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  if (!e) return false;
+  if (e.code && ["ECONNRESET", "EPIPE", "ETIMEDOUT", "ECONNREFUSED", "EAI_AGAIN", "ENOTFOUND", "57P01", "08006", "08003", "08001"].includes(e.code)) return true;
+  return /ECONNRESET|socket hang up|Connection terminated|connection timeout|terminating connection/i.test(e.message ?? "");
+}
+
 function openPostgres(url: string): Db {
-  const pool = new pg.Pool({ connectionString: url, max: 4 });
+  // keepAlive + descarte das conexões paradas antes que o pooler do Supabase as feche do lado dele.
+  const pool = new pg.Pool({ connectionString: url, max: 4, keepAlive: true, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 20_000 });
+  // Sem este ouvinte, uma conexão parada que cai derruba o processo inteiro.
+  pool.on("error", (error) => console.warn(`Conexão com o banco caiu e será refeita: ${error.message}`));
   return {
     kind: "postgres",
     async query<T>(sql: string, params?: unknown[]) {
-      const res = await pool.query(sql, params);
-      return { rows: res.rows as T[] };
+      try {
+        const res = await pool.query(sql, params);
+        return { rows: res.rows as T[] };
+      } catch (error) {
+        if (!isConnectionError(error)) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const res = await pool.query(sql, params);
+        return { rows: res.rows as T[] };
+      }
     },
     async exec(sql: string) {
       await pool.query(sql);

@@ -3,7 +3,7 @@
  * buscas no YouTube e lê os canais que eles destacam. Os candidatos passam pelos mesmos filtros da
  * busca filtrada (idade do canal, idioma, views) e só os aprovados entram na base.
  */
-import { DAY_MS, titleToTopicQuery, type ChannelSearch, type LookalikeExpandRequest } from "@minerador/core";
+import { DAY_MS, LOOKALIKE_ADDED_PREFIX, LOOKALIKE_REJECTION_PREFIX, titleToTopicQuery, type ChannelSearch, type LookalikeExpandRequest } from "@minerador/core";
 import { discoverBySearch, discoverRelatedFrom, type DiscoverContext, type DiscoverResult } from "./discover";
 import { normalizeLanguage } from "./channel-signals";
 import type { Db } from "../db/client";
@@ -100,6 +100,8 @@ export interface LookalikeExpandResult {
   rejected: number;
   /** Um por canal recusado, com o motivo em linguagem simples. */
   rejections: LookalikeRejection[];
+  /** Termos que falharam (rede, banco) e foram pulados. */
+  failures: number;
   unitsUsed: number;
   quotaExhausted: boolean;
   quotaMessage?: string;
@@ -107,8 +109,10 @@ export interface LookalikeExpandResult {
 
 export async function expandLookalike(ctx: DiscoverContext, req: LookalikeExpandRequest): Promise<LookalikeExpandResult> {
   const now = (ctx.clock ?? (() => new Date()))();
-  const out: LookalikeExpandResult = { added: [], runIds: [], rejected: 0, rejections: [], unitsUsed: 0, quotaExhausted: false };
-  const absorb = (r: DiscoverResult) => {
+  const out: LookalikeExpandResult = { added: [], runIds: [], rejected: 0, rejections: [], failures: 0, unitsUsed: 0, quotaExhausted: false };
+  const rejectedSeen = new Set<string>();
+  // Cada rodada entra no resultado e no andamento na hora: a tela mostra os canais enquanto a busca segue.
+  const absorb = async (r: DiscoverResult) => {
     out.added.push(...r.added);
     out.runIds.push(r.runId);
     out.rejected += r.rejected;
@@ -116,6 +120,17 @@ export async function expandLookalike(ctx: DiscoverContext, req: LookalikeExpand
     if (r.quotaExhausted) {
       out.quotaExhausted = true;
       out.quotaMessage = r.quotaMessage;
+    }
+    try {
+      for (const c of await addedChannels(ctx.db, r.added)) ctx.log?.(`${LOOKALIKE_ADDED_PREFIX}${c.title} · ${c.subs} · ${c.channelId}`);
+      for (const x of await rejectionsOf(ctx.db, [r.runId], req)) {
+        if (rejectedSeen.has(x.title)) continue;
+        rejectedSeen.add(x.title);
+        out.rejections.push(x);
+        ctx.log?.(`${LOOKALIKE_REJECTION_PREFIX}${x.title}: ${x.reason}`);
+      }
+    } catch (error) {
+      ctx.log?.(`Não foi possível listar os canais desta rodada: ${(error as Error).message}`);
     }
   };
   const filters = (query: string, language: string): ChannelSearch => ({
@@ -138,20 +153,28 @@ export async function expandLookalike(ctx: DiscoverContext, req: LookalikeExpand
   const plan = req.queries.length
     ? req.queries.map((q, i) => ({ q, src: sources[i % Math.max(1, sources.length)] ?? null }))
     : sources.slice(0, req.searches).map((src) => ({ q: titleToTopicQuery(src.title), src }));
-  const search = async (q: string, src: Source | null, language: string) => {
-    const r = await discoverBySearch(
-      ctx,
-      {
-        kind: "similar",
-        source: `Parecidos · ${q}`,
-        nicheId: src?.niche_id ?? null,
-        ...(src ? { excludeChannelId: src.channel_id } : {}),
-        foundBy: src?.channel_id ?? req.ids[0] ?? null,
-        params: { q, publishedAfter: new Date(now.getTime() - req.days * DAY_MS), relevanceLanguage: language || null, pages: 1 },
-      },
-      { search: filters(q, language), maxNew: MAX_NEW_PER_SEARCH },
-    );
-    absorb(r);
+  const search = async (q: string, src: Source | null, language: string): Promise<DiscoverResult | null> => {
+    let r: DiscoverResult;
+    try {
+      r = await discoverBySearch(
+        ctx,
+        {
+          kind: "similar",
+          source: `Parecidos · ${q}`,
+          nicheId: src?.niche_id ?? null,
+          ...(src ? { excludeChannelId: src.channel_id } : {}),
+          foundBy: src?.channel_id ?? req.ids[0] ?? null,
+          params: { q, publishedAfter: new Date(now.getTime() - req.days * DAY_MS), relevanceLanguage: language || null, pages: 1 },
+        },
+        { search: filters(q, language), maxNew: MAX_NEW_PER_SEARCH },
+      );
+    } catch (error) {
+      // Uma falha (rede, banco) perde só este termo: os canais já encontrados ficam e a busca segue.
+      ctx.log?.(`Falha na busca "${q}": ${(error as Error).message}. Seguindo para o próximo termo.`);
+      out.failures += 1;
+      return null;
+    }
+    await absorb(r);
     return r;
   };
   for (const { q, src } of plan) {
@@ -160,6 +183,7 @@ export async function expandLookalike(ctx: DiscoverContext, req: LookalikeExpand
     ctx.log?.(`Busca no YouTube: "${q}"${language ? ` · idioma ${language}` : ""}`);
     const r = await search(q, src, language);
     if (out.quotaExhausted) return out;
+    if (!r) continue;
     // Termo específico demais (ex.: o título inteiro): o YouTube devolve quase só o próprio vídeo.
     const broader = titleToTopicQuery(q, 2);
     if (r.searched && r.videosSeen < LOOKALIKE_FEW_RESULTS && broader && broader.toLocaleLowerCase() !== q.toLocaleLowerCase()) {
@@ -175,17 +199,35 @@ export async function expandLookalike(ctx: DiscoverContext, req: LookalikeExpand
       [JSON.stringify(req.ids)],
     );
     ctx.log?.(`Lendo os canais destacados por ${rows.length} canais.`);
-    absorb(await discoverRelatedFrom(ctx, rows, { search: filters("", req.language), maxNew: MAX_NEW_PER_SEARCH }, `Parecidos · destacados por ${rows.length} canais`));
+    try {
+      await absorb(await discoverRelatedFrom(ctx, rows, { search: filters("", req.language), maxNew: MAX_NEW_PER_SEARCH }, `Parecidos · destacados por ${rows.length} canais`));
+    } catch (error) {
+      ctx.log?.(`Falha ao ler os canais destacados: ${(error as Error).message}.`);
+      out.failures += 1;
+    }
   }
-  out.rejections = await rejectionsOf(ctx.db, out.runIds, req);
   return out;
+}
+
+async function addedChannels(db: Db, ids: string[]): Promise<{ channelId: string; title: string; subs: string }[]> {
+  if (!ids.length) return [];
+  const { rows } = await db.query<{ channel_id: string; title: string | null; subs: number | null; subs_hidden: boolean | null }>(
+    "select channel_id, title, subs, subs_hidden from channels where channel_id in (select jsonb_array_elements_text($1::jsonb))",
+    [JSON.stringify(ids)],
+  );
+  return rows.map((r) => ({
+    channelId: r.channel_id,
+    title: r.title ?? r.channel_id,
+    subs: r.subs_hidden ? "inscritos ocultos" : r.subs == null ? "inscritos —" : `${r.subs.toLocaleString("pt-BR")} inscritos`,
+  }));
 }
 
 /** Idade em palavras: "201 dias" vira "6 meses", "3464 dias" vira "9 anos". */
 export function ageWords(days: number): string {
   if (days < 60) return `${days} ${days === 1 ? "dia" : "dias"}`;
-  if (days < 730) return `${Math.floor(days / 30)} meses`;
-  return `${Math.floor(days / 365)} anos`;
+  if (days < 365) return `${Math.floor(days / 30)} meses`;
+  const years = Math.floor(days / 365);
+  return `${years} ${years === 1 ? "ano" : "anos"}`;
 }
 
 /** Motivo do filtro em linguagem simples, com os limites escolhidos na tela. */

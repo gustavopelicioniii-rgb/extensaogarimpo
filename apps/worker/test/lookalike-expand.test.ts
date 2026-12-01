@@ -60,6 +60,21 @@ describe("Achar parecidos no YouTube: termos de assunto e motivos", () => {
     expect(logs.some((l) => l.includes('tentando o termo mais amplo "Mayflower 1620"'))).toBe(true);
     expect(fake.calls.search).toBe(2);
     expect(r.rejections).toContainEqual({ title: "Canal O", reason: "criado há 8 anos; o limite é 6 meses" });
+    // Aparecem no andamento logo depois de cada termo, para a tela mostrar em tempo real.
+    const added = logs.findIndex((l) => l.startsWith(`Novo na base · Canal A · 5.000 inscritos · ${id("a")}`));
+    const rejected = logs.findIndex((l) => l === "Fora dos filtros · Canal O: criado há 8 anos; o limite é 6 meses");
+    expect(added).toBeGreaterThan(-1);
+    expect(rejected).toBeGreaterThan(-1);
+    expect(logs.filter((l) => l.startsWith("Fora dos filtros · Canal O")).length).toBe(1);
+  });
+
+  it("uma falha num termo é registrada e a busca segue sem derrubar a tarefa", async () => {
+    state.fail = { search: [500, "backendError"] };
+    const req = parseLookalikeExpand({ ids: [id("s")], queries: ["Mayflower Voyage", "Pilgrims 1620"], related: false, maxAgeDays: 180, minViews: 50_000, days: 90, minVideos: 2 });
+    const r = await expandLookalike(await context(), req);
+    expect(r.failures).toBe(2);
+    expect(r.added).toEqual([]);
+    expect(logs.filter((l) => l.startsWith('Falha na busca "')).length).toBe(2);
   });
 
   it("escreve os motivos em linguagem simples", () => {
@@ -68,6 +83,6 @@ describe("Achar parecidos no YouTube: termos de assunto e motivos", () => {
     expect(plainReason("0 de 2 vídeos atingiram o mínimo", req)).toBe("nenhum vídeo dos últimos 90 dias com 50.000 views ou mais; o mínimo é 2");
     expect(plainReason("1 de 2 vídeos em inglês atingiram o mínimo", req)).toBe("só 1 vídeo em inglês dos últimos 90 dias com 50.000 views ou mais; o mínimo é 2");
     expect(plainReason("outro motivo", req)).toBe("outro motivo");
-    expect([ageWords(1), ageWords(45), ageWords(400), ageWords(3464)]).toEqual(["1 dia", "45 dias", "13 meses", "9 anos"]);
+    expect([ageWords(1), ageWords(45), ageWords(200), ageWords(400), ageWords(3464)]).toEqual(["1 dia", "45 dias", "6 meses", "1 ano", "9 anos"]);
   });
 });
