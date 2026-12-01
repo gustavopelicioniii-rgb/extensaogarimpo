@@ -23,10 +23,17 @@ const PRESENTER: Record<string, string> = {
 };
 
 const TABS = [
-  ["geral", "Visão geral", "home"], ["videos", "Vídeos", "play"], ["desempenho", "Desempenho", "trend"],
-  ["audiencia", "Audiência", "channels"], ["palavras", "Palavras-chave", "search"], ["estrategia", "Estratégia", "shield"],
-  ["concorrentes", "Concorrentes", "channels"], ["ideias", "Ideias com IA", "sparkle"],
+  ["geral", "Visão geral", "home"], ["videos", "Vídeos", "play"], ["parecidos", "Parecidos", "channels"],
+  ["ganhos", "Ganhos", "chart"], ["ajustes", "Notas e ajustes", "gear"],
 ] as const satisfies readonly [string, string, IconName][];
+/** Abas antigas (antes do redesign) continuam abrindo o conteúdo equivalente. */
+export const LEGACY_CHANNEL_TABS: Record<string, string> = {
+  desempenho: "geral", audiencia: "ganhos", palavras: "videos", estrategia: "ajustes", concorrentes: "parecidos", ideias: "ajustes",
+};
+export const channelTab = (raw: string | null): string => {
+  const key = raw ? LEGACY_CHANNEL_TABS[raw] ?? raw : "geral";
+  return TABS.some(([id]) => id === key) ? key : "geral";
+};
 
 export function ChannelFinder({ id }: { id?: string }) {
   const route = useRoute();
@@ -94,8 +101,8 @@ export function ChannelPage({ id }: { id: string }) {
   const route = useRoute();
   const { version, start, tasks } = useTasks();
   const { data, error, reload } = useApi<ChannelDetail>(`/api/channels/${encodeURIComponent(id)}?analysis=1&v=${version}`);
-  const tab = route.params.get("aba") ?? "geral";
-  const { data: similar } = useApi<SimilarResponse>(tab === "concorrentes" ? `/api/channels/${encodeURIComponent(id)}/similar?limit=8&v=${version}` : null);
+  const tab = channelTab(route.params.get("aba"));
+  const { data: similar } = useApi<SimilarResponse>(tab === "parecidos" ? `/api/channels/${encodeURIComponent(id)}/similar?limit=8&v=${version}` : null);
   const [note, setNote] = useState("");
   const [niche, setNiche] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -134,7 +141,7 @@ export function ChannelPage({ id }: { id: string }) {
   const addNote = () => act(() => api(`/api/channels/${c.channelId}/notes`, { method: "POST", body: { text: note } })).then((ok) => { if (ok) setNote(""); });
 
   const channelPath = `/canal/${c.channelId}`;
-  const active = TABS.some(([key]) => key === tab) ? tab : "geral";
+  const active = tab;
   const top = data.analysis?.mostViewed.length ? data.analysis.mostViewed : data.topVideos;
   const reference = top[0];
   const topic = data.analysis?.keywords[0]?.word ?? c.subniche ?? c.nicheName;
@@ -173,14 +180,13 @@ export function ChannelPage({ id }: { id: string }) {
         {TABS.map(([key, name, icon]) => <a key={key} href={href(channelPath, { aba: key === "geral" ? null : key })} aria-current={active === key ? "page" : undefined}><Icon name={icon} />{name}</a>)}
       </nav>
       {actionError && <ErrorBox error={actionError} />}
-      {(active === "geral" || active === "desempenho") && <>
+      {active === "geral" && <>
         <div className="analysis-kpis">
           <AnalysisMetric icon="trend" label="Visualizações · 30 dias" value={fmtSigned(c.viewsGrowth30d)} detail={c.viewsGrowth30d == null ? "Histórico insuficiente" : "Variação registrada"} />
           <AnalysisMetric icon="user" label="Inscritos · 30 dias" value={fmtSigned(c.subsGrowth30d)} detail={c.subsGrowth30d == null ? "Histórico insuficiente" : "Variação registrada"} />
           <AnalysisMetric icon="play" label="Vídeos publicados · 30 dias" value={fmt(c.uploadsLast30d)} />
           <AnalysisMetric icon="bolt" label="Mediana de vídeos longos" value={fmtC(c.medianViewsLong)} detail={c.medianViewsShort != null ? `Shorts: ${fmtC(c.medianViewsShort)} de mediana` : "Sem Shorts suficientes para mediana"} />
         </div>
-        <EarningsCard earnings={data.earnings} />
         <div className="analysis-middle">
           <Evolution data={data} />
           <section className="panel analysis-card">
@@ -193,15 +199,16 @@ export function ChannelPage({ id }: { id: string }) {
             </ul>
           </section>
         </div>
-        {active === "geral" && <div className="analysis-bottom">
+        <div className="analysis-bottom">
           <section className="panel analysis-card">
             <div className="analysis-card-head"><h2><Icon name="play" />Vídeos com melhor desempenho</h2><a href={href(channelPath, { aba: "videos" })}>Ver todos →</a></div>
             {top.length ? <div className="analysis-videos">{top.slice(0, 3).map((video) => <VideoTile key={video.videoId} v={video} hideChannel compact />)}</div> : <Empty title="Sem vídeos coletados" />}
           </section>
           {opportunities}
-        </div>}
+        </div>
       </>}
-      {active === "audiencia" && <>
+      {active === "ganhos" && <>
+      <EarningsCard earnings={data.earnings} />
       <section className="panel pad section channel-signals">
         <div>
           <h2>Idioma e país</h2>
@@ -217,12 +224,12 @@ export function ChannelPage({ id }: { id: string }) {
               <li key={e.kind}><a href={ytVideo(e.videoId)} target="_blank" rel="noreferrer">{EVIDENCE_LABELS[e.kind]}</a> · {fmtDate(e.publishedAt)}</li>
             ))}</ul>
           ) : <p className="muted">Nenhuma evidência pública nos vídeos coletados. Atualize o canal para consultar os dados mais recentes.</p>}
-          <p className="muted">Receita real, moeda de pagamento e público-alvo · Não verificados. A faixa estimada fica na aba Geral.</p>
+          <p className="muted">Receita real, moeda de pagamento e público-alvo · Não verificados. A faixa acima é estimativa.</p>
         </div>
       </section>
 
       </>}
-      {active === "estrategia" && <section className="section two">
+      {active === "ajustes" && <section className="section two">
         <div className="panel analysis-card">
           <h2>Estratégia e coleta</h2>
           <div className="chan-tags"><Gem rarity={c.rarity} /><Face value={c.isFaceless} source={c.facelessSource} /></div>
@@ -318,12 +325,12 @@ export function ChannelPage({ id }: { id: string }) {
       </section>
 
       </>}
-      {active === "palavras" && <section className="panel analysis-card">
+      {active === "videos" && <section className="panel analysis-card section">
         <h2>Palavras-chave dos vídeos</h2>
         {data.analysis?.keywords.length ? <div className="chan-tags">{data.analysis.keywords.map(({ word, videos }) =>
           <a className="pill" key={word} href={href("/descoberta", { modo: "videos", q: word.slice(0, 200) })}>{word} · {videos}</a>)}</div> : <p className="muted">Nenhuma tag informada nos vídeos coletados.</p>}
       </section>}
-      {active === "concorrentes" && <section className="section">
+      {active === "parecidos" && <section className="section">
         <div className="section-head">
           <h2>Parecidos na sua base</h2>
           <a className="hint" href={href(`/canal/${c.channelId}/parecidos`)}>
@@ -342,8 +349,7 @@ export function ChannelPage({ id }: { id: string }) {
           </Empty>
         )}
       </section>}
-      {active === "ideias" && <>
-      {opportunities}
+      {active === "ajustes" && <>
       {c.aiSummary && <section className="panel analysis-card section"><h2>Análise da IA</h2><p>{c.aiSummary}</p></section>}
       {c.aiError && <ErrorBox error={c.aiError} />}
       <section className="section">
