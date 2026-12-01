@@ -613,3 +613,29 @@ html body .num { font-family: var(--nx-num); font-variant-numeric: tabular-nums;
   .nx-kpi b { font-size: 20px; }
   .nx-home-videos { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ------------------------------------------------------------ componentes antigos na paleta nova (PRD 5.1) */
+/* Selo de outlier das capas: cinza abaixo de 2×, vermelho claro até 5×, vermelho até 20×, vermelho escuro acima. */
+html body .assay.ox0 { background: var(--nx-grey-lighter); color: var(--nx-grey-darker); box-shadow: none; }
+html body .assay.ox1 { background: #fee2e2; color: #b91c1c; box-shadow: none; }
+html body .assay.ox2 { background: #dc2626; color: #ffffff; box-shadow: none; }
+html body .assay.ox3, html body .assay.ox4, html body .assay.ox5 { background: #991b1b; color: #ffffff; box-shadow: none; }
+html body .assay { font-family: var(--nx-num); }
+/* Verde fica só para crescimento: "salvo", "provável" e "novo" usam o vermelho suave da marca. */
+html body .bookmark-saved { color: var(--nx-primary); border-color: var(--nx-primary-line); background: var(--nx-primary-light); }
+html body .pill.ok { color: var(--nx-primary); border-color: var(--nx-primary-line); background: var(--nx-primary-light); }
+html body .pill.bad { color: var(--nx-grey-darker); border-color: var(--nx-grey-light); background: var(--nx-grey-lighter); }
+html body .nx-tag.green { color: var(--nx-primary); background: var(--nx-primary-light); border-color: var(--nx-primary-line); }
+html body .nx-money { background: var(--nx-primary); }
+.nx-meter.l1 i:nth-child(-n+1), .nx-meter.l2 i:nth-child(-n+2) { background: #fca5a5; }
+.nx-meter.l3 i:nth-child(-n+3) { background: var(--nx-primary); }
+.nx-meter.l4 i { background: var(--nx-primary-deep); }
+/* No Descobrir, o título "Pesquisa" repete a seção: fica só a caixa de busca. */
+.nx-sectioned .research-header > div:first-child { display: none; }
+.nx-sectioned .research-header { grid-template-columns: minmax(0, 1fr); }
+/* Faixa de dica: vermelho suave, para não competir com os botões de ação. */
+.nx-banner { background: var(--nx-primary-light); color: var(--nx-fg); border: 1px solid var(--nx-primary-line); }
+.nx-banner h2 { color: var(--nx-fg); }
+.nx-banner p { opacity: 1; color: var(--nx-grey-darker); }
+.nx-banner .nx-btn.white { background: var(--nx-card); border-color: var(--nx-grey-light); color: var(--nx-fg); }
+.nx-banner .nx-btn.white:hover { border-color: var(--nx-primary); color: var(--nx-primary); }
