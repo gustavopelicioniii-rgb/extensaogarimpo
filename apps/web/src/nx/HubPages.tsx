@@ -1,85 +1,9 @@
-import { EXT_FEATURES, isSoonFeature, type ExtFeatureFlags, type ExtFeatureId, type Overview, type VideoCard } from "@minerador/core";
+import { EXT_FEATURES, isSoonFeature, type ExtFeatureFlags, type ExtFeatureId, type VideoCard } from "@minerador/core";
 import { useEffect, useState } from "react";
 import { ErrorBox, hideBroken } from "../components";
 import { Icon } from "../Icon";
-import { api, fmt, href, useApi } from "../lib";
-import { Banner, fmtShort, fmtTimes, Meter, NxHead, Switch } from "./ui";
-
-/* ------------------------------------------------------------ painel de controle */
-
-export function Dashboard() {
-  const { data } = useApi<Overview>("/api/overview");
-  const top = data?.newChannels.slice(0, 3) ?? [];
-  return (
-    <>
-      <h1 className="nx-h1" style={{ marginBottom: 18 }}>Descubra as ferramentas do seu Garimpo</h1>
-      <div className="nx-grid-3">
-        <article className="nx-product">
-          <h3><Icon name="target" /> Localizador de Nicho</h3>
-          <p>Encontre facilmente nichos em expansão.</p>
-          <div className="nx-product-preview" aria-hidden="true">
-            {top.length ? top.map((c) => (
-              <div key={c.channelId} className="nx-list-item" style={{ background: "var(--nx-card)" }}>
-                <img className="nx-thumb-sq" style={{ width: 36, height: 36, borderRadius: 99 }} src={c.avatarUrl ?? ""} alt="" referrerPolicy="no-referrer" onError={hideBroken} />
-                <div className="nx-list-main"><b>{c.title}</b><small>{fmtShort(c.subs)} inscritos · {c.ageDays === null ? "—" : `${fmt(c.ageDays)} dias`}</small></div>
-                <div className="nx-outlier">{fmtTimes(c.maxOutlier30d)}<Meter value={c.maxOutlier30d} /></div>
-              </div>
-            )) : <p className="nx-note">Os canais novos que crescem aparecem aqui depois da primeira coleta.</p>}
-          </div>
-          <ul className="nx-checks">
-            <li><span><b>Banco de dados com {data ? fmt(data.counts.channels) : "—"} canais</b><small>Sua base, atualizada pelas coletas e pela extensão.</small></span></li>
-            <li><span><b>Recomendações e decks de nicho</b><small>Grupos de canais com evidências, outliers e capas que renderam.</small></span></li>
-          </ul>
-          <a className="nx-btn primary" href={href("/nicho")}>Abrir Localizador de Nicho <Icon name="arrow" /></a>
-        </article>
-
-        <article className="nx-product">
-          <h3><Icon name="puzzle" /> Extensão do Chrome</h3>
-          <p>Automatize seus fluxos de trabalho e pesquisas.</p>
-          <div className="nx-product-preview" aria-hidden="true">
-            <div className="nx-tabs" style={{ fontSize: 12 }}><button aria-selected="false">Início</button><button aria-selected="false">Vídeos</button><button aria-selected="false">Shorts</button><button aria-selected="true">Canais semelhantes</button></div>
-            <div className="nx-metrics" style={{ padding: 0, gridTemplateColumns: "repeat(2, minmax(0,1fr))" }}>
-              <div className="nx-metric"><div className="nx-metric-label"><Icon name="eye" /> Média por vídeo</div><div className="nx-metric-value">{data?.top[0] ? fmtShort(data.top[0].views) : "—"}</div></div>
-              <div className="nx-metric"><div className="nx-metric-label"><Icon name="target" /> Valor atípico</div><div className="nx-metric-value">{fmtTimes(data?.top[0]?.outlier)}</div></div>
-            </div>
-          </div>
-          <ul className="nx-checks">
-            <li><span><b>Mais de 40 recursos no YouTube</b><small>Selos de outlier, análise de canal e vídeo, filtros e transcrição.</small></span></li>
-            <li><span><b>Liga e desliga cada recurso</b><small>A mesma lista no painel e no menu da extensão.</small></span></li>
-          </ul>
-          <a className="nx-btn primary" href={href("/extensao")}>Abrir extensão <Icon name="arrow" /></a>
-        </article>
-
-        <article className="nx-product">
-          <h3><Icon name="bookmark" /> Biblioteca</h3>
-          <p>Organize vídeos e canais salvos para usar como referência.</p>
-          <ul className="nx-checks">
-            <li><span><b>Coleções</b><small>Agrupe as referências de cada nicho.</small></span></li>
-            <li><span><b>Anotações e trechos</b><small>Guarde suas observações junto aos vídeos.</small></span></li>
-          </ul>
-          <a className="nx-btn primary" href={href("/biblioteca")}>Abrir Biblioteca <Icon name="arrow" /></a>
-        </article>
-      </div>
-
-      <section className="nx-card" style={{ marginTop: 20 }} aria-labelledby="dash-top">
-        <div className="nx-card-head">
-          <h2 className="nx-h2" id="dash-top">Os vídeos de hoje que mais passaram do normal</h2>
-          <a className="nx-link" href={href("/videos")}>Ver em alta <Icon name="arrow" /></a>
-        </div>
-        <div className="nx-videos">
-          {(data?.top ?? []).slice(0, 5).map((v) => (
-            <a key={v.videoId} className="nx-video" href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noreferrer">
-              <div className="nx-video-cover">{v.thumbUrl && <img src={v.thumbUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} />}{v.outlier ? <span className="nx-badge hot">{fmtTimes(v.outlier)}</span> : null}</div>
-              <div className="nx-video-title">{v.title}</div>
-              <div className="nx-video-meta">{v.channelTitle} · {fmtShort(v.views)} views</div>
-            </a>
-          ))}
-          {data && !data.top.length && <p className="nx-note">Rode uma atualização da base para ver os destaques do dia.</p>}
-        </div>
-      </section>
-    </>
-  );
-}
+import { api, href, useApi } from "../lib";
+import { Banner, fmtShort, NxHead, Switch } from "./ui";
 
 /* ------------------------------------------------------------ extensão: visão geral */
 

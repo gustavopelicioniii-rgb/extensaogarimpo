@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { globalSearchTarget, locate, MAIN_SECTIONS, SECTIONS } from "../src/nx/sections";
+
+const at = (hash: string) => {
+  const [path, query = ""] = hash.split("?");
+  return { path: path!, params: new URLSearchParams(query) };
+};
+const where = (hash: string) => {
+  const hit = locate(at(hash));
+  return hit ? `${hit.section.id}/${hit.tab.id}/${hit.view.label}` : null;
+};
+
+describe("mapa de navegação do redesign", () => {
+  it("tem cinco seções na barra lateral e no máximo cinco abas por seção", () => {
+    expect(MAIN_SECTIONS.map((s) => s.label)).toEqual(["Início", "Descobrir", "Canais", "Biblioteca", "Criar"]);
+    for (const s of SECTIONS) expect(s.tabs.length).toBeLessThanOrEqual(5);
+  });
+
+  it("toda rota que o painel conhece pertence a uma seção", () => {
+    const routes = [
+      "/", "/hoje", "/nicho", "/nicho/canais/longo", "/nicho/canais/curto", "/nicho/canais/tempo-real", "/nicho/canais/encerrados",
+      "/nicho/decks", "/nicho/rastreador", "/nicho/parecidos", "/extensao", "/extensao/testador", "/extensao/recursos", "/ferramentas",
+      "/oportunidades", "/cobertura", "/comparar-canais", "/referencias", "/biblioteca", "/acompanhar", "/configuracoes", "/analise",
+      "/buscar", "/videos", "/canais", "/canal/UC123/parecidos", "/canal/UC123", "/salvos", "/favoritos", "/acharam", "/entraram",
+      "/meus-outliers", "/sem-rosto", "/nichos", "/moldes", "/thumbs", "/transcricao", "/pastas", "/pastas/3", "/descoberta/historico",
+      "/descoberta", "/regras",
+    ];
+    for (const r of routes) expect(where(r), r).not.toBeNull();
+  });
+
+  it("acende a visão certa dentro de cada aba", () => {
+    expect(where("/descoberta")).toBe("descobrir/videos/Para você");
+    expect(where("/descoberta?q=lofi")).toBe("descobrir/videos/Pesquisar");
+    expect(where("/descoberta?aba=canais")).toBe("descobrir/canais/Pesquisar");
+    expect(where("/descoberta?modo=canais")).toBe("descobrir/canais/Pesquisar");
+    expect(where("/descoberta?aba=palavras-chave")).toBe("descobrir/palavras/Palavras-chave");
+    expect(where("/descoberta?run=12")).toBe("biblioteca/historico/Buscas");
+    expect(where("/sem-rosto")).toBe("descobrir/videos/Sem rosto");
+    expect(where("/canal/UC1")).toBe("canais/analisar/Analisar canal");
+    expect(where("/pastas/7")).toBe("biblioteca/salvos/Pastas");
+    expect(where("/extensao/testador")).toBe("criar/miniaturas/Testador");
+  });
+});
+
+describe("busca global", () => {
+  it("abre o vídeo, o canal ou o tema", () => {
+    expect(globalSearchTarget("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3")).toEqual({ path: "/transcricao", params: { video: "dQw4w9WgXcQ" } });
+    expect(globalSearchTarget("https://youtu.be/dQw4w9WgXcQ")?.params.video).toBe("dQw4w9WgXcQ");
+    expect(globalSearchTarget("youtube.com/shorts/abcdefghijk")?.path).toBe("/transcricao");
+    expect(globalSearchTarget("https://www.youtube.com/@canal")?.path).toBe("/analise");
+    expect(globalSearchTarget("@canal")?.path).toBe("/analise");
+    expect(globalSearchTarget("UC1234567890123456789012")?.path).toBe("/analise");
+    expect(globalSearchTarget("historia antiga")).toEqual({ path: "/descoberta", params: { aba: "videos", q: "historia antiga" } });
+    expect(globalSearchTarget("videogames1")?.path).toBe("/descoberta");
+    expect(globalSearchTarget("   ")).toBeNull();
+  });
+});

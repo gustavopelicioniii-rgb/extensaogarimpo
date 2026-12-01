@@ -18,7 +18,8 @@ import { NxShell } from "./nx/Shell";
 import { ChannelsFinder } from "./nx/ChannelsFinder";
 import { ChannelTracker, NicheDecks, NicheOverview } from "./nx/NichePages";
 import { LookalikePage } from "./nx/Lookalike";
-import { Dashboard, ExtensionHub, FreeTools, ThumbTester } from "./nx/HubPages";
+import { ExtensionHub, FreeTools, ThumbTester } from "./nx/HubPages";
+import { Home } from "./nx/Home";
 import { FolderPage, FoldersPage } from "./pages/Folders";
 import { MoldsPage } from "./pages/Molds";
 import { ProductionPage } from "./pages/Production";
@@ -49,7 +50,7 @@ function Page() {
   }, [route.path]);
 
   const p = route.path;
-  if (p === "/") return <Dashboard />;
+  if (p === "/") return <Home />;
   if (p === "/hoje") return <TodayPage />;
   if (p === "/nicho") return <NicheOverview />;
   if (p.startsWith("/nicho/canais/")) return <ChannelsFinder key={p} route={route} kind={p.slice("/nicho/canais/".length)} />;
