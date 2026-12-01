@@ -30,15 +30,11 @@ await build({
 cpSync(join(here, "static"), out, { recursive: true });
 const require = createRequire(new URL("../web/package.json", import.meta.url));
 const fonts = [
-  ["inter", "Inter", 400],
-  ["inter", "Inter", 500],
-  ["inter", "Inter", 600],
-  ["inter", "Inter", 700],
-  ["inter", "Inter", 800],
-  ["instrument-sans", "Instrument Sans", 400],
-  ["instrument-sans", "Instrument Sans", 500],
-  ["instrument-sans", "Instrument Sans", 600],
-  ["barlow", "Barlow", 700],
+  ["poppins", "Poppins", 400],
+  ["poppins", "Poppins", 500],
+  ["poppins", "Poppins", 600],
+  ["poppins", "Poppins", 700],
+  ["montserrat", "Montserrat", 600],
 ];
 mkdirSync(join(out, "fonts"), { recursive: true });
 const fontStyles = fonts.map(([packageName, family, weight]) => {
@@ -75,7 +71,7 @@ const chunk = (type, data) => {
 function icon(size) {
   const S = 4;
   const raw = Buffer.alloc(size * (size * 4 + 1));
-  const bg = [22, 49, 169];
+  const bg = [220, 38, 38];
   const ink = [255, 255, 255];
   const points = [[7, 20], [11, 20], [14, 12], [18, 24], [21, 17], [25, 17]];
   const segments = points.slice(1).map(([x, y], index) => {

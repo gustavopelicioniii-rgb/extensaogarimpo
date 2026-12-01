@@ -1,10 +1,10 @@
-:root{color-scheme:light;--fg:#0f0f0f;--muted:#78767a;--dark:#3a3a3a;--line:#e3e3e3;--soft:#f8f9fc;--primary:#1631a9;--primary-light:#eff2ff;--ok:#00a21a;--bad:#de3730}
+:root{color-scheme:light;--fg:#18181b;--muted:#71717a;--dark:#3f3f46;--line:#e4e4e7;--soft:#fafafa;--primary:#dc2626;--primary-light:#fef2f2;--ok:#00a21a;--bad:#de3730}
 *{box-sizing:border-box}
-body{margin:0;width:380px;max-width:100vw;background:#fff;color:var(--fg);font:13px/1.45 "Inter","Segoe UI",system-ui,sans-serif}
+body{margin:0;width:380px;max-width:100vw;background:#fff;color:var(--fg);font:13px/1.45 "Poppins","Segoe UI",system-ui,sans-serif}
 header{display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
 header svg{width:30px;height:30px;flex:none}
 .brand{display:grid;line-height:1.15}
-.brand b{font-size:18px;font-weight:800;letter-spacing:-.03em;color:var(--primary)}
+.brand b{font-size:18px;font-weight:700;letter-spacing:-.02em;color:var(--fg)}
 .brand span{font-size:11px;color:var(--muted)}
 header small{margin-left:auto;font-size:11px;color:var(--muted)}
 .icon-btn{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:8px;color:var(--dark)}
@@ -19,13 +19,13 @@ details>summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--dark)}
 form{display:grid;gap:8px;margin-top:8px}
 label{font-size:12px;font-weight:500;color:var(--dark)}
 .server{display:grid;gap:4px}
-select,input:not([type=checkbox]){width:100%;height:36px;border:1px solid var(--line);background:#fff;color:var(--fg);padding:0 10px;border-radius:8px;font:13px "Inter",sans-serif}
+select,input:not([type=checkbox]){width:100%;height:36px;border:1px solid var(--line);background:#fff;color:var(--fg);padding:0 10px;border-radius:8px;font:13px "Poppins",sans-serif}
 select:focus,input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
 input.err{border-color:var(--bad)}
-.btn{display:flex;min-height:36px;align-items:center;justify-content:center;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg);text-decoration:none;cursor:pointer;font:600 13px "Inter",sans-serif}
+.btn{display:flex;min-height:36px;align-items:center;justify-content:center;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg);text-decoration:none;cursor:pointer;font:600 13px "Poppins",sans-serif}
 .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
 .btn:disabled{opacity:.6;cursor:wait}
-.link{border:0;background:none;padding:0;color:var(--primary);font:600 12px "Inter",sans-serif;cursor:pointer;justify-self:start}
+.link{border:0;background:none;padding:0;color:var(--primary);font:600 12px "Poppins",sans-serif;cursor:pointer;justify-self:start}
 .link:hover{text-decoration:underline}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tools a{display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--fg);text-decoration:none;font-weight:500;font-size:12.5px}

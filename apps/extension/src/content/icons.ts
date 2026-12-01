@@ -62,11 +62,11 @@ export function logo(size = 20, invert = false): SVGSVGElement {
   rect.setAttribute("width", "32");
   rect.setAttribute("height", "32");
   rect.setAttribute("rx", "8");
-  rect.setAttribute("fill", invert ? "#ffffff" : "#1631a9");
+  rect.setAttribute("fill", invert ? "#ffffff" : "#dc2626");
   const line = document.createElementNS(NS, "polyline");
   line.setAttribute("points", "6,17 10,17 13,9 18,24 21,14 26,14");
   line.setAttribute("fill", "none");
-  line.setAttribute("stroke", invert ? "#1631a9" : "#ffffff");
+  line.setAttribute("stroke", invert ? "#dc2626" : "#ffffff");
   line.setAttribute("stroke-width", "2.6");
   line.setAttribute("stroke-linecap", "round");
   line.setAttribute("stroke-linejoin", "round");
