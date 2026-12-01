@@ -770,3 +770,14 @@ html body .research-card:has(.research-pick input:checked) { border-color: var(-
 .nx-live li a:hover { color: var(--nx-primary); }
 .nx-live li span { font-size: 12px; color: var(--nx-grey-dark); }
 .nx-rejections > .nx-btn { justify-self: start; }
+
+/* Caça diária de documentários */
+.hunt-panel { display: grid; gap: 12px; }
+.hunt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hunt-head > div { max-width: 760px; }
+.hunt-langs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.hunt-lang { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--nx-grey-light); border-radius: 12px; }
+.hunt-lang span { font-size: 12px; color: var(--nx-grey-dark); }
+.hunt-lang b { font: 600 20px/1.2 var(--nx-num); font-variant-numeric: tabular-nums; }
+.hunt-lang small { font-size: 12px; color: var(--nx-primary); font-weight: 500; }
+@media (max-width: 900px) { .hunt-langs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

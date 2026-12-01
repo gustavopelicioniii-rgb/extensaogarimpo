@@ -18,6 +18,7 @@ export const VALUE_FLAGS = new Set([
   "seeds",
   "seed",
   "searches",
+  "max-searches",
   "days",
   "min",
   "max-subs",

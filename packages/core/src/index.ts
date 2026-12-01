@@ -18,3 +18,4 @@ export * from "./research-intent";
 export * from "./ext-features";
 export * from "./creator-tools";
 export * from "./earnings";
+export * from "./documentary-hunt";

@@ -4,6 +4,7 @@ import { DEFAULT_RULES, isRuleKey, RULE_KEYS } from "@minerador/core";
 import {requireConfiguredAi} from "./ai/context";
 import {freeAiMode} from "./ai/openrouter";
 import { createProductionClient } from "./ai/production";
+import { huntDocumentaries } from "./jobs/documentary-hunt";
 import { aiCommand, classifyIds, facelessCommand, moldsCommand, reviewCommand, similarCommand } from "./cli/ai";
 import { discoverCommand, nicheCommand, queryCommand } from "./cli/discovery";
 import {
@@ -102,6 +103,9 @@ Descoberta
                   [--days 180] [--min-views 30000] [--min-videos 2] [--lang en] [--retry]
                                Reavalia canais já rejeitados (sem busca, ~2 unidades por canal)
   discover log [execução]      Histórico e decisões de cada candidato
+  hunt [--max-searches N] [--no-classify]
+                               Caça diária de documentários em 6 idiomas: busca até gastar a cota
+                               do dia (com reserva), coleta e classifica os canais novos
   (todas aceitam --dry-run, --max-new N e --classify, que classifica com IA os canais novos)
 
 IA (Claude; precisa de ANTHROPIC_API_KEY)
@@ -355,6 +359,16 @@ async function main(argv: string[]) {
       case "ai":
         await aiCommand(db, aiFactory, rest, args);
         break;
+      case "hunt": {
+        const ctx = { ...(await ctxFactory()), log: (m: string) => console.log(m) };
+        const result = await huntDocumentaries(ctx, {
+          maxSearches: args.flags.has("max-searches") ? numFlag(args, "max-searches", 0) : undefined,
+          classify: !args.flags.has("no-classify"),
+          aiFactory: () => aiFactory().catch((error: Error) => { console.log(`IA indisponível: ${error.message}`); return null; }),
+        });
+        console.log(`Resumo: ${result.searches} buscas, ${result.added.length} canais novos, ${result.classified} classificados (${result.stoppedBy}).`);
+        break;
+      }
       case "serve":
         await startServer(db, config, {
           port: numFlag(args, "port", 5177),

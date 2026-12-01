@@ -86,6 +86,7 @@ import { registerExtensionRoutes } from "./ext";
 import { registerRowRoutes } from "./rows";
 import { registerFinderRoutes } from "./finder";
 import { registerLookalikeRoutes } from "./lookalike";
+import { readHuntStatus } from "../jobs/documentary-hunt";
 import { registerBookmarkRoutes } from "./bookmarks";
 import { registerResearchRoutes } from "./research";
 import { registerStudyRoutes } from "./study";
@@ -810,6 +811,10 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(await interpretSearch(llm, text, clock()));
   });
   registerFreeAiRoutes(app, db, clock);
+  app.get("/api/hunt", async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await readHuntStatus(db, clock()));
+  });
   app.get("/api/discovery/pilot", c => {
     const now = clock();
     c.header("Cache-Control", "no-store");

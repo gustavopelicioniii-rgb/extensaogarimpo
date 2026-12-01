@@ -5,6 +5,7 @@ import { useMeta } from "../App";
 import { Icon, type IconName } from "../Icon";
 import { RadarSettingsPanel } from "../Radar";
 import { DiscoveryPilotPanel } from "../DiscoveryPilot";
+import { HuntPanel } from "../HuntPanel";
 import type { Overview, RadarFeed } from "@minerador/core";
 import { fmt, fmtDateTime, fmtUsd, href, useApi } from "../lib";
 import { DEFAULT_PREFERENCES, PREFERENCES_KEY, readPreferences, savePreferences, type Preferences } from "../preferences";
@@ -305,7 +306,7 @@ export function SettingsPage({ section, extension }: { section: string | null; e
       {TABS.map(([id, label, icon]) => <a key={id} href={tabLink(id)} aria-current={tab === id ? "page" : undefined}><Icon name={icon} />{label}</a>)}
     </nav>
     {tab === "geral" && <div className="settings-stack"><NxProfile /><PlatformPreferences /></div>}
-    {tab === "uso" && <div className="settings-stack"><Credits /><Billing /><RulesPage embedded /><DiscoveryPilotPanel /></div>}
+    {tab === "uso" && <div className="settings-stack"><Credits /><HuntPanel /><Billing /><RulesPage embedded /><DiscoveryPilotPanel /></div>}
     {tab === "alertas" && <div className="settings-stack"><AlertsPanel /><Activity /><RadarSettingsPanel /></div>}
     {tab === "ia" && <div className="settings-stack"><FreeAiPanel /><EarningsSettings /></div>}
     {tab === "integracoes" && <div className="settings-stack"><ExtensionHub /><Integrations /><DataPrivacy expanded /></div>}
