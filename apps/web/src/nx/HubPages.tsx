@@ -157,18 +157,17 @@ export function ThumbTester() {
 /* ------------------------------------------------------------ ferramentas gratuitas */
 
 const FREE_TOOLS = [
-  { title: "Testador de Miniaturas e Títulos", text: "Compare sua capa com os vídeos em alta.", path: "/extensao/testador", icon: "grid" },
+  { title: "Títulos que rendem", text: "Os moldes de título que mais passaram do normal na sua base.", path: "/moldes", icon: "text" },
   { title: "Laboratório de Miniaturas", text: "Estude e modele capas a partir de uma referência.", path: "/thumbs", icon: "image" },
-  { title: "Transcrição de vídeo", text: "Transcreva áudio ou vídeo para estudar um roteiro.", path: "/transcricao", icon: "mic" },
-  { title: "Títulos que rendem", text: "Os moldes de título que mais passaram do normal.", path: "/moldes", icon: "text" },
-  { title: "Comparar canais", text: "Coloque canais lado a lado com os números da base.", path: "/comparar-canais", icon: "layers" },
-  { title: "Análise de Canal", text: "Métricas, crescimento e vídeos de qualquer canal.", path: "/analise", icon: "chart" },
+  { title: "Testador de Miniaturas e Títulos", text: "Compare sua capa e seu título com os vídeos em alta.", path: "/extensao/testador", icon: "grid" },
+  { title: "Transcrição e análise de vídeo", text: "Transcreva áudio ou vídeo para estudar um roteiro.", path: "/transcricao", icon: "mic" },
+  { title: "Recursos do criador", text: "Compressor de miniaturas, comentários, patrocínio, análises do Studio e calculadora de lucro.", path: "/extensao/recursos", icon: "puzzle" },
 ] as const;
 
 export function FreeTools() {
   return (
     <>
-      <NxHead title="Ferramentas gratuitas" sub="Tudo aqui usa só a sua base ou o seu computador: não gasta cota da API do YouTube." />
+      <NxHead title="Ferramentas gratuitas" sub="Tudo aqui usa só a sua base ou o seu computador: não gasta cota da API do YouTube. Análise e comparação de canais ficam em Canais." />
       <div className="nx-grid-3">
         {FREE_TOOLS.map((t) => (
           <a key={t.path} className="nx-product" href={href(t.path)} style={{ gridTemplateRows: "auto 1fr auto", color: "var(--nx-fg)" }}>
