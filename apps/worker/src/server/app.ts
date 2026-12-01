@@ -63,6 +63,9 @@ import {
 } from "../db/panel-repo";
 import { listNicheRpm, loadChannelEarnings, setNicheRpm } from "../db/earnings-repo";
 import { getRuleOverrides, getRules, listDueChannels, resetRule, setRule } from "../db/repo";
+import type { Llm } from "../ai/llm";
+import { configuredAi } from "../ai/context";
+import { interpretSearch } from "../jobs/search-intent";
 import { refreshChannels } from "../jobs/refresh";
 import { deliveryChannels, deliveryConfig, listAlerts, markAlertsSeen, runAlerts, sendTestAlert } from "../jobs/alerts";
 import { findSimilarChannels } from "../jobs/similar";
@@ -119,6 +122,8 @@ export interface AppDeps {
   productionClient?: ReturnType<typeof createProductionClient>;
   authorize?: (request: Request) => boolean;
   radarCronSecret?: string;
+  /** IA que interpreta a pesquisa descrita; padrão: o provedor configurado (Ollama, OpenRouter ou Claude). */
+  searchLlm?: () => Promise<Llm | null>;
 }
 
 class BadRequest extends Error {}
@@ -796,6 +801,14 @@ export function createApp(deps: AppDeps): Hono {
   registerLookalikeRoutes(app, { db, clock, tasks, youtubeKey: Boolean(deps.meta.youtubeKey) });
   registerBookmarkRoutes(app, db);
   registerStudyRoutes(app, db, clock);
+  // Pesquisa descrita em texto livre: a IA vira o pedido em filtros e termos; o painel roda a busca no YouTube.
+  app.post("/api/research/intent/ai", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { text?: unknown } | null;
+    const text = typeof body?.text === "string" ? body.text.trim() : "";
+    if (!text || text.length > 500) return c.json({ error: "Descreva a pesquisa em até 500 caracteres." }, 400);
+    const llm = await (deps.searchLlm ?? (async () => (await configuredAi(db).catch(() => null))?.llm ?? null))().catch(() => null);
+    return c.json(await interpretSearch(llm, text, clock()));
+  });
   registerFreeAiRoutes(app, db, clock);
   app.get("/api/discovery/pilot", c => {
     const now = clock();

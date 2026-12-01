@@ -742,3 +742,14 @@ html body .research-card:has(.research-pick input:checked) { border-color: var(-
 .research-section-head h2 { color: var(--nx-fg); font-weight: 600; font-size: 16px; }
 @media (max-width: 760px) { .research-helpers { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .research-card, .nx-channel, .nx-product, .nx-kpi { transition: none; } html body .research-card:hover, .nx-channel:hover, a.nx-product:hover { transform: none; } }
+
+/* Achar parecidos: canais recusados pelos filtros, com o motivo. */
+.nx-rejections { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px; }
+.nx-rejections header { display: grid; gap: 2px; }
+.nx-rejections header b { font-size: 14px; font-weight: 600; }
+.nx-rejections header small { font-size: 12.5px; color: var(--nx-grey-dark); }
+.nx-rejections ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.nx-rejections li { display: grid; grid-template-columns: minmax(140px, 240px) minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--nx-grey-lighter); font-size: 13px; }
+.nx-rejections li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx-rejections li span { color: var(--nx-grey-darker); }
+@media (max-width: 760px) { .nx-rejections li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

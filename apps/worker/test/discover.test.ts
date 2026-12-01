@@ -122,6 +122,19 @@ describe("descoberta (integração)", () => {
     expect(repeat).toMatchObject({ added: [], known: 1 });
   });
 
+  it("busca cada termo separado por | e usa a ordem por data quando a idade do canal é limitada", async () => {
+    state.channels.push(ch("q", 3000, 30, [vid("car review novo", 2, 40_000)]), ch("w", 3000, 30, [vid("motorcycle review novo", 2, 40_000)]));
+    const before = fake.calls.search ?? 0;
+    const result = await discoverFiltered(await context(), parseChannelSearch({ query: "car review | motorcycle review", maxAgeDays: 90, minVideos: 1 }));
+    expect(new Set(result.added)).toEqual(new Set([id("q"), id("w")]));
+    expect((fake.calls.search ?? 0) - before).toBe(2);
+    const searches = fake.urls.filter((u) => u.includes("/search?")).slice(-2).map((u) => new URL(u).searchParams);
+    expect(searches.map((p) => p.get("q"))).toEqual(["car review", "motorcycle review"]);
+    expect(searches.every((p) => p.get("order") === "date")).toBe(true);
+    await discoverFiltered(await context(), parseChannelSearch({ query: "car review", maxAgeDays: 3650, minVideos: 1 }), { dryRun: true });
+    expect(new URL(fake.urls.filter((u) => u.includes("/search?")).at(-1)!).searchParams.get("order")).toBe("relevance");
+  });
+
   it("idioma em branco aceita áudio sem metadados", async () => {
     state.channels.push(ch("u", 3000, 30, [vid("Видеоигры", 2, 40_000)]));
     const result = await discoverFiltered(await context(), parseChannelSearch({ query: "Видеоигры", minVideos: 1 }));

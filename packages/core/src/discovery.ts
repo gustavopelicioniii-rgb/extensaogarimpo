@@ -67,6 +67,9 @@ export function titleToQuery(title: string, maxWords = 8): string {
     .replace(/\p{Extended_Pictographic}|️|‍/gu, " ")
     .replace(/#[\p{L}\p{N}_]+/gu, " ")
     .replace(/[([{][^)\]}]*[)\]}]/g, " ")
+    // "Mayflower's" → "Mayflower" e "Didn't" → "Didnt", em vez de "Mayflower s" e "Didn t".
+    .replace(/(\p{L})['’]s\b/giu, "$1")
+    .replace(/(\p{L})['’](\p{L})/gu, "$1$2")
     .replace(/[|•·–—:;!?¿¡"“”'‘’«»…,.]+/g, " ")
     .split(/\s+/)
     .filter(Boolean)
@@ -74,6 +77,63 @@ export function titleToQuery(title: string, maxWords = 8): string {
     .join(" ")
     .trim();
 }
+
+/**
+ * Palavras que não dizem o assunto: artigos, preposições, pronomes, verbos comuns e as iscas de título
+ * ("the dark truth", "really", "nobody"). Em inglês, português e espanhol.
+ */
+const TOPIC_STOPWORDS = new Set(
+  (
+    "a an the of in on at to for and or but by as than then so no not nor is are was were be been being am do does did done " +
+    "this that these those there here their they them his her its our your my we you he she it i me us who whom whose what why how " +
+    "when where which while with without within into onto from about above below over under after before during behind inside outside " +
+    "through between among against again just only even still also very too really actually literally finally never ever always " +
+    "all any every each some most more much many few nobody anyone everyone someone something nothing everything anything " +
+    "saw see seen sees happened happens happen made make makes got get gets went go goes gone came come comes said says say " +
+    "tried try tries used use uses left took take takes gave give gives found find finds became become becomes changed change " +
+    "can could would should will shall may might must dont doesnt didnt cant wont isnt wasnt arent werent " +
+    "think thought tell told know knew known going want wanted need needed look looks keep kept let lets " +
+    "truth true real dark secret secrets hidden untold unknown shocking insane crazy strange stranger strangest weird bizarre " +
+    "terrifying scary creepy disturbing unbelievable incredible amazing biggest best worst ultimate entire full complete whole " +
+    "explained revealed exposed facts fact things thing reasons reason ways way " +
+    "night nights day days year years time times minute minutes hour hours today now ago last first " +
+    "o a os as um uma uns umas de do da dos das em no na nos nas por pelo pela para pra com sem sobre entre ate até que quem " +
+    "como porque porquê quando onde qual quais e ou mas se nao não nunca sempre ja já ainda so só muito muita muitos muitas " +
+    "todo toda todos todas ninguem ninguém alguem alguém tudo nada isso isto esse essa este esta aquele aquela seu sua seus suas " +
+    "verdade segredo segredos real reais incrivel incrível chocante assustador bizarro estranho maior melhor pior completo inteiro " +
+    "el la los las un una unos unas del al en con sin sobre por para que quien como cuando donde y o pero si nunca siempre " +
+    "verdad secreto secretos increible increíble"
+  ).split(/\s+/),
+);
+
+/**
+ * Termo curto de assunto para buscar parecidos no YouTube: até `maxWords` palavras que dizem o tema
+ * ("The Dark Truth Behind the Mayflower's 1620 Voyage" → "Mayflower 1620 Voyage"). O título inteiro
+ * traz quase só o próprio vídeo. Se sobrar menos de duas palavras, volta ao começo do título.
+ */
+export function titleToTopicQuery(title: string, maxWords = 4): string {
+  const cleaned = title
+    .replace(/\p{Extended_Pictographic}|️|‍/gu, " ")
+    .replace(/#[\p{L}\p{N}_]+/gu, " ")
+    .replace(/[([{][^)\]}]*[)\]}]/g, " ")
+    .replace(/['’]s\b/giu, "")
+    .replace(/['’]/g, "");
+  const words = cleaned
+    .split(/[^\p{L}\p{N}-]+/u)
+    .map((w) => w.replace(/^-+|-+$/g, ""))
+    .filter(Boolean);
+  const topic = words.filter((w) => {
+    const lower = w.toLocaleLowerCase();
+    if (TOPIC_STOPWORDS.has(lower)) return false;
+    if (/^\d+$/.test(w)) return /^(1\d{3}|20\d{2})$/.test(w); // só anos
+    return w.length > 1;
+  });
+  if (topic.length < 2) return titleToQuery(title, 5);
+  return topic.slice(0, maxWords).join(" ");
+}
+
+/** Prefixo das linhas do log de "Achar parecidos" que listam um canal recusado e o motivo. */
+export const LOOKALIKE_REJECTION_PREFIX = "Fora dos filtros · ";
 
 export interface RefreshPriorityInput {
   ageDays: number | null;

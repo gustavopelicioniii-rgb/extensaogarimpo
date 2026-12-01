@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RULES, evaluateCandidate, refreshIntervalFor, titleToQuery } from "../src";
+import { DEFAULT_RULES, evaluateCandidate, refreshIntervalFor, titleToQuery, titleToTopicQuery } from "../src";
 
 const NOW = new Date("2026-11-10T12:00:00Z");
 const D = 86_400_000;
@@ -54,6 +54,19 @@ describe("titleToQuery", () => {
     ["um dois três quatro cinco seis sete oito nove dez", "um dois três quatro cinco seis sete oito"],
     ["🔥🔥🔥", ""],
   ])("%s", (title, expected) => expect(titleToQuery(title)).toBe(expected));
+});
+
+describe("titleToTopicQuery", () => {
+  it.each([
+    ["The Dark Truth Behind the Mayflower's 1620 Voyage", "Mayflower 1620 Voyage"],
+    ["What Titanic’s Survivors Really Saw That Night", "Titanic Survivors"],
+    ["The Hindenburg's Last Voyage Was Stranger Than Fiction", "Hindenburg Voyage Fiction"],
+    ["The ENTIRE History of the Mossad in 10 Minutes", "History Mossad"],
+    ["The Hindenburg's Last Voyage Was Stranger Than You Think 1937 | History Documentary", "Hindenburg Voyage 1937 History"],
+    ["😱 A CASA que NINGUÉM quis comprar | História Real #terror", "CASA quis comprar História"],
+    // Sobram menos de duas palavras de assunto: usa o começo do título.
+    ["The Truth They Didn't Tell You", "The Truth They Didnt Tell"],
+  ])("%s", (title, expected) => expect(titleToTopicQuery(title)).toBe(expected));
 });
 
 describe("refreshIntervalFor", () => {

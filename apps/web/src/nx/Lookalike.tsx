@@ -2,7 +2,7 @@
  * "Achar parecidos": escolha 1 a 5 canais e veja os parecidos da base (grátis) ou mande buscar
  * mais no YouTube com os filtros (gasta cota, com estimativa antes).
  */
-import type { ChannelRowApi, LookalikeResponse, TaskApi } from "@minerador/core";
+import { LOOKALIKE_REJECTION_PREFIX, type ChannelRowApi, type LookalikeResponse, type TaskApi } from "@minerador/core";
 import { useEffect, useMemo, useState } from "react";
 import { Empty, ErrorBox, useTasks } from "../components";
 import { Icon } from "../Icon";
@@ -88,7 +88,7 @@ function ExpandPanel({ seeds, onStarted, running }: { seeds: Seed[]; onStarted: 
     <section className="nx-card nx-expand" aria-label="Buscar mais no YouTube">
       <header>
         <b><Icon name="sparkle" /> Buscar mais parecidos no YouTube</b>
-        <small>Usa os títulos que mais estouraram nos canais escolhidos e os canais que eles destacam. Só entram na base os que passarem nos filtros.</small>
+        <small>Busca pelo assunto dos vídeos que mais estouraram nos canais escolhidos e lê os canais que eles destacam. Só entram na base os que passarem nos filtros.</small>
       </header>
       <div className="nx-expand-grid">
         <label>Idioma do áudio
@@ -114,7 +114,7 @@ function ExpandPanel({ seeds, onStarted, running }: { seeds: Seed[]; onStarted: 
         </label>
       </div>
       <div className="nx-terms" role="group" aria-label="Termos da busca no YouTube">
-        <span className="nx-terms-label">Termos da busca <small>(sugeridos pelos títulos que mais estouraram; edite para outro idioma)</small></span>
+        <span className="nx-terms-label">Termos da busca <small>(assunto dos vídeos que mais estouraram; termos curtos trazem mais canais; edite à vontade)</small></span>
         {terms.map((t, i) => (
           <label key={i} className={t.on ? "nx-term on" : "nx-term"} title={t.title ? `Do título: ${t.title}` : undefined}>
             <input type="checkbox" checked={t.on} aria-label={`Usar o termo ${t.text}`} onChange={(e) => setTerms(terms.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
@@ -132,6 +132,27 @@ function ExpandPanel({ seeds, onStarted, running }: { seeds: Seed[]; onStarted: 
       </footer>
       {running && <p className="nx-note" role="status">{running.log.at(-1) ?? "Na fila…"}</p>}
       {error && <p className="nx-note bad" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+/** Canais que a busca no YouTube encontrou e os filtros recusaram, com o motivo de cada um. */
+function Rejections({ log }: { log: string[] }) {
+  const rows = log.filter((l) => l.startsWith(LOOKALIKE_REJECTION_PREFIX)).map((l) => {
+    const text = l.slice(LOOKALIKE_REJECTION_PREFIX.length);
+    const cut = text.lastIndexOf(": ");
+    return cut > 0 ? { title: text.slice(0, cut), reason: text.slice(cut + 2) } : { title: text, reason: "" };
+  });
+  if (!rows.length) return null;
+  return (
+    <section className="nx-card nx-rejections" aria-label="Canais fora dos filtros">
+      <header>
+        <b>{rows.length === 1 ? "1 canal ficou fora dos filtros" : `${rows.length} canais ficaram fora dos filtros`}</b>
+        <small>Para trazer canais assim, aumente “Canal com até” ou diminua “Vídeos com pelo menos”.</small>
+      </header>
+      <ul>
+        {rows.map((r) => <li key={r.title}><b>{r.title}</b><span>{r.reason}</span></li>)}
+      </ul>
     </section>
   );
 }
@@ -220,6 +241,7 @@ export function LookalikePage({ route }: { route: Route }) {
           {fresh.length ? ` Os ${fresh.length} canais novos aparecem primeiro, marcados como “Novo na base”.` : ""}
         </p>
       )}
+      {finished && <Rejections log={finished.log} />}
 
       {seeds.length > 0 && (
         <div className="nx-toolbar">

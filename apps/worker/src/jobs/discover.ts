@@ -1,4 +1,4 @@
-import { DAY_MS, CHANNEL_SEARCH_DEFAULTS, evaluateCandidate, isShort, parseIsoDuration, titleToQuery, type ChannelSearch, type Rules } from "@minerador/core";
+import { DAY_MS, CHANNEL_SEARCH_DEFAULTS, NEW_CHANNEL_MAX_AGE_DAYS, evaluateCandidate, isShort, parseIsoDuration, titleToQuery, type ChannelSearch, type Rules } from "@minerador/core";
 import type { Db } from "../db/client";
 import { upsertVideos, type VideoRow } from "../db/repo";
 import {
@@ -272,6 +272,14 @@ export interface SearchSpec {
   excludeChannelId?: string;
   /** Canal da base que originou a busca ("Seus canais acharam"). */
   foundBy?: string | null;
+  /** Outros termos buscados com os mesmos parâmetros (uma chamada de search.list por termo). */
+  extraQueries?: string[];
+}
+
+/** Termos de uma busca filtrada: "a | b" vira uma busca por termo (no máximo 3), para nenhum assunto ficar de fora. */
+export function searchTerms(query: string): string[] {
+  const terms = [...new Set(query.split("|").map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean))];
+  return terms.length ? terms.slice(0, 3) : [query.trim()];
 }
 
 export function parseChannelSearch(input: unknown): ChannelSearch {
@@ -381,13 +389,18 @@ async function evaluateFilteredChannel(ctx: DiscoverContext, channel: ReturnType
 }
 
 export function discoverFiltered(ctx: DiscoverContext, filters: ChannelSearch, opts: DiscoverOptions = {}) {
-  ctx.log?.("Buscando vídeos no YouTube.");
+  const [first, ...rest] = searchTerms(filters.query);
+  ctx.log?.(rest.length ? `Buscando vídeos no YouTube (${rest.length + 1} termos).` : "Buscando vídeos no YouTube.");
   return discoverBySearch(ctx, {
     kind: "search",
     source: `Busca de canais · ${filters.language || "todos os idiomas"} · ${filters.query || "sem palavras-chave"}`,
+    extraQueries: rest,
     params: {
-      q: filters.query,
-      order: "relevance",
+      q: first ?? "",
+      // Na ordem de relevância o YouTube devolve quase só canais antigos. Quando a idade do canal é limitada,
+      // a ordem por data traz bem mais canais novos (medido em 30/11/2026 com cerca de 40 canais: até 90 dias,
+      // 0 contra 3; até um ano, 1 contra 10). Vale até a idade de "canal novo" (3 anos).
+      order: filters.maxAgeDays <= NEW_CHANNEL_MAX_AGE_DAYS ? "date" : "relevance",
       publishedAfter: new Date(clockOf(ctx)().getTime() - filters.days * DAY_MS),
       regionCode: filters.region || null,
       relevanceLanguage: filters.language || null,
@@ -400,6 +413,7 @@ export function discoverFiltered(ctx: DiscoverContext, filters: ChannelSearch, o
 export async function discoverBySearch(ctx: DiscoverContext, spec: SearchSpec, opts: DiscoverOptions = {}): Promise<DiscoverResult> {
   return withRun(ctx, { kind: spec.kind, source: spec.source, queryId: spec.queryId }, opts, async (runId, result) => {
     const hits = await ctx.yt.searchVideos(spec.params);
+    for (const q of spec.extraQueries ?? []) hits.push(...(await ctx.yt.searchVideos({ ...spec.params, q })));
     result.searched = true;
     const videos = await ctx.yt.videosByIds(hits.map((h) => h.videoId));
     result.videosSeen = videos.length;

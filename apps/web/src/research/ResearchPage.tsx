@@ -13,7 +13,7 @@ import { ResearchFilters } from "./Filters";
 import { SelectionPanel } from "./SelectionPanel";
 import { ChannelIdeas } from "./ChannelIdeas";
 import { QuickSearch } from "./QuickSearch";
-import { IntentSearch } from "./IntentSearch";
+import { AI_PLACEHOLDER, IntentSummary, interpretIntent, intentPatch, type AiIntent } from "./IntentSearch";
 import "./research.css";
 const TABS:[string,string,IconName][]=[["para-voce","Para você","sparkle"],["palavras-chave","Palavras-chave","search"],["videos","Vídeos","play"],["shorts","Shorts","bolt"],["canais","Canais","channels"],["miniaturas","Miniaturas","image"]];
 type PageData<T>={items:T[];total:number;sampledAt:string};
@@ -33,6 +33,9 @@ export function ResearchPage({route}:{route:Route}){
  const [picked,setPicked]=useState<Map<string,VideoCard>>(new Map());
  const togglePick=(v:VideoCard)=>setPicked(current=>{const next=new Map(current);if(next.has(v.videoId))next.delete(v.videoId);else if(next.size<50)next.set(v.videoId,v);return next;});
  const [channelMode,setChannelMode]=useState("all");
+ // Pesquisa por descrição: a IA lê o pedido, preenche os filtros e a busca roda sozinha no YouTube.
+ const [aiMode,setAiMode]=useState(false),[aiText,setAiText]=useState(""),[intent,setIntent]=useState<AiIntent|null>(null);
+ const searchInput=useRef<HTMLInputElement>(null);
  useEffect(()=>{
   const selector=".research-workspace details";
   const close=(event:MouseEvent)=>document.querySelectorAll<HTMLDetailsElement>(`${selector}[open]`).forEach(node=>{if(!node.contains(event.target as Node))node.open=false;});
@@ -54,8 +57,8 @@ export function ResearchPage({route}:{route:Route}){
  const words=useApi<{items:ResearchKeyword[]}>(tab==="para-voce"?`/api/research/keywords?days=30&format=all`:null);
  const task=tasks.find(t=>t.id===channelTask);
  const taskBusy=task?.status==="queued"||task?.status==="running";
- const runSearch=async()=>{
-  setFailure("");const q=draft.trim();if(external&&!q){setFailure("Digite um tema para pesquisar no YouTube.");return;}
+ const runSearch=async(override?:string)=>{
+  setFailure("");const q=(override??draft).trim();if(external&&!q){setFailure("Digite um tema para pesquisar no YouTube.");return;}
   if(q!==query)state.set({q,aba:tab==="para-voce"?"videos":tab,pagina:null});
   if(!external||tab==="para-voce"||tab==="palavras-chave"){if(tab==="para-voce")state.set({aba:"videos",q,pagina:null});return;}
   const current=++request.current;setSubmitting(true);setFailure("");
@@ -69,6 +72,17 @@ export function ResearchPage({route}:{route:Route}){
    }
   }catch(error){setFailure((error as Error).message);}finally{if(current===request.current)setSubmitting(false);window.dispatchEvent(new Event("garimpo:quota"));}
  };
+ const runAi=async()=>{
+  const text=aiText.trim();if(!text)return;
+  setSubmitting(true);setFailure("");
+  try{const read=await interpretIntent(text);setIntent(read);setDraft(read.criteria.q??"");state.set(intentPatch(read));}
+  catch(error){setFailure((error as Error).message);setSubmitting(false);}
+ };
+ const autoKey=route.params.get("auto")==="1"?route.params.toString():"";const autoRan=useRef("");
+ useEffect(()=>{
+  if(!autoKey||autoRan.current===autoKey)return;autoRan.current=autoKey;
+  state.set({auto:null});setSubmitting(false);void runSearch(query);
+ },[autoKey]);
  const loadExternal=async()=>{
   if(!externalPage?.nextPageToken||externalPage.key!==key||more)return;setMore(true);setFailure("");
   try{
@@ -83,12 +97,12 @@ export function ResearchPage({route}:{route:Route}){
  const shownPicks=radar.data?.videos.filter(v=>!v.isShort).slice(0,8)??[];
  const recommended=(shownPicks.length?shownPicks:picks.data?.items??[]).slice().sort((a,b)=>opportunity(b).score-opportunity(a).score);
  return <div className="research-workspace">
-  <header className="research-header"><div><span className="research-eyebrow">Explorar</span><h1>Pesquisa</h1></div><form className="research-search" role="search" aria-label="Pesquisa de referências" onSubmit={event=>{event.preventDefault();void runSearch();}}><Icon name="search"/><input aria-label="Pesquisar tema ou palavra-chave" value={draft} maxLength={200} placeholder={placeholder} onChange={e=>setDraft(e.target.value)}/>{draft&&<button type="button" className="research-clear" aria-label="Limpar pesquisa" onClick={()=>{setDraft("");set({q:null});}}><Icon name="close"/></button>}<button className="btn primary" disabled={submitting||more||(tab==="canais"&&external&&taskBusy)}>{submitting?"Pesquisando…":"Pesquisar"}</button></form></header>
+  <header className="research-header"><div><span className="research-eyebrow">Explorar</span><h1>Pesquisa</h1></div><form className={`research-search${aiMode?" ai-mode":""}`} role="search" aria-label="Pesquisa de referências" onSubmit={event=>{event.preventDefault();void (aiMode?runAi():runSearch());}}><button type="button" className="research-ai-toggle" aria-pressed={aiMode} title={aiMode?"Voltar à pesquisa por palavra-chave":"Descrever o que procuro e deixar a IA pesquisar no YouTube"} onClick={()=>{setAiMode(!aiMode);setFailure("");setTimeout(()=>searchInput.current?.focus(),0);}}><Icon name={aiMode?"sparkle":"search"}/><span>IA</span></button>{aiMode?<input ref={searchInput} aria-label="Descreva o que procura" value={aiText} maxLength={500} placeholder={AI_PLACEHOLDER} onChange={e=>setAiText(e.target.value)}/>:<input ref={searchInput} aria-label="Pesquisar tema ou palavra-chave" value={draft} maxLength={200} placeholder={placeholder} onChange={e=>setDraft(e.target.value)}/>}{(aiMode?aiText:draft)&&<button type="button" className="research-clear" aria-label="Limpar pesquisa" onClick={()=>{if(aiMode)setAiText("");else{setDraft("");set({q:null});}}}><Icon name="close"/></button>}<button className="btn primary" disabled={submitting||more||(tab==="canais"&&external&&taskBusy)||(aiMode&&!aiText.trim())}>{submitting?(aiMode?"Entendendo…":"Pesquisando…"):aiMode?"Pesquisar com IA":"Pesquisar"}</button></form></header>
   <nav className="research-tabs" aria-label="Tipos de pesquisa">{TABS.map(([id,label,icon])=><a href={href("/descoberta",{...Object.fromEntries(route.params),aba:id,pagina:null,modo:null})} key={id} aria-current={tab===id?"page":undefined} onClick={()=>{setSelected(null);setFailure("");}}><Icon name={icon}/>{label}</a>)}</nav>
   <div className="research-helpers">
    <details className="research-inspiration" open={tab==="para-voce"}><summary>Estou sem ideias · encontrar um nicho para meu canal</summary><ChannelIdeas onOpen={setSelected}/></details>
-   <IntentSearch/>
   </div>
+  {intent&&<IntentSummary intent={intent} onEdit={()=>{setAiMode(true);setTimeout(()=>searchInput.current?.focus(),0);}} onClose={()=>setIntent(null)}/>}
   <QuickSearch route={route}/>
   {tab==="para-voce"?<>
    <section className="research-section"><div className="research-section-head"><h2><Icon name="search"/>Seus temas de interesse</h2><a href={href("/configuracoes",{secao:"radar"})}>Editar interesses <Icon name="arrow"/></a></div>
