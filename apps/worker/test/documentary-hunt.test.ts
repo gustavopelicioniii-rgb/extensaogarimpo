@@ -82,7 +82,9 @@ describe("caça diária de documentários", () => {
       ch("b", 120, [vid("Byzantine empire explained", 12, 70_000), vid("Ottoman siege history", 14, 50_000)]),
     );
     state.sections = { [id("d")]: [id("b")] };
-    await refreshChannels(await context(), [id("d")]);
+    state.channels.push(ch("z", 700, [vid("Cooking pasta at home", 5, 9_000), vid("Easy dessert", 7, 8_000)]));
+    await refreshChannels(await context(), [id("d"), id("z")]);
+    await db.query("update channels set last_refreshed_at = $1 where channel_id = $2", [new Date(T0.getTime() - 2 * D).toISOString(), id("z")]);
     const niche = await upsertNiche(db, "History documentaries");
     await db.query("update channels set niche_id = $1, last_refreshed_at = $2 where channel_id = $3", [niche, new Date(T0.getTime() - 2 * D).toISOString(), id("d")]);
 
@@ -92,6 +94,9 @@ describe("caça diária de documentários", () => {
     expect(r.added).toContain(id("b"));
     expect(r.refreshed).toBeGreaterThanOrEqual(1);
     expect(logs.some((l) => l.startsWith("Destacados por 1 documentários:"))).toBe(true);
+    // O resto da cota atualiza também canais que não são de documentário.
+    const { rows } = await db.query<{ last_refreshed_at: string }>("select last_refreshed_at::text from channels where channel_id = $1", [id("z")]);
+    expect(Date.parse(rows[0]!.last_refreshed_at)).toBe(T0.getTime());
   });
 
   it("a classificação respeita o limite de tempo e deixa o resto para a próxima execução", async () => {

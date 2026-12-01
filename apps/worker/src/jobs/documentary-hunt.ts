@@ -10,6 +10,7 @@ import { QuotaExceededError } from "../youtube/quota";
 import { classifyChannels, type AiContext } from "./classify";
 import { discoverBySearch, discoverRelatedFrom, type DiscoverContext } from "./discover";
 import { refreshChannels } from "./refresh";
+import { listDueChannels } from "../db/repo";
 
 export const HUNT_SOURCE = "Caça documentários";
 /** Buscas deixadas para o radar e a pesquisa do painel no mesmo dia. */
@@ -175,7 +176,7 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
   log(`Buscas encerradas (${result.stoppedBy}): ${result.searches} termos, ${result.added.length} canais novos, ${result.rejected} fora dos filtros, ${(afterSearches.general - before.general).toLocaleString("pt-BR")} unidades e ${afterSearches.search - before.search} buscas gastas.`);
 
   // Etapa 2: as buscas acabam bem antes da cota geral (cada uma gasta ~45 unidades). O resto vai para
-  // ler os canais que os documentários da base destacam e atualizar os vídeos desses canais.
+  // ler os canais que os documentários da base destacam, atualizar os vídeos deles e, por fim, a base inteira.
   if (opts.phaseTwo !== false && result.stoppedBy !== "cota geral" && result.stoppedBy !== "limite pedido") await phaseTwo(ctx, now, result, log);
 
   const after = ctx.quota.consumed();
@@ -239,6 +240,33 @@ async function phaseTwo(ctx: DiscoverContext, now: Date, result: HuntResult, log
       break;
     }
   }
+  // 2c. O que sobrar da cota geral atualiza a base inteira: primeiro os canais vencidos, depois os mais antigos.
+  let base = 0;
+  for (let round = 0; round < 400 && (await generalLeft(ctx)) > 100; round++) {
+    let ids = await listDueChannels(ctx.db, now, ctx.rules.refreshIntervalHours, 25);
+    if (!ids.length) {
+      const { rows } = await ctx.db.query<{ channel_id: string }>(
+        `select channel_id from channels where status = 'active'
+           and (last_refreshed_at is null or last_refreshed_at < $1::timestamptz - interval '12 hours')
+         order by last_refreshed_at nulls first limit 25`,
+        [now.toISOString()],
+      );
+      ids = rows.map((r) => r.channel_id);
+    }
+    if (!ids.length) break;
+    try {
+      const r = await refreshChannels(ctx, ids);
+      base += ids.length;
+      result.refreshed += ids.length;
+      if (base % 100 === 0 || r.quotaExhausted) log(`Base: ${base} canais atualizados com o resto da cota.`);
+      if (r.quotaExhausted) return;
+    } catch (error) {
+      if (error instanceof QuotaExceededError) return;
+      log(`Atualização da base: falhou (${(error as Error).message}).`);
+      break;
+    }
+  }
+  if (base) log(`Base: ${base} canais atualizados com o resto da cota.`);
 }
 
 async function channelNames(db: Db, ids: string[]): Promise<string[]> {

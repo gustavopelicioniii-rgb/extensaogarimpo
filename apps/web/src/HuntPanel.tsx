@@ -15,7 +15,7 @@ export function HuntPanel() {
           <h2 className="nx-h2">Caça diária de documentários</h2>
           <p className="nx-sub-line">
             Roda no seu PC todo dia às 7h (ou quando ele ligar) e gasta a cota do dia em buscas em inglês, português, espanhol,
-            alemão, russo e italiano. Deixa 5 buscas e 1.500 unidades de reserva.
+            alemão, russo e italiano; o que sobrar da cota atualiza a base inteira. Deixa 5 buscas e 1.500 unidades de reserva.
           </p>
         </div>
         <a className="nx-btn sm" href={href("/descoberta/historico")}>Ver buscas</a>
