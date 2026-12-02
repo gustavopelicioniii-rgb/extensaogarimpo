@@ -1,4 +1,4 @@
-# Caça diária de documentários. Roda pelo Agendador de Tarefas do Windows (scripts\agendar-caca.ps1)
+﻿# Caça diária de documentários. Roda pelo Agendador de Tarefas do Windows (scripts\agendar-caca.ps1)
 # e grava o andamento em .data\logs\caca-AAAA-MM-DD.log. Rodar de novo no mesmo dia continua de onde parou.
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
@@ -26,5 +26,11 @@ try {
 }
 
 # O cmd grava os bytes do Node (UTF-8) direto no arquivo; passar pelo PowerShell embaralharia os acentos.
-& cmd.exe /d /c "npm run --silent worker -- hunt >> `"$log`" 2>&1"
-Write-Log "=== fim $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $LASTEXITCODE)"
+# Se cair (banco ou rede fora do ar), tenta de novo após 3 minutos: a caça continua do termo onde parou.
+for ($tentativa = 1; $tentativa -le 4; $tentativa++) {
+  & cmd.exe /d /c "npm run --silent worker -- hunt >> `"$log`" 2>&1"
+  $codigo = $LASTEXITCODE
+  Write-Log "=== fim da tentativa $tentativa $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $codigo)"
+  if ($codigo -eq 0) { break }
+  if ($tentativa -lt 4) { Start-Sleep -Seconds 180 }
+}
