@@ -410,6 +410,7 @@ a.pill:hover { border-color: var(--gold); color: var(--gold); }
 .save-item { display: flex; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 6px; cursor: pointer; }
 .save-item:hover { background: var(--panel-2); }
 .save-item input { accent-color: var(--gold); }
+.save-error { margin: 4px 6px; font-size: 12px; color: var(--nx-red, #dc2626); }
 .save-new { display: flex; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .save-new .input { height: 28px; flex: 1; }
 

@@ -13,7 +13,7 @@ export function SaveMenu({ row, onChanged }: { row: ChannelRowApi; onChanged?: (
   const [name, setName] = useState("");
   const [member, setMember] = useState(() => new Set(row.folders.map((f) => f.id)));
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => setMember(new Set(row.folders.map((f) => f.id))), [row.folders]);
+  
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
@@ -23,16 +23,45 @@ export function SaveMenu({ row, onChanged }: { row: ChannelRowApi; onChanged?: (
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
+  const [busy, setBusy] = useState<Set<number>>(() => new Set());
+  const [failed, setFailed] = useState<string | null>(null);
+  // A lista recarregada traz as pastas do servidor; enquanto algo salva, vale o que a pessoa marcou.
+  useEffect(() => {
+    if (!busy.size) setMember(new Set(row.folders.map((f) => f.id)));
+  }, [row.folders]);
+  /** Marca na hora e trava a caixa até o servidor responder (um segundo clique desfazia o primeiro). */
   const toggle = async (folderId: number) => {
+    if (busy.has(folderId)) return;
     const on = member.has(folderId);
-    if (on) await api(`/api/folders/${folderId}/channels/${row.channelId}`, { method: "DELETE" });
-    else await api(`/api/folders/${folderId}/channels`, { method: "POST", body: { channelId: row.channelId } });
-    const next = new Set(member);
-    if (on) next.delete(folderId);
-    else next.add(folderId);
-    setMember(next);
-    reloadMeta();
-    onChanged?.();
+    const flip = (set: Set<number>) => {
+      const next = new Set(set);
+      if (on) next.delete(folderId);
+      else next.add(folderId);
+      return next;
+    };
+    setFailed(null);
+    setMember(flip);
+    setBusy((b) => new Set(b).add(folderId));
+    try {
+      if (on) await api(`/api/folders/${folderId}/channels/${row.channelId}`, { method: "DELETE" });
+      else await api(`/api/folders/${folderId}/channels`, { method: "POST", body: { channelId: row.channelId } });
+      reloadMeta();
+      onChanged?.();
+    } catch (e) {
+      setMember((m) => {
+        const back = new Set(m);
+        if (on) back.add(folderId);
+        else back.delete(folderId);
+        return back;
+      });
+      setFailed(`Não foi possível ${on ? "tirar da pasta" : "salvar"}: ${(e as Error).message}`);
+    } finally {
+      setBusy((b) => {
+        const next = new Set(b);
+        next.delete(folderId);
+        return next;
+      });
+    }
   };
   const create = async () => {
     const f = await api<{ id: number }>("/api/folders", { method: "POST", body: { name } });
@@ -48,10 +77,12 @@ export function SaveMenu({ row, onChanged }: { row: ChannelRowApi; onChanged?: (
       {open && (
         <div className="save-pop" role="menu">
           {meta.folders.length === 0 && <p className="muted">Nenhuma pasta ainda.</p>}
+          {failed && <p className="save-error" role="alert">{failed}</p>}
           {meta.folders.map((f) => (
             <label key={f.id} className="save-item">
-              <input type="checkbox" checked={member.has(f.id)} onChange={() => void toggle(f.id)} />
+              <input type="checkbox" checked={member.has(f.id)} disabled={busy.has(f.id)} onChange={() => void toggle(f.id)} />
               {f.name}
+              {busy.has(f.id) && <span className="muted"> · salvando…</span>}
             </label>
           ))}
           <form
