@@ -29,3 +29,24 @@ describe("nichos recusados pela caça (react e música)", () => {
     expect(blockedNicheReason({ channelTitle: "Setsukin Jazz", videos: [] }, ["react"])).toBeNull();
   });
 });
+
+describe("nicho recusado: filmes e minidramas completos", () => {
+  const all = ["react", "music", "movies"] as const;
+  it("recusa pelo nome do canal, mas não confunde Cinematics nem história", () => {
+    expect(blockedNicheReason({ channelTitle: "Cinema de Ação Total", videos: [] }, all)).toMatch(/filmes/);
+    expect(blockedNicheReason({ channelTitle: "Películas De Madrugada", videos: [] }, all)).toMatch(/filmes/);
+    expect(blockedNicheReason({ channelTitle: "Бесконечное кино", videos: [] }, all)).toMatch(/filmes/);
+    expect(blockedNicheReason({ channelTitle: "Akhyan Cinematics", videos: [] }, all)).toBeNull();
+    expect(blockedNicheReason({ channelTitle: "História Animada 2D", videos: vids(["A queda de Roma", "Egito antigo"]) }, all)).toBeNull();
+  });
+
+  it("recusa pelos títulos de filme e episódio completo", () => {
+    expect(blockedNicheReason({ channelTitle: "Lumin", videos: vids(["【Full Movie】Her Stepmother", "【Full Movie】He Took the Blame", "x"]) }, all)).toMatch(/filmes/);
+    expect(blockedNicheReason({ channelTitle: "Roam", videos: vids(["【ENG DUB】 She Was Chosen", "【ENG DUB】 Three Spirits", "【ENG DUB】 A Poor Fisherman"]) }, all)).toMatch(/filmes/);
+    expect(blockedNicheReason({ channelTitle: "Plus", videos: vids(["Pânico | Filme Completo Dublado", "Cypher | Filme Completo Dublado", "a"]) }, all)).toMatch(/filmes/);
+  });
+
+  it("não recusa documentário que cita filme", () => {
+    expect(blockedNicheReason({ channelTitle: "Doc", videos: vids(["How the movie was made", "Documentário completo sobre Roma", "O filme que mudou a história"]) }, all)).toBeNull();
+  });
+});

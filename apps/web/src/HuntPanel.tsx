@@ -15,7 +15,7 @@ export function HuntPanel() {
           <h2 className="nx-h2">Caça diária de canais</h2>
           <p className="nx-sub-line">
             Roda no seu PC todo dia às 7h (ou quando ele ligar) e gasta a cota do dia procurando canais de histórias,
-            documentários e animação 2D em inglês, português, espanhol, alemão, russo e italiano. Canais de react e de música
+            documentários e animação 2D em inglês, português, espanhol, alemão, russo e italiano. Canais de react, de música e de filmes completos
             são recusados. O que sobrar da cota atualiza a base inteira. Deixa 5 buscas e 1.500 unidades de reserva.
           </p>
         </div>

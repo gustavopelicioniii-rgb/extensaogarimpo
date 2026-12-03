@@ -114,6 +114,8 @@ IA (Claude; precisa de ANTHROPIC_API_KEY)
                                Sem rosto, nicho, subnicho e formato de cada canal
   ai titles [--min 2] [--limit 200] [--niche X]
                                Extrai o molde dos títulos que estouraram
+  ai audit [--niche X] [--limit 50]
+                               Aponta rótulos faltando ou que não batem com o conteúdo do canal
   ai usage [--days 30]         Tokens e custo estimado
   review [--limit 20]          Classificações com pouca certeza para conferir
   faces [canal…] [--limit 200] [--force]

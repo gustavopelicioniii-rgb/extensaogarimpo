@@ -21,3 +21,4 @@ export * from "./earnings";
 export * from "./documentary-hunt";
 export * from "./niche-block";
 export * from "./niche-catalog";
+export * from "./niche-audit";

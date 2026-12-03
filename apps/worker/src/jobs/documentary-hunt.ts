@@ -20,7 +20,7 @@ export const HUNT_SEARCH_RESERVE = 5;
 export const HUNT_GENERAL_RESERVE = 1500;
 const MAX_NEW_PER_SEARCH = 10;
 /** Nichos que a caça recusa (pedido de 01/12/2026: foco em histórias e animação 2D). */
-export const HUNT_EXCLUDE: readonly BlockedNiche[] = ["react", "music"];
+export const HUNT_EXCLUDE: readonly BlockedNiche[] = ["react", "music", "movies"];
 
 /**
  * Tempo máximo de classificação por execução: com a IA local (1 a 2 minutos por canal), a fila inteira

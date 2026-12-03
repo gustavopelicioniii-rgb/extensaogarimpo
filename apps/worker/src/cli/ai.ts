@@ -1,6 +1,6 @@
-import { DAY_MS } from "@minerador/core";
+import { auditChannelLabel, DAY_MS, LABEL_ISSUE_TEXT, type LabelIssue } from "@minerador/core";
 import {aiConfigured,aiProvider} from "../ai/openrouter";
-import { aiUsageSince, channelsForReview, channelsToClassify, listMolds, setFacelessManual } from "../db/ai-repo";
+import { aiUsageSince, channelsForLabelAudit, channelsForReview, channelsToClassify, listMolds, setFacelessManual } from "../db/ai-repo";
 import type { Db } from "../db/client";
 import { consolidateNiches, findNiche, type NicheMerge } from "../db/discovery-repo";
 import { findChannels, getRules, listChannels, type ChannelView } from "../db/repo";
@@ -97,6 +97,24 @@ export async function aiCommand(db: Db, aiFactory: () => Promise<AiContext>, res
       console.log(`${dry ? "Plano: " : ""}${plan.length} nichos ${dry ? "seriam juntados" : "juntados"} em ${byTarget.size} nichos-mãe.`);
       return;
     }
+    case "audit": {
+      const rows = await channelsForLabelAudit(db, strFlag(args, "niche") ?? null);
+      const limit = numFlag(args, "limit", 50);
+      const found: { title: string; niche: string | null; subniche: string | null; issues: LabelIssue[] }[] = [];
+      const count: Partial<Record<LabelIssue, number>> = {};
+      for (const r of rows) {
+        const issues = auditChannelLabel({ title: r.title, niche: r.niche, subniche: r.subniche, contentFormat: r.content_format, videoTitles: r.video_titles });
+        if (!issues.length) continue;
+        found.push({ title: r.title, niche: r.niche, subniche: r.subniche, issues });
+        for (const i of issues) count[i] = (count[i] ?? 0) + 1;
+      }
+      for (const f of found.slice(0, limit))
+        console.log(`  ${cut(f.title, 32).padEnd(32)} ${(f.niche ?? "-").padEnd(24)} ${cut(f.subniche ?? "-", 26).padEnd(26)} ${f.issues.map((i) => LABEL_ISSUE_TEXT[i]).join("; ")}`);
+      if (found.length > limit) console.log(`  … e mais ${found.length - limit} (use --limit N)`);
+      console.log(`${rows.length} canais conferidos, ${found.length} com suspeita.`);
+      for (const [k, v] of Object.entries(count)) console.log(`  ${LABEL_ISSUE_TEXT[k as LabelIssue]}: ${v}`);
+      return;
+    }
     case "titles": {
       if (args.flags.has("local") || !aiConfigured()) {
         const rules = await getRules(db);
@@ -131,7 +149,7 @@ export async function aiCommand(db: Db, aiFactory: () => Promise<AiContext>, res
       return;
     }
     default:
-      throw new Error("Uso: ai classify [canal...] [--limit N] [--force] | ai titles [--min 2] [--niche X] | ai usage [--days 30]");
+      throw new Error("Uso: ai classify [canal...] [--limit N] [--force] | ai niches | ai audit [--niche X] [--limit 50] | ai titles [--min 2] [--niche X] | ai usage [--days 30]");
   }
 }
 

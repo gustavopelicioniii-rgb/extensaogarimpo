@@ -28,7 +28,7 @@ try {
 # O cmd grava os bytes do Node (UTF-8) direto no arquivo; passar pelo PowerShell embaralharia os acentos.
 # Se cair (banco ou rede fora do ar), tenta de novo após 3 minutos: a caça continua do termo onde parou.
 for ($tentativa = 1; $tentativa -le 4; $tentativa++) {
-  & cmd.exe /d /c "npm run --silent worker -- hunt >> `"$log`" 2>&1"
+  & cmd.exe /d /c "npm run --silent worker -- hunt --no-classify >> `"$log`" 2>&1"
   $codigo = $LASTEXITCODE
   Write-Log "=== fim da tentativa $tentativa $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $codigo)"
   if ($codigo -eq 0) { break }

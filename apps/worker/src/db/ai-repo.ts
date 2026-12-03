@@ -290,3 +290,28 @@ export async function channelDocuments(db: Db): Promise<ChannelDocRow[]> {
   );
   return rows;
 }
+
+/* ------------------------------------------------------------------ auditoria de rótulos */
+
+export interface LabelAuditRow {
+  channel_id: string;
+  title: string;
+  niche: string | null;
+  subniche: string | null;
+  content_format: string | null;
+  video_titles: string[];
+}
+
+/** Canais ativos com os rótulos e os 4 títulos mais recentes, para `ai audit` conferir se batem. */
+export async function channelsForLabelAudit(db: Db, nicheName?: string | null): Promise<LabelAuditRow[]> {
+  const { rows } = await db.query<Omit<LabelAuditRow, "video_titles"> & { vt: string | null }>(
+    `select c.channel_id, c.title, n.name as niche, c.subniche, c.content_format,
+            (select string_agg(t.title, E'\n') from (
+               select v.title from videos v where v.channel_id = c.channel_id and not v.is_short order by v.published_at desc limit 4) t) as vt
+     from channels c left join niches n on n.id = c.niche_id
+     where c.status = 'active' and ($1::text is null or lower(n.name) = lower($1))
+     order by c.title`,
+    [nicheName ?? null],
+  );
+  return rows.map(({ vt, ...r }) => ({ ...r, video_titles: vt ? vt.split("\n") : [] }));
+}
