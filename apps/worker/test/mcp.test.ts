@@ -79,7 +79,7 @@ it("liga buscas de vídeos e canais e o detalhe do canal a uma tela do MCP Apps 
   await client.connect(clientLink);
   try {
     const { tools } = await client.listTools();
-    for (const name of ["garimpo_buscar_canais", "garimpo_buscar_videos", "garimpo_detalhar_canal", "garimpo_recomendacoes_modelagem"]) {
+    for (const name of ["garimpo_buscar_canais", "garimpo_buscar_videos", "garimpo_detalhar_canal", "garimpo_recomendacoes_modelagem", "garimpo_oportunidades", "garimpo_comparar_canais", "garimpo_biblioteca", "garimpo_similares_por_texto"]) {
       expect(tools.find((t) => t.name === name)?._meta).toMatchObject({ ui: { resourceUri: GARIMPO_UI_URI } });
     }
     const { contents } = await client.readResource({ uri: GARIMPO_UI_URI });

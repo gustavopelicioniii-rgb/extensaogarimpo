@@ -82,6 +82,13 @@ const CSS = `
 .tags{display:flex;gap:5px;flex-wrap:wrap}.tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted)}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.nums b{display:block;font-size:14px}.nums small{color:var(--muted);font-size:11px}
 .oculta{visibility:hidden}
+.resumo{color:var(--muted);font-size:12px;margin:8px 2px 0;line-height:1.5}.resumo b{color:var(--fg)}
+.forte{color:#1a7f37;font-weight:600}.fraca{color:#9a6700;font-weight:600}
+table.cmp{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;background:var(--card);border-radius:12px;overflow:hidden}
+.cmp th,.cmp td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.cmp th{color:var(--muted);font-weight:500;font-size:12px;white-space:nowrap}
+.cmp td.c{display:flex;gap:8px;align-items:center;font-weight:600}.cmp td.c img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+.melhor{font-weight:700}.rolar{overflow-x:auto}
 `;
 
 const VIEW = `
@@ -133,7 +140,18 @@ function selo(x) {
 const porHora = (v) => v < 1 ? "<1/h" : v < 1000 ? Math.round(v) + "/h" : num(v) + "/h";
 const abrir = (url) => app.openLink({ url }).catch(() => {});
 
+/** Aceita o vídeo já resumido pelo MCP ou o formato cru do painel (VideoCard, biblioteca). */
+function normal(v) {
+  const m = v.metrics || {};
+  const id = v.id || v.videoId;
+  return { id, title: v.title, channel: v.channel || v.channelTitle, channelId: v.channelId, views: v.views ?? m.views,
+    viewsPerHourMeasured: v.viewsPerHourMeasured ?? v.vph ?? m.vph, viewsPerHourLifetime: v.viewsPerHourLifetime ?? v.vphLifetime ?? m.vphLifetime,
+    outlier: v.outlier ?? m.outlier, publishedAt: v.publishedAt, durationSec: v.durationSec ?? m.durationSec,
+    thumbnail: v.thumbnail || v.thumbUrl, url: v.url || "https://www.youtube.com/watch?v=" + id };
+}
+
 function cartaoVideo(v) {
+  v = normal(v);
   const ritmo = v.viewsPerHourMeasured ?? v.viewsPerHourLifetime;
   const meta = el("div", { class: "meta" },
     el("b", {}, num(v.views)), " visualizações",
@@ -186,7 +204,7 @@ function bloco(opts) {
     mais.disabled = false; desenhar();
   });
   if (!itens.length) grade.append(el("p", { class: "muted" }, opts.vazio || "Nada encontrado na base."));
-  caixa.append(cab, el("div", { class: "corpo" }, grade, mais));
+  caixa.append(cab, el("div", { class: "corpo" }, opts.antes || null, grade, mais));
   desenhar();
   return caixa;
 }
@@ -226,7 +244,52 @@ function desenharCanal(d, comVoltar) {
     (d.highlights || []).length ? bloco({ titulo: "Destaques do canal", itens: d.highlights, cartao: cartaoVideo }) : null].filter(Boolean));
 }
 
+function desenharOportunidades(d) {
+  const itens = d.items || [];
+  if (!itens.length) return [el("p", { class: "muted" }, "Nenhuma oportunidade com esses filtros.")];
+  return itens.map((o) => {
+    const e = o.evidence || {};
+    const forte = o.strength && o.strength !== "hypothesis";
+    const antes = el("p", { class: "resumo" },
+      el("span", { class: forte ? "forte" : "fraca" }, forte ? "Oportunidade sustentada" : "Hipótese"),
+      " · confiança " + ({ low: "baixa", medium: "média", high: "alta" }[o.confidence && o.confidence.level] || "—") + " · ",
+      el("b", {}, String(e.videos ?? "—")), " vídeos de ", el("b", {}, String(e.channels ?? "—")), " canais · mediana ",
+      el("b", {}, num(e.medianViews)), " views · outlier mediano ", el("b", {}, e.medianOutlier != null ? e.medianOutlier.toFixed(1).replace(".", ",") + "x" : "—"),
+      o.briefing && o.briefing.workingTitle ? el("span", {}, el("br"), "Título de trabalho: ", el("b", {}, o.briefing.workingTitle)) : null);
+    return bloco({ titulo: o.theme, extra: o.language ? o.language.toUpperCase() : null, antes, itens: (o.references || []).map((r) => r.video || r), cartao: cartaoVideo, vazio: "Sem vídeos de referência." });
+  });
+}
+function desenharComparacao(d) {
+  const linhas = d.items || [];
+  const campos = [
+    ["Inscritos", (x) => x.channel.subs], ["Vídeos no período", (x) => x.publishedVideos], ["Média de views", (x) => x.averageViews],
+    ["Views somadas", (x) => x.viewsOnPublishedVideos], ["Mediana (longos)", (x) => x.channel.medianViewsLong], ["Maior outlier 30d", (x) => x.channel.maxOutlier30d],
+  ];
+  const tabela = el("table", { class: "cmp" },
+    el("tr", {}, el("th", {}, "Canal"), ...campos.map(([n]) => el("th", {}, n)), el("th", {}, "Duração média")),
+    ...linhas.map((x) => el("tr", {},
+      el("td", { class: "c" }, foto(x.channel.avatarUrl), x.channel.title),
+      ...campos.map(([, f]) => { const v = f(x); const max = Math.max(...linhas.map((y) => f(y) ?? -1)); return el("td", { class: v != null && v === max && linhas.length > 1 ? "melhor" : null }, num(v)); }),
+      el("td", {}, duracao(x.averageDurationSec) || "—"))));
+  const cab = el("section", { class: "bloco" }, el("div", { class: "cab", style: "cursor:default" }, el("span", { class: "titulo" }, "Comparação · últimos " + ((d.period && d.period.days) || "") + " dias")), el("div", { class: "rolar" }, tabela),
+    (d.missingIds || []).length ? el("p", { class: "resumo" }, "Fora da base: " + d.missingIds.join(", ")) : null);
+  return [cab, ...linhas.map((x) => bloco({ titulo: "Destaques de " + x.channel.title, foto: x.channel.avatarUrl, itens: x.highlights || [], cartao: cartaoVideo, vazio: "Sem vídeos no período." }))];
+}
+function desenharBiblioteca(d) {
+  const itens = d.items || [];
+  const videos = itens.filter((i) => i.kind === "video");
+  const canais = itens.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, title: i.title, avatar: i.thumbUrl, handle: null, subscribers: i.metrics && i.metrics.subs, medianLongViews: null, subscriberGrowth7d: null, niche: (i.folders || []).map((f) => f.name || f).join(", ") || null }));
+  const partes = [];
+  if (videos.length || !canais.length) partes.push(bloco({ titulo: "Biblioteca · vídeos salvos", extra: d.total != null ? num(d.total) + " itens" : null, itens: videos, cartao: cartaoVideo, vazio: "Nada salvo com esse filtro." }));
+  if (canais.length) partes.push(bloco({ titulo: "Biblioteca · canais salvos", itens: canais, cartao: cartaoCanal }));
+  return partes;
+}
+
 function desenhar(dados) {
+  if (dados.version === "opportunities.v1") { pilha = []; return raiz.replaceChildren(...desenharOportunidades(dados)); }
+  if (dados.source === "base-garimpo" && dados.items) { pilha = []; return raiz.replaceChildren(...desenharComparacao(dados)); }
+  if (dados.source === "garimpo-local" && dados.items) { pilha = []; return raiz.replaceChildren(...desenharBiblioteca(dados)); }
+  if (typeof dados.method === "string" && dados.method.startsWith("tf-idf")) { pilha = []; return raiz.replaceChildren(bloco({ titulo: "Vídeos parecidos (título e nicho)", itens: dados.items || [], cartao: cartaoVideo })); }
   const termo = entrada.query ? "“" + entrada.query + "”" : null;
   if (dados.channel) return desenharCanal(dados, false);
   const partes = [];
