@@ -73,6 +73,8 @@ export async function embedThumbs(db: Db, videoIds: string[], opts: { embedder?:
     const chunk = pending; pending = [];
     await db.query(`insert into thumb_embeddings (video_id, embedding, error)
       select video_id, decode(embedding, 'base64'), error from jsonb_to_recordset($1::jsonb) as x(video_id text, embedding text, error text)
+      -- A atualização diária pode apagar um vídeo no meio da rodada: pula em vez de derrubar tudo.
+      where exists (select 1 from videos v where v.video_id = x.video_id)
       on conflict (video_id) do update set embedding = excluded.embedding, error = excluded.error, created_at = now()`, [JSON.stringify(chunk)]);
   };
   await embedder(videoIds.map(id => ({ id, url: thumbUrl(id) })), async (line) => {

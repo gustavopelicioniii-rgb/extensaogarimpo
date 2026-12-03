@@ -135,6 +135,16 @@ describe("descoberta (integração)", () => {
     expect(new URL(fake.urls.filter((u) => u.includes("/search?")).at(-1)!).searchParams.get("order")).toBe("relevance");
   });
 
+  it("canal bloqueado não volta e emissora é recusada em toda busca filtrada", async () => {
+    state.channels.push(ch("x", 3000, 30, [vid("tema bloqueio teste", 2, 40_000)]), { ...ch("y", 3000, 30, [vid("tema bloqueio teste dois", 2, 40_000)]), title: "CNN Brasil" });
+    await db.query("insert into blocked_channels (channel_id, title, reason) values ($1, 'Canal X', 'teste')", [id("x")]);
+    const result = await discoverFiltered(await context(), parseChannelSearch({ query: "tema bloqueio teste", minVideos: 1 }));
+    expect(result.added).toEqual([]);
+    const rows = new Map((await runCandidates(db, result.runId)).map((row) => [row.channel_id, row]));
+    expect(rows.get(id("x"))?.reason).toMatch(/bloqueado/);
+    expect(rows.get(id("y"))?.reason).toMatch(/emissora/);
+  });
+
   it("idioma em branco aceita áudio sem metadados", async () => {
     state.channels.push(ch("u", 3000, 30, [vid("Видеоигры", 2, 40_000)]));
     const result = await discoverFiltered(await context(), parseChannelSearch({ query: "Видеоигры", minVideos: 1 }));
