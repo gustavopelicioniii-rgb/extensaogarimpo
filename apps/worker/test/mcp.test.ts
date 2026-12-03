@@ -6,6 +6,7 @@ import { expect, it, vi } from "vitest";
 import { createRemoteMcpApp, MCP_METADATA, MCP_SCOPE, remoteConfig } from "../src/mcp/remote";
 import { createGarimpoMcp, loopbackUrl } from "../src/mcp/tools";
 import { appLibrary, GARIMPO_UI_URI } from "../src/mcp/ui";
+import { mcpPanelAccess } from "../src/server/cloud";
 
 const panel = loopbackUrl("http://127.0.0.1:5177");
 
@@ -20,9 +21,10 @@ it("anuncia ferramentas de leitura e consulta vídeos no painel com os filtros r
   await client.connect(clientLink);
   try {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(14);
     expect(tools.map(tool=>tool.name)).toEqual(expect.arrayContaining(["garimpo_oportunidades","garimpo_cobertura","garimpo_comparar_canais","garimpo_biblioteca","garimpo_acompanhamentos","garimpo_similares_por_texto"]));
-    expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
+    expect(tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name).sort()).toEqual(["garimpo_favoritar", "garimpo_salvar_na_pasta"]);
+    expect(tools.every((tool) => tool.annotations?.destructiveHint === false)).toBe(true);
     const result = await client.callTool({ name: "garimpo_buscar_videos", arguments: { query: "GTA 6", days: 90, format: "short", limit: 3 } });
     expect(result.structuredContent).toMatchObject({ total: 1, videos: [{ title: "GTA 6", viewsPerHourMeasured: null, viewsPerHourLifetime: 125 }] });
     const [url, options] = fetcher.mock.calls[0]!;
@@ -66,7 +68,7 @@ it("descobre o OAuth e exige assinatura, audiência, escopo e conta autorizada n
   const client = new Client({ name: "remote-test", version: "1" });
   try {
     await client.connect(transport);
-    expect((await client.listTools()).tools).toHaveLength(12);
+    expect((await client.listTools()).tools).toHaveLength(14);
   } finally { await client.close(); }
 });
 
@@ -99,4 +101,53 @@ it("liga buscas de vídeos e canais e o detalhe do canal a uma tela do MCP Apps 
 it("recusa a biblioteca da tela num formato que não sabe converter", () => {
   expect(appLibrary("var a=1;export{a as App};")).toContain("const GarimpoApp = a;");
   expect(() => appLibrary("export default 1")).toThrow();
+});
+
+it("salva canal numa pasta pelo nome, cria a pasta que falta e favorita vídeo e canal", async () => {
+  const calls: { method: string; path: string; body: unknown }[] = [];
+  const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    calls.push({ method, path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : null });
+    if (method === "GET" && url.pathname === "/api/folders") return Response.json({ items: [{ id: 3, name: "CANAIS HISTORIAS", channels: 12 }] });
+    if (method === "POST" && url.pathname === "/api/folders") return Response.json({ id: 9, name: "Terror", channels: 0 });
+    if (method === "GET" && url.pathname.startsWith("/api/channels/")) return Response.json({ channel: { title: "Canal X", avatarUrl: "https://yt3.ggpht.com/x.jpg" } });
+    return Response.json({ ok: true });
+  });
+  const server = createGarimpoMcp(panel, fetcher);
+  const client = new Client({ name: "test", version: "1" });
+  const [clientLink, serverLink] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverLink);
+  await client.connect(clientLink);
+  const channel = "UC1234567890123456789012";
+  try {
+    const existing = await client.callTool({ name: "garimpo_salvar_na_pasta", arguments: { channelId: channel, pasta: "canais historias" } });
+    expect(existing.structuredContent).toMatchObject({ saved: true, folder: { id: 3, name: "CANAIS HISTORIAS" }, created: false });
+    expect(calls.at(-1)).toEqual({ method: "POST", path: "/api/folders/3/channels", body: { channelId: channel } });
+    const created = await client.callTool({ name: "garimpo_salvar_na_pasta", arguments: { channelId: channel, pasta: "Terror" } });
+    expect(created.structuredContent).toMatchObject({ folder: { id: 9 }, created: true });
+    const refused = await client.callTool({ name: "garimpo_salvar_na_pasta", arguments: { channelId: channel, pasta: "Outra", criarSeFaltar: false } });
+    expect(refused.isError).toBe(true);
+    await client.callTool({ name: "garimpo_favoritar", arguments: { kind: "channel", id: channel } });
+    expect(calls.at(-1)).toEqual({ method: "PUT", path: `/api/bookmarks/channel/${channel}`, body: { title: "Canal X", thumbUrl: "https://yt3.ggpht.com/x.jpg" } });
+    await client.callTool({ name: "garimpo_favoritar", arguments: { kind: "video", id: "example0001", title: "GTA 6" } });
+    expect(calls.at(-1)).toMatchObject({ method: "PUT", path: "/api/bookmarks/video/example0001", body: { title: "GTA 6" } });
+    expect((await client.callTool({ name: "garimpo_favoritar", arguments: { kind: "video", id: channel, title: "x" } })).isError).toBe(true);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
+
+it("na nuvem o MCP só lê o painel, salva em pasta e favoritos e nunca exclui", () => {
+  expect(mcpPanelAccess("GET", "/api/videos")).toBe(true);
+  expect(mcpPanelAccess("POST", "/api/folders")).toBe(true);
+  expect(mcpPanelAccess("POST", "/api/folders/3/channels")).toBe(true);
+  expect(mcpPanelAccess("PUT", "/api/bookmarks/video/example0001")).toBe(true);
+  expect(mcpPanelAccess("DELETE", "/api/folders/3")).toBe(false);
+  expect(mcpPanelAccess("DELETE", "/api/bookmarks/video/example0001")).toBe(false);
+  expect(mcpPanelAccess("POST", "/api/settings")).toBe(false);
+  expect(mcpPanelAccess("POST", "/api/ext/channel/track")).toBe(false);
+  expect(mcpPanelAccess("GET", "/oauth/token")).toBe(false);
 });

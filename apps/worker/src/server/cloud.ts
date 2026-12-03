@@ -15,6 +15,15 @@ import { TaskManager } from "./tasks";
 import { handleMcpRequest } from "../mcp/remote";
 import { mcpChallenge, oauthSecret, registerOAuthRoutes, verifyAccessToken } from "../mcp/oauth";
 
+/** O MCP na nuvem só lê o painel, com duas exceções de salvar (pasta e favorito); nunca exclui. */
+export function mcpPanelAccess(method: string, path: string): boolean {
+  if (!path.startsWith("/api/")) return false;
+  if (method === "GET") return true;
+  if (method === "POST") return /^\/api\/folders(?:\/\d+\/channels)?$/.test(path);
+  if (method === "PUT") return /^\/api\/bookmarks\/(?:video|channel)\/[\w-]+$/.test(path);
+  return false;
+}
+
 export async function cloudApp() {
   const config = loadConfig(process.env);
   const password = process.env.GARIMPO_WEB_PASSWORD;
@@ -68,7 +77,7 @@ export async function cloudApp() {
   const readPanel: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    if (url.origin !== internalOrigin.origin || !url.pathname.startsWith("/api/") || request.method !== "GET") {
+    if (url.origin !== internalOrigin.origin || !mcpPanelAccess(request.method, url.pathname)) {
       return new Response(null, { status: 403 });
     }
     request.headers.set("authorization", expected.toString());

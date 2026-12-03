@@ -88,7 +88,19 @@ table.cmp{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;bac
 .cmp th,.cmp td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .cmp th{color:var(--muted);font-weight:500;font-size:12px;white-space:nowrap}
 .cmp td.c{display:flex;gap:8px;align-items:center;font-weight:600}.cmp td.c img{width:28px;height:28px;border-radius:50%;object-fit:cover}
-.melhor{font-weight:700}.rolar{overflow-x:auto}
+.melhor{font-weight:700}
+.estrela{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:999px;width:28px;height:28px;cursor:pointer;font-size:15px;line-height:28px;padding:0}
+.estrela.on{color:#f5c518}
+.acoes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:8px;padding:4px 9px;cursor:pointer}
+.btn:hover{border-color:var(--muted)}.btn:disabled{opacity:.6;cursor:default}
+.menu{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--panel);margin-top:4px}
+.menu .btn{text-align:left}.menu input{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card);color:inherit;min-width:0;flex:1}
+.ok{color:#1a7f37;font-size:12px;font-weight:600}.erro{color:#c62a4a;font-size:12px}
+.filtros{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;align-items:center;font-size:12px;color:var(--muted)}
+.grupo{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.chip{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:3px 10px;cursor:pointer}
+.chip.on{border-color:var(--fg);font-weight:600}.rolar{overflow-x:auto}
 `;
 
 const VIEW = `
@@ -139,6 +151,49 @@ function selo(x) {
 }
 const porHora = (v) => v < 1 ? "<1/h" : v < 1000 ? Math.round(v) + "/h" : num(v) + "/h";
 const abrir = (url) => app.openLink({ url }).catch(() => {});
+let pastas = null;
+async function carregarPastas() {
+  if (!pastas) pastas = ((await chamar("garimpo_listar_colecoes", { limit: 25 })).folders || []);
+  return pastas;
+}
+/** Botão "Salvar na pasta" com menu das pastas e campo para criar uma nova. */
+function botaoPasta(channelId) {
+  const caixa = el("div", { onclick: (e) => e.stopPropagation() });
+  const botao = el("button", { class: "btn", title: "Salvar este canal numa pasta do Garimpo" }, "+ Pasta");
+  async function salvar(nome) {
+    caixa.replaceChildren(el("span", { class: "muted" }, "Salvando…"));
+    try {
+      const r = await chamar("garimpo_salvar_na_pasta", { channelId, pasta: nome });
+      if (r.created && pastas) pastas.push({ id: r.folder.id, name: r.folder.name });
+      caixa.replaceChildren(el("span", { class: "ok" }, "✓ Salvo em " + r.folder.name));
+    } catch (e) { caixa.replaceChildren(botao, el("span", { class: "erro" }, " " + (e.message || "Não salvou."))); }
+  }
+  botao.addEventListener("click", async () => {
+    if (caixa.querySelector(".menu")) { caixa.querySelector(".menu").remove(); return; }
+    botao.disabled = true;
+    let lista = [];
+    try { lista = await carregarPastas(); } catch { /* sem pastas: só o campo de nova pasta */ }
+    botao.disabled = false;
+    const nova = el("input", { placeholder: "Nova pasta", maxlength: "80" });
+    const criar = el("button", { class: "btn", onclick: () => nova.value.trim() && salvar(nova.value.trim()) }, "Criar e salvar");
+    nova.addEventListener("keydown", (e) => { if (e.key === "Enter" && nova.value.trim()) salvar(nova.value.trim()); });
+    caixa.append(el("div", { class: "menu" }, ...lista.map((f) => el("button", { class: "btn", onclick: () => salvar(f.name) }, f.name + " (" + (f.channels ?? 0) + ")")), el("div", { class: "acoes" }, nova, criar)));
+  });
+  caixa.append(botao);
+  return caixa;
+}
+function estrela(dados) {
+  const b = el("button", { class: "estrela", title: "Favoritar", "aria-label": "Favoritar" }, "☆");
+  b.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    if (b.classList.contains("on")) return;
+    b.disabled = true;
+    try { await chamar("garimpo_favoritar", dados); b.classList.add("on"); b.textContent = "★"; b.title = "Nos favoritos"; }
+    catch (err) { b.title = err.message || "Não favoritou."; }
+    b.disabled = false;
+  });
+  return b;
+}
 
 /** Aceita o vídeo já resumido pelo MCP ou o formato cru do painel (VideoCard, biblioteca). */
 function normal(v) {
@@ -159,10 +214,15 @@ function cartaoVideo(v) {
     data(v.publishedAt) ? " · " + data(v.publishedAt) : null);
   const canal = v.channel ? el("button", { class: "canal", title: "Ver vídeos de " + v.channel, onclick: (e) => { e.stopPropagation(); abrirCanal(v.channelId); } }, v.channel) : null;
   return el("article", { class: "cartao", title: v.title, onclick: () => abrir(v.url) },
-    el("div", { class: "thumb" }, foto(v.thumbnail), selo(v.outlier), duracao(v.durationSec) ? el("span", { class: "dur" }, duracao(v.durationSec)) : null),
+    el("div", { class: "thumb" }, foto(v.thumbnail), selo(v.outlier), estrela({ kind: "video", id: v.id, title: v.title, channelId: v.channelId || undefined, channelTitle: v.channel || undefined }), duracao(v.durationSec) ? el("span", { class: "dur" }, duracao(v.durationSec)) : null),
     el("div", { class: "vt" }, v.title), canal, meta);
 }
 
+async function favoritarCanal(id, botao) {
+  botao.disabled = true;
+  try { await chamar("garimpo_favoritar", { kind: "channel", id }); botao.textContent = "★ Favorito"; }
+  catch (e) { botao.textContent = "☆ Favoritar"; botao.title = e.message || ""; botao.disabled = false; }
+}
 function cartaoCanal(c) {
   const tags = el("div", { class: "tags" },
     c.niche ? el("span", { class: "tag" }, c.niche) : null,
@@ -175,7 +235,8 @@ function cartaoCanal(c) {
     el("div", { class: "nums" },
       el("div", {}, el("b", {}, num(c.subscribers)), el("small", {}, "inscritos")),
       el("div", {}, el("b", {}, num(c.medianLongViews)), el("small", {}, "mediana")),
-      el("div", {}, el("b", {}, c.subscriberGrowth7d == null ? "—" : "+" + num(c.subscriberGrowth7d)), el("small", {}, "7 dias"))));
+      el("div", {}, el("b", {}, c.subscriberGrowth7d == null ? "—" : "+" + num(c.subscriberGrowth7d)), el("small", {}, "7 dias"))),
+    c.id ? el("div", { class: "acoes" }, botaoPasta(c.id), el("button", { class: "btn", onclick: (e) => { e.stopPropagation(); favoritarCanal(c.id, e.currentTarget); } }, "☆ Favoritar")) : null);
 }
 
 /** Bloco recolhível com grade e "Mostrar mais 10"; buscarMais pede mais itens ao servidor quando a lista local acaba. */
@@ -239,8 +300,9 @@ function desenharCanal(d, comVoltar) {
   const c = d.channel || {};
   const voltar = comVoltar ? el("button", { class: "voltar", onclick: () => raiz.replaceChildren(...pilha.pop()) }, "← Voltar") : null;
   const recentes = [...(d.recent || [])].sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
+  const acoes = c.id ? el("div", { class: "acoes" }, botaoPasta(c.id), el("button", { class: "btn", onclick: (e) => favoritarCanal(c.id, e.currentTarget) }, "☆ Favoritar"), el("button", { class: "btn", onclick: () => abrir(c.url || "https://www.youtube.com/channel/" + c.id) }, "Abrir no YouTube")) : null;
   raiz.replaceChildren(...[voltar,
-    bloco({ titulo: (c.title || "Canal") + " · vídeos", foto: c.avatar, extra: num(c.subscribers) + " inscritos", itens: recentes, cartao: cartaoVideo }),
+    bloco({ titulo: (c.title || "Canal") + " · vídeos", foto: c.avatar, extra: num(c.subscribers) + " inscritos", antes: acoes, itens: recentes, cartao: cartaoVideo }),
     (d.highlights || []).length ? bloco({ titulo: "Destaques do canal", itens: d.highlights, cartao: cartaoVideo }) : null].filter(Boolean));
 }
 
@@ -285,6 +347,31 @@ function desenharBiblioteca(d) {
   return partes;
 }
 
+/** Linha de filtros: cada clique refaz a mesma busca no servidor com o filtro trocado. */
+function filtros(tool, grupos) {
+  const linha = el("div", { class: "filtros" });
+  for (const [rotulo, chave, opcoes, padrao] of grupos) {
+    const atual = entrada[chave] ?? padrao;
+    linha.append(el("div", { class: "grupo" }, rotulo + ":", ...opcoes.map(([valor, nome]) => el("button", {
+      class: "chip" + (valor === atual ? " on" : ""),
+      onclick: async () => {
+        const novo = { ...entrada };
+        if (valor == null) delete novo[chave]; else novo[chave] = valor;
+        linha.replaceChildren(el("span", {}, "Atualizando…"));
+        try { entrada = novo; desenhar(await chamar(tool, novo)); }
+        catch (e) { linha.replaceChildren(el("span", { class: "erro" }, e.message || "Falhou.")); }
+      },
+    }, nome))));
+  }
+  return linha;
+}
+const FILTRO_VIDEOS = [
+  ["Período", "days", [[7, "7 dias"], [30, "30 dias"], [90, "90 dias"], [365, "1 ano"]], 30],
+  ["Formato", "format", [["all", "Todos"], ["long", "Longos"], ["short", "Shorts"]], "all"],
+  ["Ordem", "sort", [["vph", "Ritmo"], ["outlier", "Outlier"], ["views", "Views"], ["recent", "Recentes"]], "vph"],
+];
+const FILTRO_CANAIS = [["Idade do canal", "maxAgeDays", [[null, "Qualquer"], [30, "Até 30 dias"], [90, "Até 90 dias"], [365, "Até 1 ano"]], null]];
+
 function desenhar(dados) {
   if (dados.version === "opportunities.v1") { pilha = []; return raiz.replaceChildren(...desenharOportunidades(dados)); }
   if (dados.source === "base-garimpo" && dados.items) { pilha = []; return raiz.replaceChildren(...desenharComparacao(dados)); }
@@ -297,9 +384,9 @@ function desenhar(dados) {
     partes.push(bloco({ titulo: "Recomendações para modelar", extra: data(dados.collectedAt), itens: dados.videos || [], cartao: cartaoVideo }));
     partes.push(bloco({ titulo: "Canais recomendados", itens: dados.channels || [], cartao: cartaoCanal }));
   } else if (dados.videos) {
-    partes.push(bloco({ titulo: termo ? "Vídeos: " + termo : "Vídeos da base", extra: dados.total != null ? num(dados.total) + " no total" : null, itens: dados.videos, cartao: cartaoVideo, buscarMais: maisDe("garimpo_buscar_videos", "videos") }));
+    partes.push(bloco({ titulo: termo ? "Vídeos: " + termo : "Vídeos da base", extra: dados.total != null ? num(dados.total) + " no total" : null, antes: filtros("garimpo_buscar_videos", FILTRO_VIDEOS), itens: dados.videos, cartao: cartaoVideo, buscarMais: maisDe("garimpo_buscar_videos", "videos") }));
   } else if (dados.channels) {
-    partes.push(bloco({ titulo: termo ? "Canais: " + termo : "Canais da base", itens: dados.channels, cartao: cartaoCanal, buscarMais: maisDe("garimpo_buscar_canais", "channels") }));
+    partes.push(bloco({ titulo: termo ? "Canais: " + termo : "Canais da base", antes: filtros("garimpo_buscar_canais", FILTRO_CANAIS), itens: dados.channels, cartao: cartaoCanal, buscarMais: maisDe("garimpo_buscar_canais", "channels") }));
   }
   pilha = [];
   raiz.replaceChildren(...partes);

@@ -45,6 +45,19 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
     if (!res.ok) throw new Error(`O painel respondeu com HTTP ${res.status}.`);
     return res.json() as Promise<T>;
   }
+  /** Escrita no painel: só as rotas de salvar (pasta e favorito), nunca exclusão. */
+  async function write<T>(method: "POST" | "PUT", path: string, body: unknown): Promise<T> {
+    const res = await fetcher(new URL(path, panel), {
+      method, body: JSON.stringify(body), headers: { "content-type": "application/json" }, redirect: "error", signal: AbortSignal.timeout(12_000),
+    }).catch(() => {
+      throw new Error("O painel do Garimpo está indisponível. Inicie com npm run serve e confira GARIMPO_PANEL_URL.");
+    });
+    if (!res.ok) {
+      const detail = await res.json().then((j) => (j as { error?: string }).error).catch(() => undefined);
+      throw new Error(detail ?? `O painel respondeu com HTTP ${res.status}.`);
+    }
+    return res.json() as Promise<T>;
+  }
   function reply(data: Record<string, unknown>) {
     return { content: [{ type: "text" as const, text: JSON.stringify(data) }], structuredContent: data };
   }
@@ -134,5 +147,38 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
   registerAppTool(server, "garimpo_similares_por_texto",{
     title:"Encontrar referências por texto",description:"Compara títulos e nichos por TF-IDF. Não é comparação visual de miniaturas.",inputSchema:{videoId:z.string().regex(/^[\w-]{11}$/),limit},annotations, _meta: ui,
   },async p=>reply(await read("/api/research/similar",{videoId:p.videoId,limit:p.limit})));
+  const saving = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+  const channelId = z.string().regex(/^UC[\w-]{22}$/);
+  server.registerTool("garimpo_salvar_na_pasta", {
+    title: "Salvar canal numa pasta", description: "Coloca um canal da base numa pasta do Garimpo, pelo nome da pasta. Cria a pasta se ela não existir e criarSeFaltar for verdadeiro. Não remove nada.",
+    inputSchema: { channelId, pasta: z.string().trim().min(1).max(80), criarSeFaltar: z.boolean().default(true) },
+    annotations: saving,
+  }, async (p) => {
+    const folders = (await read<{ items: FolderApi[] }>("/api/folders")).items;
+    let folder = folders.find((f) => f.name.toLocaleLowerCase("pt-BR") === p.pasta.toLocaleLowerCase("pt-BR"));
+    if (!folder) {
+      if (!p.criarSeFaltar) throw new Error(`A pasta "${p.pasta}" não existe. Pastas: ${folders.map((f) => f.name).join(", ") || "nenhuma"}.`);
+      folder = await write<FolderApi>("POST", "/api/folders", { name: p.pasta });
+    }
+    await write("POST", `/api/folders/${folder.id}/channels`, { channelId: p.channelId });
+    return reply({ saved: true, channelId: p.channelId, folder: { id: folder.id, name: folder.name }, created: !folders.some((f) => f.id === folder.id) });
+  });
+  server.registerTool("garimpo_favoritar", {
+    title: "Favoritar vídeo ou canal", description: "Salva um vídeo ou canal nos favoritos da biblioteca do Garimpo. Para vídeo, informe o título; para canal, os dados vêm da base.",
+    inputSchema: { kind: z.enum(["video", "channel"]), id: z.string().regex(/^(?:[\w-]{11}|UC[\w-]{22})$/), title: z.string().trim().min(1).max(500).optional(), channelId: channelId.optional(), channelTitle: z.string().max(500).optional() },
+    annotations: saving,
+  }, async (p) => {
+    if ((p.kind === "video") !== /^[\w-]{11}$/.test(p.id)) throw new Error("O ID não combina com o tipo (vídeo tem 11 caracteres; canal começa com UC).");
+    let data: Record<string, unknown> = { title: p.title, channelId: p.channelId, channelTitle: p.channelTitle };
+    if (p.kind === "channel" && !p.title) {
+      const c = (await read<ChannelDetail>(`/api/channels/${p.id}`)).channel;
+      data = { title: c.title, thumbUrl: c.avatarUrl ?? undefined };
+    } else if (p.kind === "video") {
+      if (!p.title) throw new Error("Informe o título do vídeo para favoritar.");
+      data.thumbUrl = `https://i.ytimg.com/vi/${p.id}/hqdefault.jpg`;
+    }
+    await write("PUT", `/api/bookmarks/${p.kind}/${p.id}`, Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)));
+    return reply({ saved: true, kind: p.kind, id: p.id, title: data.title });
+  });
   return server;
 }
