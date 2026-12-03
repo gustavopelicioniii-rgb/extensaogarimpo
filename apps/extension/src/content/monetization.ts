@@ -74,7 +74,7 @@ export function earningsBlock(channelId: string, initial: ChannelEarnings | null
     const m = e?.monetization;
     const est = e?.estimate;
     const tone = m?.status === "likely" ? "ok" : m?.status === "unlikely" ? "off" : "";
-    const rpm = est ? `RPM ${usd(est.rpm.longMin)}–${usd(est.rpm.longMax)} (longos${est.rpmSource === "niche" ? ", do nicho" : ""}) e ${usd(est.rpm.shortMin)}–${usd(est.rpm.shortMax)} (Shorts)` : "";
+    const rpm = est ? `RPM ${usd(est.rpm.longMin)}–${usd(est.rpm.longMax)} (longos${est.rpmSource === "niche" ? ", do nicho" : est.rpmSource === "reference" ? ", referência do nicho e país" : ""}) e ${usd(est.rpm.shortMin)}–${usd(est.rpm.shortMax)} (Shorts)` : "";
     root.replaceChildren(
       h(
         "div",

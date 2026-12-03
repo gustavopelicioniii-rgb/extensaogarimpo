@@ -18,6 +18,7 @@ export * from "./research-intent";
 export * from "./ext-features";
 export * from "./creator-tools";
 export * from "./earnings";
+export * from "./ypp";
 export * from "./documentary-hunt";
 export * from "./niche-block";
 export * from "./niche-catalog";

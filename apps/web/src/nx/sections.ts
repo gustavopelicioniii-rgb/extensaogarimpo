@@ -92,6 +92,8 @@ export const SECTIONS: Section[] = [
         views: [
           { label: "Visão geral", path: "/nicho" },
           { label: "Oportunidades", path: "/oportunidades" },
+          { label: "Monetização", path: "/monetizacao" },
+          { label: "Capas parecidas", path: "/capas-parecidas" },
           { label: "Decks", path: "/nicho/decks" },
           { label: "Explorar nichos", path: "/nichos" },
         ],

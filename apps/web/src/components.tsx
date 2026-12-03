@@ -93,6 +93,7 @@ export function VideoTile({ v, hideChannel, compact, showPace, pacePerDay, rank,
       </div>
       {!referenceOnly && <details className="video-model-actions"><summary>Modelar este vídeo</summary><div className="video-produce">
         <a href={href("/thumbs", { video: v.videoId })}>Modelar thumb</a>
+        <a href={href("/capas-parecidas", { video: v.videoId })}>Capas parecidas</a>
         <a href={href("/transcricao", { video: v.videoId })}>Transcrição</a>
       </div></details>}
     </article>

@@ -2,6 +2,7 @@ import {
   estimateEarnings,
   monetizationVerdict,
   monthlyViews,
+  referenceRpm,
   resolveRpm,
   rulesRpm,
   type ChannelCard,
@@ -74,7 +75,9 @@ export async function loadChannelEarnings(
     { viewsGrowth30d: card.viewsGrowth30d, viewsGrowth7d: card.viewsGrowth7d, videos: rows.map((r) => ({ views: num(r.views), publishedAt: r.published_at, isShort: Boolean(r.is_short) })) },
     now,
   );
-  const { rpm, source } = resolveRpm(rulesRpm(rules), niche);
+  // Sem nicho na base, fica o padrão das Configurações.
+  const reference = card.nicheName ? referenceRpm(card.nicheName, card.country, card.language) : null;
+  const { rpm, source } = resolveRpm(rulesRpm(rules), niche, reference);
   return {
     monetization: monetizationVerdict({ subs: card.subs, subsHidden: card.subsHidden, check, evidence }),
     estimate: mv ? estimateEarnings(mv, rpm, source) : null,

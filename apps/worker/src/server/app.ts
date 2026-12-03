@@ -62,6 +62,8 @@ import {
   type VideoFilter,
 } from "../db/panel-repo";
 import { listNicheRpm, loadChannelEarnings, setNicheRpm } from "../db/earnings-repo";
+import { getYpp, listYpp, sweepYpp } from "../jobs/ypp";
+import { similarThumbs } from "../jobs/thumbs";
 import { getRuleOverrides, getRules, listDueChannels, resetRule, setRule } from "../db/repo";
 import type { Llm } from "../ai/llm";
 import { configuredAi } from "../ai/context";
@@ -226,7 +228,9 @@ export function createApp(deps: AppDeps): Hono {
       if (r.quotaExhausted) { quotaExhausted = true; break; }
     }
     const alerts = await runAlerts(db, await getRules(db), clock()).catch((error: Error) => ({ error: error.message }));
-    return c.json({ due: ids.length, attempted: done, refreshed, videos, quotaExhausted, ms: Date.now() - started, alerts });
+    // Com os números do dia atualizados, refaz a varredura de monetização (só leitura da base, sem cota).
+    const monetization = await sweepYpp(db, await getRules(db), clock()).then(r => ({ channels: r.length })).catch((error: Error) => ({ error: error.message }));
+    return c.json({ due: ids.length, attempted: done, refreshed, videos, quotaExhausted, ms: Date.now() - started, alerts, monetization });
   });
 
   app.use("*", async (c, next) => {
@@ -526,6 +530,7 @@ export function createApp(deps: AppDeps): Hono {
       analysis: c.req.query("analysis") === "1" ? await channelAnalysis(db, id) : undefined,
       signals,
       earnings: await loadChannelEarnings(db, toChannelCard(row, rules), rules, clock(), signals.evidence),
+      ypp: await getYpp(db, id),
       channel: {
         ...toChannelCard(row, rules),
         description: (row.description as string | null) ?? null,
@@ -773,6 +778,38 @@ export function createApp(deps: AppDeps): Hono {
     } catch (error) {
       throw new BadRequest((error as Error).message);
     }
+  });
+
+  app.get("/api/thumbs/similar/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new BadRequest("ID de vídeo inválido.");
+    const n = (v: string | undefined) => (v === undefined || v === "" ? undefined : Number(v));
+    const limit = n(c.req.query("limit")), minViews = n(c.req.query("minViews")), minSimilarity = n(c.req.query("minSimilarity"));
+    return c.json(await similarThumbs(db, id, {
+      ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+      ...(minViews !== undefined && Number.isFinite(minViews) ? { minViews } : {}),
+      ...(minSimilarity !== undefined && minSimilarity >= 0 && minSimilarity <= 1 ? { minSimilarity } : {}),
+      sameChannel: c.req.query("sameChannel") === "1",
+    }));
+  });
+
+  app.get("/api/monetization", async (c) => {
+    const q = c.req.query();
+    const statuses = (q.status ?? "").split(",").map(s => s.trim()).filter(s => ["monetized", "eligible", "likely", "near", "far", "unknown"].includes(s));
+    const sort = (["earnings", "hours", "subs", "rpm"] as const).find(s => s === q.sort) ?? "earnings";
+    const int = (v: string | undefined, d: number, max: number) => { const n = Number(v); return v !== undefined && Number.isInteger(n) && n >= 0 ? Math.min(n, max) : d; };
+    const minRpm = q.minRpm === undefined || q.minRpm === "" ? undefined : Number(q.minRpm);
+    const nicheId = q.niche ? Number(q.niche) : undefined;
+    return c.json(await listYpp(db, {
+      status: statuses, sort, q: q.q?.slice(0, 100), limit: int(q.limit, 50, 200) || 50, offset: int(q.offset, 0, 10_000),
+      ...(minRpm !== undefined && Number.isFinite(minRpm) ? { minRpm } : {}),
+      ...(nicheId !== undefined && Number.isSafeInteger(nicheId) && nicheId > 0 ? { nicheId } : {}),
+    }));
+  });
+
+  app.post("/api/monetization/sweep", async (c) => {
+    const r = await sweepYpp(db, await getRules(db), clock());
+    return c.json({ ok: true, channels: r.length });
   });
 
   app.get("/api/earnings/niches", async (c) => c.json({ items: await listNicheRpm(db) }));

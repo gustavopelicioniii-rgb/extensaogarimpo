@@ -51,6 +51,9 @@ import { getCoverageReport } from "./server/coverage";
 import { assessStoredAudioMetadata } from "./jobs/metadata-assessments";
 import { resolveChannelRefs } from "./youtube/resolve";
 import { channelsForFaces, detectFaces, faceStatus } from "./jobs/faces";
+import { runTranscripts, videosWithoutTranscript } from "./jobs/transcripts";
+import { sweepYpp } from "./jobs/ypp";
+import { embedThumbs, similarThumbs, thumbsToEmbed } from "./jobs/thumbs";
 
 const HELP = `Minerador de canais
 
@@ -120,6 +123,13 @@ IA (Claude; precisa de ANTHROPIC_API_KEY)
   review [--limit 20]          Classificações com pouca certeza para conferir
   faces [canal…] [--limit 200] [--force]
                                Sem rosto pelas capas e avatar (OpenCV local: sem IA, sem cota)
+  transcripts [--days 3] [--limit 400]
+                               Transcreve vídeos longos pela legenda do YouTube (yt-dlp, grátis)
+  monetization [canal…]       Varredura: requisitos do Programa de Parcerias (inscritos, horas, Shorts) e RPM estimado
+  thumbs [--limit 3000] [--min-views 100000]
+                               Analisa as miniaturas dos vídeos de destaque (CLIP local, grátis)
+  thumbs-similar <vídeo> [--min-views 1000000]
+                               Vídeos de outros canais com miniatura parecida
   faceless <canal> sim|nao|auto
                                Corrige à mão (a IA não sobrescreve); auto devolve para a IA
 
@@ -282,6 +292,47 @@ async function main(argv: string[]) {
         const r = await detectFaces(db, ids, { log: console.log });
         console.log(`Pronto: ${r.analyzed} canais · ${r.faceless} sem rosto · ${r.withFace} com rosto · ${r.unknown} indeterminados · ${r.errors.length} erros`);
         for (const e of r.errors.slice(0, 5)) console.log(`  ${e.channelId}: ${e.error}`);
+        break;
+      }
+      case "transcripts": {
+        const videos = await videosWithoutTranscript(db, { days: numFlag(args, "days", 3), limit: numFlag(args, "limit", 400) });
+        if (!videos.length) {
+          console.log("Nenhum vídeo longo sem transcrição nesse período. Use --days 365 para o acervo antigo.");
+          break;
+        }
+        console.log(`${videos.length} vídeos sem transcrição: buscando a legenda no YouTube…`);
+        const r = await runTranscripts(db, videos, { log: console.log });
+        console.log(`Pronto: ${r.saved} transcritos · ${r.noCaptions} sem legenda · ${r.errors.length} erros${r.stoppedEarly ? " · parou cedo (YouTube pediu calma)" : ""}`);
+        for (const e of r.errors.slice(0, 5)) console.log(`  ${e.videoId}: ${e.error}`);
+        break;
+      }
+      case "monetization": {
+        const t0 = Date.now();
+        const r = await sweepYpp(db, await getRules(db), new Date(), rest.length ? { ids: rest } : {});
+        const count = (s: string) => r.filter(x => x.status === s).length;
+        console.log(`${r.length} canais em ${Math.round((Date.now() - t0) / 1000)} s: ${count("monetized")} monetizados · ${count("eligible")} já cumprem · ${count("likely")} provavelmente cumprem · ${count("near")} perto · ${count("far")} longe · ${count("unknown")} sem dados`);
+        for (const x of r.filter(x => x.earnings).sort((a, b) => b.earnings!.max - a.earnings!.max).slice(0, 5))
+          console.log(`  ${x.channelId}: US$ ${x.earnings!.min}–${x.earnings!.max}/mês · RPM ${x.rpm.min}–${x.rpm.max} (${x.rpm.source}) · ${x.watchHours.mid} h/ano · ${x.status}`);
+        break;
+      }
+      case "thumbs": {
+        const ids = await thumbsToEmbed(db, { limit: numFlag(args, "limit", 3_000), minViews: numFlag(args, "min-views", 100_000) });
+        if (!ids.length) {
+          console.log("Todas as miniaturas de destaque já foram analisadas.");
+          break;
+        }
+        console.log(`${ids.length} miniaturas para analisar com o CLIP…`);
+        const r = await embedThumbs(db, ids, { log: console.log });
+        console.log(`Pronto: ${r.embedded} miniaturas analisadas · ${r.errors} sem imagem`);
+        break;
+      }
+      case "thumbs-similar": {
+        const id = rest[0]?.match(/([A-Za-z0-9_-]{11})(?:[?&#].*)?$/)?.[1];
+        if (!id) throw new Error("Informe o vídeo (ID ou link). Ex.: npm run worker -- thumbs-similar dQw4w9WgXcQ");
+        const r = await similarThumbs(db, id, { minViews: numFlag(args, "min-views", 0), limit: numFlag(args, "limit", 12) });
+        if (r.note) console.log(r.note);
+        console.log(`Referência: ${r.reference?.title ?? id} · ${r.indexed} miniaturas no índice`);
+        for (const x of r.items) console.log(`  ${(x.similarity * 100).toFixed(0)}% · ${x.video.views ?? "?"} views · ${x.video.channelTitle} · ${x.video.title} (https://youtu.be/${x.video.videoId})`);
         break;
       }
       case "recalc": {

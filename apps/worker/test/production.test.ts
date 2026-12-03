@@ -46,12 +46,12 @@ it("modela a capa por referência, guarda a legenda e vincula a transcrição de
     expect((await post("/api/production/thumbnail", { videoId: "https://example.com", brief: "Teste" })).status).toBe(400);
     expect(await (await post("/api/production/thumbnail", { videoId: id, brief: "Uma cena noturna" })).json()).toEqual({ png: "aW1hZ2U=" });
     expect((await post("/api/ext/production/transcript", { videoId: id, text: "Legenda pública." })).status).toBe(200);
-    expect(await (await app.request(`/api/production/transcript/${id}`)).json()).toEqual({ transcript: { text: "Legenda pública.", source: "youtube" } });
+    expect(await (await app.request(`/api/production/transcript/${id}`)).json()).toMatchObject({ transcript: { text: "Legenda pública.", source: "youtube", language: null, kind: null } });
     const body = new FormData();
     body.set("file", new Blob(["audio"]), "sample.wav");
     body.set("videoId", id);
     expect((await app.request("/api/production/audio", { method: "POST", body })).status).toBe(200);
-    expect(await (await app.request(`/api/production/transcript/${id}`)).json()).toEqual({ transcript: { text: "Texto do começo ao fim.", source: "openai" } });
+    expect(await (await app.request(`/api/production/transcript/${id}`)).json()).toMatchObject({ transcript: { text: "Texto do começo ao fim.", source: "openai" } });
     expect(mockedFetch).toHaveBeenCalledTimes(3);
   } finally { await db.close(); }
 });

@@ -34,3 +34,16 @@ for ($tentativa = 1; $tentativa -le 4; $tentativa++) {
   if ($codigo -eq 0) { break }
   if ($tentativa -lt 4) { Start-Sleep -Seconds 180 }
 }
+
+# Transcrição grátis pela legenda do YouTube dos vídeos longos dos últimos 3 dias (yt-dlp, sem baixar vídeo).
+# Para sozinha se o YouTube pedir calma; o que faltar entra na próxima rodada.
+if (Get-Command yt-dlp -ErrorAction SilentlyContinue) {
+  & cmd.exe /d /c "npm run --silent worker -- transcripts --days 3 --limit 400 >> `"$log`" 2>&1"
+  Write-Log "=== transcrições $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $LASTEXITCODE)"
+} else {
+  Write-Log "yt-dlp não encontrado: transcrições puladas."
+}
+
+# Miniaturas dos vídeos de destaque novos viram vetor visual (CLIP no PC, grátis) para a busca de capas parecidas.
+& cmd.exe /d /c "npm run --silent worker -- thumbs --limit 3000 >> `"$log`" 2>&1"
+Write-Log "=== miniaturas $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $LASTEXITCODE)"

@@ -21,7 +21,7 @@ it("anuncia ferramentas de leitura e consulta vídeos no painel com os filtros r
   await client.connect(clientLink);
   try {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(14);
+    expect(tools).toHaveLength(17);
     expect(tools.map(tool=>tool.name)).toEqual(expect.arrayContaining(["garimpo_oportunidades","garimpo_cobertura","garimpo_comparar_canais","garimpo_biblioteca","garimpo_acompanhamentos","garimpo_similares_por_texto"]));
     expect(tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name).sort()).toEqual(["garimpo_favoritar", "garimpo_salvar_na_pasta"]);
     expect(tools.every((tool) => tool.annotations?.destructiveHint === false)).toBe(true);
@@ -68,7 +68,7 @@ it("descobre o OAuth e exige assinatura, audiência, escopo e conta autorizada n
   const client = new Client({ name: "remote-test", version: "1" });
   try {
     await client.connect(transport);
-    expect((await client.listTools()).tools).toHaveLength(14);
+    expect((await client.listTools()).tools).toHaveLength(17);
   } finally { await client.close(); }
 });
 
@@ -81,13 +81,15 @@ it("liga buscas de vídeos e canais e o detalhe do canal a uma tela do MCP Apps 
   await client.connect(clientLink);
   try {
     const { tools } = await client.listTools();
-    for (const name of ["garimpo_buscar_canais", "garimpo_buscar_videos", "garimpo_detalhar_canal", "garimpo_recomendacoes_modelagem", "garimpo_oportunidades", "garimpo_comparar_canais", "garimpo_biblioteca", "garimpo_similares_por_texto"]) {
+    for (const name of ["garimpo_buscar_canais", "garimpo_buscar_videos", "garimpo_detalhar_canal", "garimpo_recomendacoes_modelagem", "garimpo_oportunidades", "garimpo_comparar_canais", "garimpo_biblioteca", "garimpo_similares_por_texto", "garimpo_monetizacao", "garimpo_miniaturas_parecidas"]) {
       expect(tools.find((t) => t.name === name)?._meta).toMatchObject({ ui: { resourceUri: GARIMPO_UI_URI } });
     }
     const { contents } = await client.readResource({ uri: GARIMPO_UI_URI });
     const page = contents[0] as { mimeType: string; text: string; _meta?: { ui?: { csp?: { resourceDomains?: string[] } } } };
     expect(page.mimeType).toBe("text/html;profile=mcp-app");
     expect(page.text).toContain("const GarimpoApp = ");
+    expect(page.text).toContain("thumbs.v1");
+    expect(page.text).toContain("monetization.v1");
     expect(page.text).not.toMatch(/export\s*\{[^}]*as App/);
     expect(page._meta?.ui?.csp?.resourceDomains).toContain("https://yt3.ggpht.com");
     const result = await client.callTool({ name: "garimpo_buscar_canais", arguments: { query: "gta" } });

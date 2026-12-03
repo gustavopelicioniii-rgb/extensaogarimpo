@@ -140,7 +140,7 @@ export function registerOAuthRoutes(app: Hono, deps: OAuthDeps) {
 
   const form = (p: ReturnType<typeof authorizeParams>, name: string, error?: string) => page("Conectar ao Garimpo", `
     <h1>Conectar ao Garimpo</h1>
-    <p><b>${esc(name)}</b> quer consultar a sua base do Garimpo (somente leitura: canais, vídeos, pastas, nichos e moldes).</p>
+    <p><b>${esc(name)}</b> quer consultar a sua base do Garimpo (canais, vídeos, pastas, nichos e moldes). Ele também pode salvar canais em pastas e favoritar, mas nunca apaga nada.</p>
     <form method="post" action="/oauth/authorize">
       ${Object.entries({ client_id: p.clientId, redirect_uri: p.redirectUri, state: p.state, code_challenge: p.challenge, code_challenge_method: p.method, response_type: p.responseType })
         .map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join("")}

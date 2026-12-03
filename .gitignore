@@ -5,7 +5,6 @@ node_modules/
 dist/
 *.lock
 .vercel/
-api/garimpo.mjs
 
 .env.*
 !.env.example

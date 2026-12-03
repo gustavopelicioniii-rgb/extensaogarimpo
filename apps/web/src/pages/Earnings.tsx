@@ -1,8 +1,8 @@
-import { MONETIZATION_LABEL, MONTHLY_VIEWS_SOURCE_LABEL, type ChannelEarnings, type RuleApi } from "@minerador/core";
+import { MONETIZATION_LABEL, MONTHLY_VIEWS_SOURCE_LABEL, YPP, YPP_STATUS_LABEL, type ChannelEarnings, type RuleApi, type YppRecord, type YppStatus } from "@minerador/core";
 import { useState } from "react";
 import { Icon } from "../Icon";
-import { ErrorBox, Loading } from "../components";
-import { api, fmtC, fmtDateTime, href, useApi } from "../lib";
+import { Avatar, ErrorBox, Loading } from "../components";
+import { api, fmt, fmtC, fmtDateTime, href, useApi } from "../lib";
 
 export const usd = (n: number) =>
   `US$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: n < 10 ? 2 : 0, maximumFractionDigits: n < 10 ? 2 : 0 })}`;
@@ -25,7 +25,7 @@ export function EarningsCard({ earnings }: { earnings: ChannelEarnings | undefin
     <ul className="earnings-reasons">{m.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
     {e && <p className="muted">
       {fmtC(e.monthlyViews)} views/mês ({MONTHLY_VIEWS_SOURCE_LABEL[e.source]}){e.shortShare > 0 ? `, ${Math.round(e.shortShare * 100)}% de Shorts` : ""}.
-      {" "}RPM {usd(e.rpm.longMin)}–{usd(e.rpm.longMax)} em longos{e.rpmSource === "niche" ? " (do nicho)" : ""} e {usd(e.rpm.shortMin)}–{usd(e.rpm.shortMax)} em Shorts.
+      {" "}RPM {usd(e.rpm.longMin)}–{usd(e.rpm.longMax)} em longos{e.rpmSource === "niche" ? " (do nicho)" : e.rpmSource === "reference" ? " (referência do nicho e país)" : ""} e {usd(e.rpm.shortMin)}–{usd(e.rpm.shortMax)} em Shorts.
     </p>}
     <p className="muted">
       {m.check ? `Anúncios conferidos pela extensão em ${fmtDateTime(m.check.checkedAt)}.` : "A extensão confere os anúncios quando você abre o canal no YouTube."}
@@ -131,5 +131,97 @@ export function EarningsSettings() {
         </table></div>
         : <p className="muted">Nenhum nicho cadastrado ainda.</p>)}
     </section>
+  </div>;
+}
+
+/* ------------------------------------------------ varredura de monetização (YPP + RPM) */
+
+interface YppItem extends YppRecord {
+  channelId: string; title: string; handle: string | null; avatarUrl: string | null; nicheName: string | null; country: string | null;
+}
+
+const YPP_TONE: Record<YppStatus, string> = { monetized: "ok", eligible: "ok", likely: "ok", near: "", far: "off", unknown: "" };
+const YPP_SHORT: Record<YppStatus, string> = { monetized: "Monetizado", eligible: "Já cumpre", likely: "Provavelmente cumpre", near: "Perto", far: "Longe", unknown: "Sem dados" };
+const RPM_SOURCE: Record<string, string> = { niche: "do nicho", reference: "referência do nicho e país", default: "padrão" };
+
+/** Barra de progresso do melhor caminho: 4 mil horas ou 10 mi de views em Shorts. */
+function YppProgress({ y }: { y: YppRecord }) {
+  const hours = y.watchHours.mid / YPP.full.watchHours, shorts = y.shortsViews90d / YPP.full.shortsViews90d;
+  const best = Math.min(1, Math.max(hours, shorts));
+  return <div title={y.reasons.join("\n")}>
+    <div className="ypp-bar"><i style={{ width: `${Math.round(best * 100)}%` }} /></div>
+    <small className="muted">{shorts > hours ? `${fmtC(y.shortsViews90d)} / 10 mi views em Shorts` : `${fmtC(y.watchHours.mid)} / 4 mil horas`}</small>
+  </div>;
+}
+
+/** Cartão do canal: requisitos do Programa de Parcerias pela última varredura. */
+export function YppCard({ ypp }: { ypp: YppRecord | null | undefined }) {
+  if (!ypp) return null;
+  return <section className="panel analysis-card earnings-card">
+    <div className="analysis-card-head"><h2><Icon name="chart" />Requisitos do Programa de Parcerias</h2><a href={href("/monetizacao")}>Ver todos →</a></div>
+    <div className="earnings-row">
+      <span className={`earnings-status ${YPP_TONE[ypp.status]}`}>{YPP_STATUS_LABEL[ypp.status]}</span>
+      {ypp.entryTier && ypp.status !== "monetized" && <span className="earnings-status">Nível de entrada atingido</span>}
+    </div>
+    <YppProgress y={ypp} />
+    <ul className="earnings-reasons">{ypp.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+    <p className="muted">
+      Média de views dos longos do ano: {fmtC(ypp.medianViewsLong)} · {fmt(ypp.uploads90d)} envios em 90 dias · RPM {usd(ypp.rpm.min)}–{usd(ypp.rpm.max)} ({RPM_SOURCE[ypp.rpm.source] ?? ypp.rpm.source}).
+      {" "}Horas = views × duração × retenção típica; calculado em {fmtDateTime(ypp.computedAt)}.
+    </p>
+  </section>;
+}
+
+const STATUS_FILTERS: [string, string][] = [["", "Todos"], ["eligible,likely", "Cumprem"], ["near", "Perto"], ["far", "Longe"], ["monetized", "Monetizados"]];
+const SORTS: [string, string][] = [["earnings", "Maior ganho"], ["rpm", "Maior RPM"], ["hours", "Mais horas"], ["subs", "Mais inscritos"]];
+
+/** Página Monetização: todos os canais com requisitos do YPP, RPM e ganhos estimados. */
+export function MonetizationPage() {
+  const [status, setStatus] = useState("");
+  const [sort, setSort] = useState("earnings");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const { data, error, reload } = useApi<{ items: YppItem[]; total: number; computedAt: string | null }>(
+    `/api/monetization?${new URLSearchParams({ status, sort, q, limit: "50", offset: String(page * 50) })}`);
+  const sweep = async () => { setBusy(true); try { await api("/api/monetization/sweep", { method: "POST" }); reload(); } finally { setBusy(false); } };
+  return <div className="page">
+    <h1 className="nx-h1">Monetização estimada</h1>
+    <p className="nx-sub-line">
+      Requisitos do Programa de Parcerias (1.000 inscritos + 4.000 horas em 12 meses ou 10 milhões de views de Shorts em 90 dias), RPM e ganhos do mês.
+      Tudo é estimativa: o YouTube não publica horas assistidas nem receita de canais alheios.
+    </p>
+    <div className="earnings-actions" style={{ flexWrap: "wrap", margin: "10px 0" }}>
+      {STATUS_FILTERS.map(([v, label]) => <button key={v} className={`btn sm ${status === v ? "primary" : "ghost"}`} onClick={() => { setStatus(v); setPage(0); }}>{label}</button>)}
+      <select className="input" value={sort} onChange={(e) => { setSort(e.target.value); setPage(0); }} aria-label="Ordenar">
+        {SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      </select>
+      <input className="input" placeholder="Nome ou @ do canal" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+      <button className="btn sm" disabled={busy} onClick={() => void sweep()}>{busy ? "Calculando…" : "Recalcular agora"}</button>
+      {data?.computedAt && <span className="muted">Atualizado em {fmtDateTime(data.computedAt)} · {fmt(data.total)} canais</span>}
+    </div>
+    {error ? <ErrorBox error={error} /> : !data ? <Loading /> : !data.items.length
+      ? <p className="muted">Nada com esses filtros. Se a lista está vazia, clique em Recalcular agora.</p>
+      : <div className="table-wrap"><table>
+        <thead><tr>
+          <th>Canal</th><th>Situação</th><th className="r">Inscritos</th><th>Horas / Shorts</th>
+          <th className="r">Média views</th><th className="r">RPM longos</th><th className="r">Ganho do mês</th>
+        </tr></thead>
+        <tbody>{data.items.map((y) => <tr key={y.channelId}>
+          <td><a className="cell-chan" href={href(`/canal/${y.channelId}`)}><Avatar src={y.avatarUrl} />
+            <span><b>{y.title}</b><small>{[y.nicheName, y.country].filter(Boolean).join(" · ") || y.handle || y.channelId}</small></span></a></td>
+          <td><span className={`earnings-status ${YPP_TONE[y.status]}`} title={YPP_STATUS_LABEL[y.status]} style={{ whiteSpace: "nowrap" }}>{YPP_SHORT[y.status]}</span>{y.partial && <small className="muted"> · parcial</small>}</td>
+          <td className="r num">{fmt(y.subs)}</td>
+          <td><YppProgress y={y} /></td>
+          <td className="r num">{fmtC(y.medianViewsLong)}</td>
+          <td className="r num" title={RPM_SOURCE[y.rpm.source] ?? y.rpm.source}>{usd(y.rpm.min)}–{usd(y.rpm.max)}</td>
+          <td className="r num">{y.earnings ? `${usd(y.earnings.min)}–${usd(y.earnings.max)}` : "—"}</td>
+        </tr>)}</tbody>
+      </table></div>}
+    {data && data.total > 50 && <div className="earnings-actions" style={{ marginTop: 10 }}>
+      <button className="btn sm ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>← Anterior</button>
+      <span className="muted">Página {page + 1} de {Math.ceil(data.total / 50)}</span>
+      <button className="btn sm ghost" disabled={(page + 1) * 50 >= data.total} onClick={() => setPage(page + 1)}>Próxima →</button>
+    </div>}
   </div>;
 }

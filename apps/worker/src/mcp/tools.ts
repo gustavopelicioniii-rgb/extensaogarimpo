@@ -38,7 +38,7 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
   async function read<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
     const url = new URL(path, panel);
     for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v));
-    const res = await fetcher(url, { redirect: "error", signal: AbortSignal.timeout(12_000) }).catch(() => {
+    const res = await fetcher(url, { redirect: "error", signal: AbortSignal.timeout(25_000) }).catch(() => {
       throw new Error("O painel do Garimpo está indisponível. Inicie com npm run serve e confira GARIMPO_PANEL_URL.");
     });
     if (res.status === 404) throw new Error("Item não encontrado na base do Garimpo.");
@@ -107,7 +107,7 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
     annotations, _meta: ui,
   }, async ({ channelId }) => {
     const r = await read<ChannelDetail>(`/api/channels/${channelId}`);
-    return reply({ channel: channel(r.channel), highlights: r.topVideos.map(video), recent: r.recentVideos.map(video) });
+    return reply({ channel: channel(r.channel), monetization: r.ypp ?? null, highlights: r.topVideos.map(video), recent: r.recentVideos.map(video) });
   });
   server.registerTool("garimpo_listar_colecoes", {
     title: "Listar pastas e nichos", description: "Mostra os IDs das pastas e nichos para filtrar as buscas.",
@@ -149,6 +149,57 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
   },async p=>reply(await read("/api/research/similar",{videoId:p.videoId,limit:p.limit})));
   const saving = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const channelId = z.string().regex(/^UC[\w-]{22}$/);
+  registerAppTool(server, "garimpo_monetizacao", {
+    title: "Monetização e RPM estimados",
+    description: "Lista canais da base com os requisitos do Programa de Parcerias do YouTube estimados (1.000 inscritos + 4.000 horas assistidas em 12 meses ou 10 milhões de views de Shorts em 90 dias), média de views, RPM e ganhos do mês estimados. Tudo é estimativa: o YouTube não publica esses números de canais alheios.",
+    inputSchema: {
+      status: z.array(z.enum(["monetized", "eligible", "likely", "near", "far", "unknown"])).optional()
+        .describe("monetized = anúncios ou membros vistos; eligible = já cumpre; likely = provavelmente; near = perto; far = longe"),
+      sort: z.enum(["earnings", "hours", "subs", "rpm"]).default("earnings"),
+      minRpm: z.number().min(0).max(100).optional().describe("RPM mínimo de longos em US$"),
+      nicheId: z.number().int().positive().optional(),
+      query: z.string().max(100).optional().describe("Parte do nome ou @ do canal"),
+      limit,
+    },
+    annotations, _meta: ui,
+  }, async (p) => {
+    const r = await read<{ items: unknown[]; total: number; computedAt: string | null }>("/api/monetization", {
+      status: p.status?.join(","), sort: p.sort, minRpm: p.minRpm, niche: p.nicheId, q: p.query, limit: p.limit,
+    });
+    return reply({ version: "monetization.v1", total: r.total, computedAt: r.computedAt, items: r.items,
+      note: "Estimativas: horas assistidas = views × duração × retenção típica; RPM = faixa do nicho-mãe ajustada pelo país (ou o RPM do nicho nas Configurações)." });
+  });
+  registerAppTool(server, "garimpo_miniaturas_parecidas", {
+    title: "Miniaturas parecidas",
+    description: "A partir de um vídeo (ID ou link), acha vídeos de OUTROS canais da base com miniatura visualmente parecida (CLIP) que também fizeram sucesso. Use para ver se o estilo de capa de um vídeo que bombou se repete em outros canais.",
+    inputSchema: {
+      video: z.string().min(11).max(200).describe("ID do vídeo ou link do YouTube"),
+      minViews: z.number().int().min(0).default(100_000).describe("Só vídeos com pelo menos essas views"),
+      minSimilarity: z.number().min(0.5).max(0.99).default(0.7).describe("Quão parecida a capa precisa ser (0,7 = mesmo estilo; 0,9 = quase igual)"),
+      sameChannel: z.boolean().default(false).describe("Incluir vídeos do próprio canal"),
+      limit,
+    },
+    annotations, _meta: ui,
+  }, async (p) => {
+    const id = /([A-Za-z0-9_-]{11})(?:[?&#].*)?$/.exec(p.video.trim().replace(/\/+$/, ""))?.[1];
+    if (!id) throw new Error("Não reconheci o vídeo. Mande o ID de 11 caracteres ou o link.");
+    const r = await read<{ reference: VideoCard | null; items: { video: VideoCard; similarity: number }[]; indexed: number; note?: string }>(
+      `/api/thumbs/similar/${id}`, { limit: p.limit, minViews: p.minViews, minSimilarity: p.minSimilarity, sameChannel: p.sameChannel ? 1 : undefined });
+    return reply({ version: "thumbs.v1", reference: r.reference ? video(r.reference) : { id, url: `https://www.youtube.com/watch?v=${id}` },
+      indexed: r.indexed, note: r.note, videos: r.items.map(x => ({ ...video(x.video), similarity: x.similarity })) });
+  });
+  server.registerTool("garimpo_transcricao", {
+    title: "Ler a transcrição de um vídeo",
+    description: "Retorna o texto falado de um vídeo da base (tirado da legenda do YouTube, manual ou automática). Use para estudar roteiro, gancho e estrutura de um vídeo que se destacou.",
+    inputSchema: { videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/), maxChars: z.number().int().min(500).max(60_000).default(20_000) },
+    annotations,
+  }, async ({ videoId, maxChars }) => {
+    const r = await read<{ transcript: { text: string; source: string; language: string | null; kind: string | null } | null }>(`/api/production/transcript/${videoId}`);
+    if (!r.transcript) return reply({ videoId, transcript: null, note: "Ainda sem transcrição: a legenda é buscada todo dia para os vídeos longos novos (npm run worker -- transcripts)." });
+    const { text, source, language, kind } = r.transcript;
+    return reply({ videoId, language, origem: source === "youtube" ? (kind === "manual" ? "legenda manual do YouTube" : "legenda automática do YouTube") : source,
+      chars: text.length, truncated: text.length > maxChars, transcript: text.slice(0, maxChars) });
+  });
   server.registerTool("garimpo_salvar_na_pasta", {
     title: "Salvar canal numa pasta", description: "Coloca um canal da base numa pasta do Garimpo, pelo nome da pasta. Cria a pasta se ela não existir e criarSeFaltar for verdadeiro. Não remove nada.",
     inputSchema: { channelId, pasta: z.string().trim().min(1).max(80), criarSeFaltar: z.boolean().default(true) },

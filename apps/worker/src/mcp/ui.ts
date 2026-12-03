@@ -80,6 +80,7 @@ const CSS = `
 .ctop img{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:none;background:var(--line)}
 .nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tags{display:flex;gap:5px;flex-wrap:wrap}.tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted)}
+.barra{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:2px 0 6px}.barra i{display:block;height:100%;background:#2e9d5b}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.nums b{display:block;font-size:14px}.nums small{color:var(--muted);font-size:11px}
 .oculta{visibility:hidden}
 .resumo{color:var(--muted);font-size:12px;margin:8px 2px 0;line-height:1.5}.resumo b{color:var(--fg)}
@@ -202,7 +203,7 @@ function normal(v) {
   return { id, title: v.title, channel: v.channel || v.channelTitle, channelId: v.channelId, views: v.views ?? m.views,
     viewsPerHourMeasured: v.viewsPerHourMeasured ?? v.vph ?? m.vph, viewsPerHourLifetime: v.viewsPerHourLifetime ?? v.vphLifetime ?? m.vphLifetime,
     outlier: v.outlier ?? m.outlier, publishedAt: v.publishedAt, durationSec: v.durationSec ?? m.durationSec,
-    thumbnail: v.thumbnail || v.thumbUrl, url: v.url || "https://www.youtube.com/watch?v=" + id };
+    thumbnail: v.thumbnail || v.thumbUrl, url: v.url || "https://www.youtube.com/watch?v=" + id, similarity: v.similarity };
 }
 
 function cartaoVideo(v) {
@@ -211,7 +212,8 @@ function cartaoVideo(v) {
   const meta = el("div", { class: "meta" },
     el("b", {}, num(v.views)), " visualizações",
     ritmo != null ? el("span", {}, " · ", el("b", {}, porHora(ritmo))) : null,
-    data(v.publishedAt) ? " · " + data(v.publishedAt) : null);
+    data(v.publishedAt) ? " · " + data(v.publishedAt) : null,
+    v.similarity != null ? el("span", {}, " · ", el("b", {}, Math.round(v.similarity * 100) + "%"), " parecida") : null);
   const canal = v.channel ? el("button", { class: "canal", title: "Ver vídeos de " + v.channel, onclick: (e) => { e.stopPropagation(); abrirCanal(v.channelId); } }, v.channel) : null;
   return el("article", { class: "cartao", title: v.title, onclick: () => abrir(v.url) },
     el("div", { class: "thumb" }, foto(v.thumbnail), selo(v.outlier), estrela({ kind: "video", id: v.id, title: v.title, channelId: v.channelId || undefined, channelTitle: v.channel || undefined }), duracao(v.durationSec) ? el("span", { class: "dur" }, duracao(v.durationSec)) : null),
@@ -237,6 +239,24 @@ function cartaoCanal(c) {
       el("div", {}, el("b", {}, num(c.medianLongViews)), el("small", {}, "mediana")),
       el("div", {}, el("b", {}, c.subscriberGrowth7d == null ? "—" : "+" + num(c.subscriberGrowth7d)), el("small", {}, "7 dias"))),
     c.id ? el("div", { class: "acoes" }, botaoPasta(c.id), el("button", { class: "btn", onclick: (e) => { e.stopPropagation(); favoritarCanal(c.id, e.currentTarget); } }, "☆ Favoritar")) : null);
+}
+
+const YPP_ROTULO = { monetized: "Monetizado", eligible: "Já cumpre o YPP", likely: "Provavelmente cumpre", near: "Perto de cumprir", far: "Longe do YPP", unknown: "Sem dados" };
+const usd = (v) => v == null ? "—" : "US$ " + (v >= 1000 ? num(v) : String(v).replace(".", ","));
+function cartaoMonetizacao(m) {
+  const horas = Math.min(1, (m.watchHours && m.watchHours.mid || 0) / 4000);
+  const shorts = Math.min(1, (m.shortsViews90d || 0) / 10000000);
+  const melhor = Math.max(horas, shorts);
+  return el("article", { class: "cartao", title: (m.reasons || []).join("
+"), onclick: () => abrirCanal(m.channelId) },
+    el("div", { class: "ctop" }, foto(m.avatarUrl), el("div", { style: "min-width:0" }, el("div", { class: "nome" }, m.title), el("div", { class: "meta" }, [m.nicheName, m.country].filter(Boolean).join(" · ")))),
+    el("div", { class: "tags" }, el("span", { class: "tag" }, YPP_ROTULO[m.status] || m.status), m.entryTier && m.status !== "monetized" ? el("span", { class: "tag" }, "nível de entrada") : null, m.partial ? el("span", { class: "tag" }, "dados parciais") : null),
+    el("div", { class: "meta" }, "Requisito: " + (shorts > horas ? "Shorts " + num(m.shortsViews90d) + " / 10 mi" : "horas " + num(m.watchHours && m.watchHours.mid) + " / 4 mil")),
+    el("div", { class: "barra" }, el("i", { style: "width:" + Math.round(melhor * 100) + "%" })),
+    el("div", { class: "nums" },
+      el("div", {}, el("b", {}, num(m.subs)), el("small", {}, "inscritos")),
+      el("div", {}, el("b", {}, m.earnings ? usd(m.earnings.min) + "–" + usd(m.earnings.max).replace("US$ ", "") : "—"), el("small", {}, "por mês (est.)")),
+      el("div", {}, el("b", {}, usd(m.rpm && m.rpm.min) + "–" + String(m.rpm && m.rpm.max).replace(".", ",")), el("small", {}, "RPM longos"))));
 }
 
 /** Bloco recolhível com grade e "Mostrar mais 10"; buscarMais pede mais itens ao servidor quando a lista local acaba. */
@@ -301,8 +321,13 @@ function desenharCanal(d, comVoltar) {
   const voltar = comVoltar ? el("button", { class: "voltar", onclick: () => raiz.replaceChildren(...pilha.pop()) }, "← Voltar") : null;
   const recentes = [...(d.recent || [])].sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
   const acoes = c.id ? el("div", { class: "acoes" }, botaoPasta(c.id), el("button", { class: "btn", onclick: (e) => favoritarCanal(c.id, e.currentTarget) }, "☆ Favoritar"), el("button", { class: "btn", onclick: () => abrir(c.url || "https://www.youtube.com/channel/" + c.id) }, "Abrir no YouTube")) : null;
+  const m = d.monetization;
+  const mon = m ? el("p", { class: "meta", title: (m.reasons || []).join("
+") },
+    el("b", {}, YPP_ROTULO[m.status] || m.status), " · ~" + num(m.watchHours.mid) + " h assistidas em 12 meses · RPM " + usd(m.rpm.min) + "–" + String(m.rpm.max).replace(".", ",") +
+    (m.earnings ? " · " + usd(m.earnings.min) + "–" + usd(m.earnings.max).replace("US$ ", "") + "/mês (estimativa)" : "")) : null;
   raiz.replaceChildren(...[voltar,
-    bloco({ titulo: (c.title || "Canal") + " · vídeos", foto: c.avatar, extra: num(c.subscribers) + " inscritos", antes: acoes, itens: recentes, cartao: cartaoVideo }),
+    bloco({ titulo: (c.title || "Canal") + " · vídeos", foto: c.avatar, extra: num(c.subscribers) + " inscritos", antes: el("div", {}, acoes, mon), itens: recentes, cartao: cartaoVideo }),
     (d.highlights || []).length ? bloco({ titulo: "Destaques do canal", itens: d.highlights, cartao: cartaoVideo }) : null].filter(Boolean));
 }
 
@@ -373,6 +398,19 @@ const FILTRO_VIDEOS = [
 const FILTRO_CANAIS = [["Idade do canal", "maxAgeDays", [[null, "Qualquer"], [30, "Até 30 dias"], [90, "Até 90 dias"], [365, "Até 1 ano"]], null]];
 
 function desenhar(dados) {
+  if (dados.version === "thumbs.v1") {
+    pilha = [];
+    return raiz.replaceChildren(
+      dados.reference && dados.reference.title ? bloco({ titulo: "Vídeo de referência", itens: [dados.reference], cartao: cartaoVideo }) : el("p", { class: "muted" }, "Vídeo de referência fora da base."),
+      bloco({ titulo: "Miniaturas parecidas em outros canais", extra: num(dados.indexed) + " capas comparadas", itens: dados.videos || [], cartao: cartaoVideo,
+        vazio: dados.note || "Nenhuma capa parecida o bastante entre os vídeos de destaque da base.", buscarMais: maisDe("garimpo_miniaturas_parecidas", "videos") }));
+  }
+  if (dados.version === "monetization.v1") {
+    pilha = [];
+    return raiz.replaceChildren(bloco({ titulo: "Monetização estimada", extra: num(dados.total) + " canais", itens: dados.items || [], cartao: cartaoMonetizacao,
+      antes: el("p", { class: "muted" }, "Estimativa: horas = views × duração × retenção típica; RPM = faixa do nicho ajustada pelo país. O YouTube não publica esses números de canais alheios."),
+      buscarMais: maisDe("garimpo_monetizacao", "items") }));
+  }
   if (dados.version === "opportunities.v1") { pilha = []; return raiz.replaceChildren(...desenharOportunidades(dados)); }
   if (dados.source === "base-garimpo" && dados.items) { pilha = []; return raiz.replaceChildren(...desenharComparacao(dados)); }
   if (dados.source === "garimpo-local" && dados.items) { pilha = []; return raiz.replaceChildren(...desenharBiblioteca(dados)); }

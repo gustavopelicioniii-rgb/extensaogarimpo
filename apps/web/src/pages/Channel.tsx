@@ -1,6 +1,6 @@
 import type { ChannelCard, ChannelDetail, PublicEvidence, SimilarResponse } from "@minerador/core";
 import { ChannelRow } from "../rows";
-import { EarningsCard } from "./Earnings";
+import { EarningsCard, YppCard } from "./Earnings";
 import { useEffect, useState } from "react";
 import { useMeta } from "../App";
 import { Icon, type IconName } from "../Icon";
@@ -209,6 +209,7 @@ export function ChannelPage({ id }: { id: string }) {
       </>}
       {active === "ganhos" && <>
       <EarningsCard earnings={data.earnings} />
+      <YppCard ypp={data.ypp} />
       <section className="panel pad section channel-signals">
         <div>
           <h2>Idioma e país</h2>

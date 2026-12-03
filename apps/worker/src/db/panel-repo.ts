@@ -76,6 +76,8 @@ export function toChannelCard(r: Row, rules: Rules): ChannelCard {
     discoveredVia: str(r.discovered_via),
     rarity: rarityOf(num(r.max_outlier_30d), subs, rules),
     lastRefreshedAt: iso(r.last_refreshed_at),
+    country: str(r.country),
+    language: str(r.channel_language),
     monetization: monetizationVerdict({
       subs,
       subsHidden: Boolean(r.subs_hidden),
@@ -187,7 +189,10 @@ export async function listVideos(db: Db, f: VideoFilter, now: Date): Promise<{ i
       and ($4::text = 'include' or ($4::text = 'only') = v.is_short)
       and ($5::bigint is null or c.subs <= $5::bigint)
       and ($6::double precision is null or v.outlier >= $6::double precision)
-      and ($7::text is null or v.title ilike '%' || $7::text || '%' or c.title ilike '%' || $7::text || '%')
+      and ($7::text is null or v.video_id in (
+        select t.video_id from videos t where t.title ilike '%' || $7::text || '%'
+        union select t.video_id from videos t join channels tc using (channel_id) where tc.title ilike '%' || $7::text || '%'
+      ))
       and (not $8::boolean or exists (select 1 from folder_channels fc where fc.channel_id = c.channel_id))
       and ($9::int is null or exists (select 1 from folder_channels fc where fc.channel_id = c.channel_id and fc.folder_id = $9::int))
       and (not $10::boolean or exists (
@@ -213,8 +218,11 @@ export async function listVideos(db: Db, f: VideoFilter, now: Date): Promise<{ i
     f.run != null,
     typeof f.run === "number" ? f.run : null,
   ];
+  // Primeiro só os IDs (índice enxuto, sem abrir a linha inteira do vídeo); depois os dados completos dos escolhidos.
+  const tail = `order by ${order}, v.views desc nulls last, v.published_at desc, v.video_id`;
   const [items, total] = await Promise.all([
-    db.query<Row>(`${VIDEO_SELECT} ${where} order by ${order}, v.views desc nulls last, v.published_at desc, v.video_id limit $12 offset $13`, [...params, f.limit, f.offset]),
+    db.query<Row>(`with picked as (select v.video_id from videos v join channels c using (channel_id) ${where} ${tail} limit $12 offset $13)
+      ${VIDEO_SELECT} where v.video_id in (select video_id from picked) ${tail}`, [...params, f.limit, f.offset]),
     db.query<{ n: number }>(`select count(*)::int as n from videos v join channels c using (channel_id) ${where}`, params),
   ]);
   return { items: items.rows.map(toVideoCard), total: Number(total.rows[0]?.n ?? 0) };

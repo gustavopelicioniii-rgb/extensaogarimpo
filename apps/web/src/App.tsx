@@ -24,6 +24,8 @@ import { FolderPage, FoldersPage } from "./pages/Folders";
 import { MoldsPage } from "./pages/Molds";
 import { ProductionPage } from "./pages/Production";
 import { NichesPage } from "./pages/Niches";
+import { MonetizationPage } from "./pages/Earnings";
+import { ThumbSimilarPage } from "./pages/ThumbSimilar";
 import { RulesPage } from "./pages/Rules";
 import { TodayPage } from "./pages/Today";
 import { SearchPage } from "./pages/Search";
@@ -62,6 +64,8 @@ function Page() {
   if (p === "/extensao/recursos") return <Suspense fallback={<Loading />}><CreatorTools route={route} /></Suspense>;
   if (p === "/ferramentas") return <FreeTools />;
   if (p === "/oportunidades") return <OpportunityWorkspace />;
+  if (p === "/monetizacao") return <MonetizationPage />;
+  if (p === "/capas-parecidas") return <ThumbSimilarPage route={route} />;
   if (p === "/cobertura") return <CoveragePage />;
   if (p === "/comparar-canais") return <ChannelComparison route={route} />;
   if (p === "/referencias") return <SimilarVideoPage route={route} />;

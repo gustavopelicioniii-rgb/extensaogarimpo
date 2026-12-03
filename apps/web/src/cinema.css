@@ -330,6 +330,8 @@ main:focus { outline: none; }
 .earnings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .earnings-status { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 99px; font-weight: 600; font-size: 13px; background: var(--panel-2); border: 1px solid var(--line); }
 .earnings-status.ok { background: #e3f6e6; color: #0b7a1f; border-color: #b9e6c1; }
+.ypp-bar { height: 6px; min-width: 120px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 4px 0 2px; }
+.ypp-bar i { display: block; height: 100%; background: #2e9d5b; }
 .earnings-status.off { background: #fdecea; color: #b3261e; border-color: #f4c7c3; }
 .earnings-value { font-size: 22px; font-family: var(--nx-num); font-variant-numeric: tabular-nums; }
 .earnings-value small { font-size: 13px; font-weight: 400; color: var(--muted, #78767a); }

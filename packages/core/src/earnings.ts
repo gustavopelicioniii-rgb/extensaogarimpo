@@ -77,8 +77,11 @@ export interface EarningsEstimate {
   max: number;
   currency: "USD";
   rpm: RpmRange;
-  /** "niche" quando o nicho do canal tem RPM próprio; senão o padrão das Configurações. */
-  rpmSource: "niche" | "default";
+  /**
+   * "niche": RPM próprio do nicho nas Configurações; "reference": faixa típica do nicho-mãe ajustada pelo país;
+   * "default": padrão das Configurações (sem nicho reconhecível).
+   */
+  rpmSource: "niche" | "reference" | "default";
 }
 
 /** Arredonda para leitura: centavos abaixo de US$ 10, dólares inteiros acima. */
@@ -103,10 +106,15 @@ export function estimateEarnings(mv: MonthlyViews, rpm: RpmRange, rpmSource: Ear
   };
 }
 
-/** RPM do nicho (só longos) sobre o padrão; Shorts sempre seguem o padrão. */
-export function resolveRpm(defaults: RpmRange, niche: { rpmMin: number | null; rpmMax: number | null } | null): { rpm: RpmRange; source: EarningsEstimate["rpmSource"] } {
+/** RPM do nicho (só longos) sobre a referência e o padrão; Shorts sempre seguem o padrão. */
+export function resolveRpm(
+  defaults: RpmRange,
+  niche: { rpmMin: number | null; rpmMax: number | null } | null,
+  reference?: { longMin: number; longMax: number } | null,
+): { rpm: RpmRange; source: EarningsEstimate["rpmSource"] } {
   if (niche && niche.rpmMin !== null && niche.rpmMax !== null)
     return { rpm: { ...defaults, longMin: Math.min(niche.rpmMin, niche.rpmMax), longMax: Math.max(niche.rpmMin, niche.rpmMax) }, source: "niche" };
+  if (reference) return { rpm: { ...defaults, longMin: reference.longMin, longMax: reference.longMax }, source: "reference" };
   return { rpm: defaults, source: "default" };
 }
 

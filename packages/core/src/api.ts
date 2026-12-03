@@ -1,6 +1,7 @@
 /** Formatos das respostas da API do painel (usados pelo servidor e pelo front-end). */
 import type { NicheAssessment, Rarity } from "./panel";
 import type { ChannelEarnings, MonetizationStatus, RpmRange } from "./earnings";
+import type { YppRecord } from "./ypp";
 
 export interface ChannelCard {
   channelId: string;
@@ -36,6 +37,9 @@ export interface ChannelCard {
   lastRefreshedAt: string | null;
   /** Veredito estimado de monetização (sinais públicos; nunca dado oficial). */
   monetization?: MonetizationStatus;
+  /** País do canal e idioma principal: pesam no RPM de referência. */
+  country?: string | null;
+  language?: string | null;
 }
 
 export interface VideoCard {
@@ -171,6 +175,8 @@ export interface ChannelDetail {
   signals: ChannelSignals;
   /** Estimativa de ganhos e veredito de monetização (nunca dado oficial). */
   earnings?: ChannelEarnings;
+  /** Requisitos do Programa de Parcerias e RPM pela última varredura (estimativa). */
+  ypp?: YppRecord | null;
   channel: ChannelCard & {
     description: string | null;
     country: string | null;

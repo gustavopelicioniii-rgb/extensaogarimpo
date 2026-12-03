@@ -34,8 +34,9 @@ export function registerProductionRoutes(app: Hono, db: Db, client: ReturnType<t
   app.get("/api/production/transcript/:id", async (c) => {
     const id = c.req.param("id");
     if (!validProductionVideo(id)) return c.json({ error: "ID de vídeo inválido." }, 400);
-    const { rows } = await db.query<{ text: string; source: string }>(
-      "select transcript as text, source from production_transcripts where video_id = $1", [id],
+    const { rows } = await db.query<{ text: string; source: string; language: string | null; kind: string | null; updatedAt: string }>(
+      `select transcript as text, source, language, caption_kind as kind, updated_at as "updatedAt"
+         from production_transcripts where video_id = $1`, [id],
     );
     return c.json({ transcript: rows[0] ?? null });
   });
