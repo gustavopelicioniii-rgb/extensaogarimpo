@@ -109,7 +109,8 @@ Descoberta
   (todas aceitam --dry-run, --max-new N e --classify, que classifica com IA os canais novos)
 
 IA (Claude; precisa de ANTHROPIC_API_KEY)
-  ai classify [canal...] [--limit 50] [--force]
+  ai classify [canal...] [--limit 50] [--force] [--minutes N]
+  ai niches [--dry-run]   junta os nichos fora do catálogo nos nichos-mãe
                                Sem rosto, nicho, subnicho e formato de cada canal
   ai titles [--min 2] [--limit 200] [--niche X]
                                Extrai o molde dos títulos que estouraram

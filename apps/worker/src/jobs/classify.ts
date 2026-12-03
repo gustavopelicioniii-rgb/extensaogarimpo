@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { Rules } from "@minerador/core";
+import { catalogNiche, NICHE_CATALOG, type Rules } from "@minerador/core";
 import { z } from "zod";
 import { LlmAuthError, LlmImageError, LlmOutputError, LlmRefusalError, type JsonRequest, type Llm } from "../ai/llm";
 import {
@@ -12,7 +12,7 @@ import {
 } from "../db/ai-repo";
 import type { Db } from "../db/client";
 import type { AssessmentEvidence } from "../db/assessment-repo";
-import { listNiches, upsertNiche } from "../db/discovery-repo";
+import { upsertNiche } from "../db/discovery-repo";
 import { mapLimit } from "../util/concurrency";
 
 export interface AiContext {
@@ -47,7 +47,7 @@ const CLASSIFICATION_JSON_SCHEMA = {
     confidence: { type: "number", description: "certeza entre 0 e 1" },
     presenter: { type: "string", enum: [...PRESENTERS] },
     reason: { type: "string", description: "uma frase com a evidência usada" },
-    niche: { type: "string", description: "nicho amplo, curto, em português" },
+    niche: { type: "string", enum: [...NICHE_CATALOG], description: "nicho-mãe, sempre um nome do catálogo" },
     subniche: { type: "string", description: "recorte específico dentro do nicho, em português" },
     content_format: { type: "string", description: "como o vídeo é feito, ex.: narração sobre imagens de IA" },
     language: { type: "string", description: "Use und; idioma do áudio será obtido exclusivamente dos metadados locais." },
@@ -71,8 +71,8 @@ Rosto:
 - Títulos e descrições não confirmam presença nem ausência de rosto. Não assuma que assistiu aos vídeos.
 - Não deduza idioma do áudio pelo texto, país ou capas. Retorne language = "und"; metadados são tratados separadamente.
 
-Nicho: nomes curtos e genéricos em português (ex.: "Histórias de terror", "Curiosidades", "Finanças pessoais").
-Se algum dos nichos já usados na base servir, repita o nome exatamente igual. Subnicho é o recorte específico.`;
+Nicho: escolha SEMPRE um nome da lista de nichos-mãe, exatamente igual; use "Outros" só se nenhum servir.
+Subnicho é o recorte específico, curto, em português (ex.: "Lendas urbanas narradas", "Stickman sobre o Império Romano").`;
 
 const hq = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
@@ -101,7 +101,7 @@ export function buildClassificationRequest(
       // A descrição é limitada para manter o custo previsível; títulos e capas carregam o sinal principal.
       `Descrição: ${(input.description ?? "").slice(0, 1500) || "(vazia)"}\n\n` +
       `Títulos recentes:\n${titles || "(nenhum)"}\n\n` +
-      `Nichos já usados na base: ${knownNiches.length ? knownNiches.join("; ") : "(nenhum ainda)"}` +
+      `Nichos-mãe (escolha um): ${(knownNiches.length ? knownNiches : NICHE_CATALOG).join("; ")}` +
       (withImages ? "" : "\n\n(As imagens não puderam ser carregadas: faceless = null, presenter = incerto e confidence = 0. Use texto somente para tema e resumo.)"),
   });
   return { system: SYSTEM, content, jsonSchema: CLASSIFICATION_JSON_SCHEMA, schema: ClassificationSchema, maxTokens: 8000 };
@@ -121,7 +121,7 @@ export async function classifyChannels(ctx: AiContext, channelIds: readonly stri
   const log = ctx.log ?? (() => undefined);
   const result: ClassifyResult = { classified: 0, faceless: 0, errors: [], stoppedByBudget: false, costUsd: 0 };
   const costBefore = await aiCostOn(db, clock());
-  const niches = (await listNiches(db)).map((n) => n.name);
+  const niches: string[] = [...NICHE_CATALOG];
   let stop = false;
 
   await mapLimit(channelIds.slice(0, rules.aiMaxChannelsPerRun), rules.aiConcurrency, async (channelId) => {
@@ -164,10 +164,10 @@ export async function classifyChannels(ctx: AiContext, channelIds: readonly stri
 
       // Nicho só é criado/atribuído para canal sem nicho (não sobrescreve busca nem escolha manual).
       let nicheId: number | null = null;
-      const nicheName = c.niche.trim();
+      // A IA pode errar o nome (ou um modelo pequeno ignorar o enum): sempre cai num nicho do catálogo.
+      const nicheName = catalogNiche(c.niche, c.subniche);
       if (!input.niche_review_locked && input.niche_id === null && nicheName) {
         nicheId = await upsertNiche(db, nicheName);
-        if (!niches.some((n) => n.toLowerCase() === nicheName.toLowerCase())) niches.push(nicheName);
       }
       await saveClassification(
         db,

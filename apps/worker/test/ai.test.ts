@@ -114,7 +114,7 @@ describe("IA: classificação, moldes e similares", () => {
   });
   afterEach(async () => db.close());
 
-  it("classifica, cria o nicho uma vez e reaproveita o nome nas chamadas seguintes", async () => {
+  it("classifica sempre num nicho-mãe do catálogo e mostra o catálogo à IA", async () => {
     const llm = new FakeLlm(byChannel);
     const r = await classifyChannels(ctx(llm), [id("a"), id("b"), id("c")]);
     expect(r).toMatchObject({ classified: 3, faceless: 2, errors: [], stoppedByBudget: false });
@@ -131,11 +131,11 @@ describe("IA: classificação, moldes e similares", () => {
     });
     const niches = await listNiches(db);
     expect(niches.map((n) => [n.name, n.channels])).toEqual([
-      ["Culinária", 1],
+      ["Estilo de vida", 1],
       ["Histórias de terror", 2],
     ]);
-    // A 2ª chamada já recebe o nicho criado pela 1ª.
-    expect(text(llm.requests[1]!)).toContain("Nichos já usados na base: Histórias de terror");
+    // "Culinária" (fora do catálogo) cai em "Estilo de vida"; toda chamada recebe o catálogo inteiro.
+    expect(text(llm.requests[1]!)).toContain("Nichos-mãe (escolha um): Histórias de terror; True crime");
 
     const usage = await aiUsageSince(db, new Date(T0.getTime() - D));
     expect(usage).toMatchObject([{ model: "claude-opus-5-5", requests: 3, input_tokens: 3000, output_tokens: 600 }]);

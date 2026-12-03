@@ -1,4 +1,5 @@
 import type { Db } from "./client";
+import { catalogNiche, NICHE_CATALOG } from "@minerador/core";
 
 const json = (value: unknown) => JSON.stringify(value);
 
@@ -39,6 +40,43 @@ export async function listNiches(db: Db): Promise<NicheRow[]> {
      from niches n order by lower(n.name)`,
   );
   return rows;
+}
+
+export interface NicheMerge {
+  from: string;
+  to: string;
+  channels: number;
+}
+
+/**
+ * Junta os nichos que não são do catálogo no nicho-mãe correspondente (`catalogNiche`): os canais passam
+ * para o nicho-mãe, o nome antigo vira subnicho quando o canal não tem um, buscas salvas acompanham e o
+ * nicho antigo é apagado. Com `dryRun`, só devolve o plano.
+ */
+export async function consolidateNiches(db: Db, dryRun = false): Promise<NicheMerge[]> {
+  const catalog = new Set(NICHE_CATALOG.map((n) => n.toLocaleLowerCase("pt-BR")));
+  const plan: NicheMerge[] = [];
+  for (const n of await listNiches(db)) {
+    if (catalog.has(n.name.trim().toLocaleLowerCase("pt-BR"))) continue;
+    plan.push({ from: n.name, to: catalogNiche(n.name), channels: n.channels });
+  }
+  if (dryRun) return plan;
+  // "games" e "True Crime" já existiam com outra grafia: o catálogo dá o nome certo.
+  for (const name of NICHE_CATALOG) await db.query("update niches set name = $1 where lower(name) = lower($1) and name <> $1", [name]);
+  for (const m of plan) {
+    const target = await upsertNiche(db, m.to);
+    const { rows } = await db.query<{ id: number }>("select id from niches where name = $1", [m.from]);
+    const old = rows[0]?.id;
+    if (old === undefined || old === target) continue;
+    await db.query(
+      `update channels set niche_id = $2, subniche = coalesce(nullif(trim(subniche), ''), $3) where niche_id = $1`,
+      [old, target, m.from],
+    );
+    await db.query("update discovery_queries set niche_id = $2 where niche_id = $1", [old, target]);
+    await db.query("update niches set parent_id = null where parent_id = $1", [old]);
+    await db.query("delete from niches where id = $1", [old]);
+  }
+  return plan;
 }
 
 export async function setChannelNiche(db: Db, channelId: string, nicheId: number | null): Promise<void> {

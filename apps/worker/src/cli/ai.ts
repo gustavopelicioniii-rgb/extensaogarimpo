@@ -2,7 +2,7 @@ import { DAY_MS } from "@minerador/core";
 import {aiConfigured,aiProvider} from "../ai/openrouter";
 import { aiUsageSince, channelsForReview, channelsToClassify, listMolds, setFacelessManual } from "../db/ai-repo";
 import type { Db } from "../db/client";
-import { findNiche } from "../db/discovery-repo";
+import { consolidateNiches, findNiche, type NicheMerge } from "../db/discovery-repo";
 import { findChannels, getRules, listChannels, type ChannelView } from "../db/repo";
 import { classifyChannels, type AiContext, type ClassifyResult } from "../jobs/classify";
 import { findSimilarChannels } from "../jobs/similar";
@@ -61,8 +61,40 @@ export async function aiCommand(db: Db, aiFactory: () => Promise<AiContext>, res
       // Modelo local não tem limite diário: o --limit pedido no terminal vale por inteiro.
       // No OpenRouter gratuito o teto do lote continua protegendo a cota grátis.
       const run = aiProvider() === "ollama" ? { ...ctx, rules: { ...ctx.rules, aiMaxChannelsPerRun: Math.max(ctx.rules.aiMaxChannelsPerRun, ids.length) } } : ctx;
+      const minutes = numFlag(args, "minutes", 0);
+      if (minutes > 0) {
+        // Madrugada (scripts/classificar-noite.ps1): um canal por vez até o prazo; o resto fica para a próxima noite.
+        const deadline = Date.now() + minutes * 60_000;
+        let done = 0, faceless = 0, failures = 0;
+        console.log(`Classificando até ${ids.length} canais com ${ctx.llm.model} por até ${minutes} minutos…`);
+        for (const id of ids) {
+          if (Date.now() >= deadline) break;
+          try {
+            const r = await classifyChannels({ ...run, rules: { ...run.rules, aiMaxChannelsPerRun: Math.max(run.rules.aiMaxChannelsPerRun, 1) } }, [id]);
+            done += r.classified;
+            faceless += r.faceless;
+            failures += r.errors.length;
+            if (r.stoppedByBudget) break;
+          } catch (error) {
+            failures++;
+            console.log(`Falhou em ${id}: ${(error as Error).message}`);
+          }
+        }
+        console.log(`Classificados ${done} canais (${faceless} sem rosto), ${failures} falhas, ${ids.length - done - failures} ficam para a próxima.`);
+        return;
+      }
       console.log(`Classificando ${ids.length} canais com ${ctx.llm.model}…`);
       printClassify(await classifyChannels(run, ids));
+      return;
+    }
+    case "niches": {
+      const dry = args.flags.has("dry-run");
+      const plan = await consolidateNiches(db, dry);
+      const byTarget = new Map<string, NicheMerge[]>();
+      for (const m of plan) byTarget.set(m.to, [...(byTarget.get(m.to) ?? []), m]);
+      for (const [to, list] of [...byTarget].sort((a, b) => a[0].localeCompare(b[0], "pt-BR")))
+        console.log(`${to} ← ${list.map((m) => `${m.from} (${m.channels})`).join(", ")}`);
+      console.log(`${dry ? "Plano: " : ""}${plan.length} nichos ${dry ? "seriam juntados" : "juntados"} em ${byTarget.size} nichos-mãe.`);
       return;
     }
     case "titles": {
