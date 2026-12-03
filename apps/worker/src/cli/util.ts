@@ -9,6 +9,7 @@ export interface Args {
 /** Flags que recebem valor (`--x 10`). As demais são liga/desliga. */
 export const VALUE_FLAGS = new Set([
   "limit",
+  "reason",
   "min-age",
   "min-subs",
   "min-views",

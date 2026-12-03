@@ -23,6 +23,7 @@ import {
 import { loadConfig } from "./config";
 import { openDb, type Db } from "./db/client";
 import { findNiche } from "./db/discovery-repo";
+import { blockChannels } from "./db/blocked-channels";
 import { migrate } from "./db/migrate";
 import { listVideos } from "./db/panel-repo";
 import {
@@ -249,6 +250,16 @@ async function main(argv: string[]) {
         const applied = await migrate(db);
         console.log(applied.length ? `Aplicadas: ${applied.join(", ")}` : "Banco já está atualizado.");
         console.log(`Banco: ${db.kind === "pglite" ? `embutido em ${config.pgliteDir}` : "Postgres (DATABASE_URL)"}`);
+        break;
+      }
+      case "block": {
+        // Apaga de vez (vídeos inclusos) e impede que qualquer descoberta traga o canal de volta.
+        const ids = rest.filter((id) => /^UC[\w-]{22}$/.test(id));
+        if (!ids.length || ids.length !== rest.length) throw new Error("Informe IDs de canal (UC…). Ex.: npm run worker -- block UCxxxx --reason \"emissora\"");
+        const r = await blockChannels(db, ids, strFlag(args, "reason") ?? "removido a pedido do usuário");
+        for (const c of r.blocked) console.log(`  apagado e bloqueado: ${c.title ?? c.channelId} (${c.videos} vídeos)`);
+        if (r.missing.length) console.log(`  já fora da base (só bloqueados): ${r.missing.join(", ")}`);
+        console.log(`${r.blocked.length} canais e ${r.blocked.reduce((a, c) => a + c.videos, 0)} vídeos apagados.`);
         break;
       }
       case "add": {

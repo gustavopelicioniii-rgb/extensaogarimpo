@@ -1677,6 +1677,7 @@ var HUNT_LANGUAGES = ["en", "pt", "es", "de", "ru", "it"];
 var isHuntLanguage = (value) => Boolean(value && HUNT_LANGUAGES.includes(value));
 
 // packages/core/src/niche-block.ts
+var ALWAYS_BLOCKED_NICHES = ["tv"];
 var words = (body2) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${body2})(?![\\p{L}\\p{N}])`, "iu");
 var REACT_WORDS = words(
   [
@@ -1765,6 +1766,91 @@ var MOVIE_TITLE = words(
   ].join("|")
 );
 var MUSIC_CATEGORY = "10";
+var TV_BRANDS = [
+  "globo",
+  "tv globo",
+  "rede globo",
+  "ge",
+  "g1",
+  "gshow",
+  "globoplay",
+  "globonews",
+  "sportv",
+  "premiere",
+  "multishow",
+  "gnt",
+  "record",
+  "recordtv",
+  "record news",
+  "r7",
+  "sbt",
+  "sbt news",
+  "band",
+  "band jornalismo",
+  "bandsports",
+  "redetv",
+  "tv cultura",
+  "jovem pan",
+  "jovem pan news",
+  "uol",
+  "cnn",
+  "cnn brasil",
+  "cnn espa\xF1ol",
+  "espn",
+  "tnt sports",
+  "fox news",
+  "fox sports",
+  "bbc",
+  "bbc news",
+  "bbc brasil",
+  "nbc",
+  "nbc news",
+  "cbs",
+  "cbs news",
+  "abc news",
+  "sky news",
+  "sky sports",
+  "dazn",
+  "telemundo",
+  "univision",
+  "televisa",
+  "tv azteca",
+  "rtp",
+  "sic",
+  "tvi",
+  "rai",
+  "zdf",
+  "ard",
+  "swr",
+  "rt",
+  "dw",
+  "euronews",
+  "al jazeera",
+  "caz[e\xE9] ?tv",
+  "history",
+  "history channel",
+  "discovery",
+  "discovery channel",
+  "national geographic",
+  "nat geo",
+  "the tonight show starring jimmy fallon",
+  "the daily show",
+  "the late show with stephen colbert",
+  "jimmy kimmel live",
+  "late night with seth meyers",
+  "dtv bharat",
+  "aaj tak",
+  "ndtv",
+  "zee news",
+  "abp news"
+].join("|");
+var TV_NAME = new RegExp(
+  `^(?:${TV_BRANDS})(?:[\\s\\-\u2013\xB7|]+(?:tv|news|sports?|esportes?|brasil|oficial|official|jornalismo|aktuell))*$`,
+  "iu"
+);
+var TV_WORDS = words(["emissora", "rede globo", "tv globo", "tv record", "rede record", "rede bandeirantes", "canal de televis\xE3o", "tv channel network"].join("|"));
+var NEWS_NAME = words(["news", "not\xEDcias", "noticias", "jornal", "report", "aktuell", "nachrichten", "\u043D\u043E\u0432\u043E\u0441\u0442\u0438", "headlines"].join("|"));
+var NEWS_CATEGORY = "25";
 var share = (videos, test) => videos.length ? videos.filter(test).length / videos.length : 0;
 function blockedNicheReason(input, blocked) {
   const sample2 = input.videos.slice(0, 50);
@@ -1780,6 +1866,13 @@ function blockedNicheReason(input, blocked) {
   if (blocked.includes("movies")) {
     if (MOVIE_NAME.test(input.channelTitle) && (sample2.length < 2 || share(sample2, (v) => MOVIE_TITLE.test(v.title)) >= 0.2)) return "canal de filmes (nome do canal)";
     if (sample2.length >= 2 && share(sample2, (v) => MOVIE_TITLE.test(v.title)) >= 0.6) return "canal de filmes (t\xEDtulos dos v\xEDdeos)";
+  }
+  if (blocked.includes("tv")) {
+    const name = input.channelTitle.normalize("NFKC").replace(/\s+/g, " ").trim();
+    if (TV_NAME.test(name) || TV_WORDS.test(name)) return "emissora de TV ou grande ve\xEDculo (nome do canal)";
+    const news = share(sample2, (v) => v.category_id === NEWS_CATEGORY);
+    if (sample2.length >= 2 && news >= 0.5 && NEWS_NAME.test(name)) return "canal de not\xEDcias (nome e categoria Not\xEDcias do YouTube)";
+    if (sample2.length >= 2 && news >= 0.8 && (input.subs ?? 0) >= 1e6) return "ve\xEDculo de not\xEDcias (categoria Not\xEDcias e mais de 1 milh\xE3o de inscritos)";
   }
   return null;
 }
@@ -2801,7 +2894,8 @@ import { z } from "zod";
 // apps/worker/src/mcp/ui.ts
 import { readFileSync as readFileSync2 } from "node:fs";
 import { createRequire } from "node:module";
-var GARIMPO_UI_URI = "ui://garimpo/painel.html";
+var GARIMPO_UI_URI = "ui://garimpo/painel-v2.html";
+var GARIMPO_UI_DOMAIN = "https://garimpo-youtube-hazel.vercel.app";
 var UI_IMAGE_DOMAINS = ["https://yt3.ggpht.com", "https://yt3.googleusercontent.com", "https://i.ytimg.com"];
 var cached;
 function appLibrary(source) {
@@ -3299,8 +3393,13 @@ function createGarimpoMcp(panel, fetcher = fetch) {
   function reply(data) {
     return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
   }
-  const ui = { ui: { resourceUri: GARIMPO_UI_URI } };
-  const csp = { ui: { csp: { resourceDomains: UI_IMAGE_DOMAINS } } };
+  const ui = { ui: { resourceUri: GARIMPO_UI_URI }, "openai/outputTemplate": GARIMPO_UI_URI };
+  const csp = {
+    ui: { csp: { resourceDomains: UI_IMAGE_DOMAINS }, prefersBorder: false },
+    "openai/widgetDomain": GARIMPO_UI_DOMAIN,
+    "openai/widgetCSP": { resource_domains: UI_IMAGE_DOMAINS, connect_domains: [] },
+    "openai/widgetDescription": "Cart\xF5es de v\xEDdeos e canais do Garimpo com miniatura, m\xE9tricas e a\xE7\xF5es."
+  };
   registerAppResource(server, "Tela do Garimpo", GARIMPO_UI_URI, {
     description: "Cart\xF5es de v\xEDdeos e canais da base, com miniatura, outlier e m\xE9tricas, abertos dentro da conversa.",
     _meta: csp
@@ -5446,6 +5545,17 @@ async function similarCounts(db, ids2, minScore) {
   return out;
 }
 
+// apps/worker/src/db/blocked-channels.ts
+var json4 = (v) => JSON.stringify(v);
+async function blockedChannelIds(db, ids2) {
+  if (!ids2.length) return /* @__PURE__ */ new Set();
+  const { rows } = await db.query(
+    "select channel_id from blocked_channels where channel_id in (select jsonb_array_elements_text($1::jsonb))",
+    [json4(ids2)]
+  );
+  return new Set(rows.map((r) => r.channel_id));
+}
+
 // apps/worker/src/jobs/discover.ts
 var clockOf = (ctx) => ctx.clock ?? (() => /* @__PURE__ */ new Date());
 var languageNames = new Intl.DisplayNames("pt-BR", { type: "language" });
@@ -5463,6 +5573,11 @@ async function evaluateChannels(ctx, runId, kind, channelIds, bestVideo, nicheFo
       video_published_at: v?.publishedAt || null
     };
   };
+  const banned = await blockedChannelIds(db, channelIds);
+  for (const id2 of banned) {
+    rows.push({ channel_id: id2, channel_title: null, channel_subs: null, channel_created_at: null, ...videoFields(id2), decision: "rejected", reason: "canal bloqueado (removido da base a seu pedido)", score: null });
+  }
+  channelIds = channelIds.filter((id2) => !banned.has(id2));
   const known = await knownChannelIds(db, channelIds);
   const toEvaluate = opts.search ? channelIds : channelIds.filter((id2) => !known.has(id2));
   for (const id2 of opts.search ? [] : known) {
@@ -5689,8 +5804,9 @@ async function evaluateFilteredChannel(ctx, channel2, filters, now, exclude = []
     const row = toVideoRow(video2, ctx.rules);
     return row && row.channel_id === channel2.channel_id && !row.live_status && Date.parse(row.published_at) <= now.getTime() ? [row] : [];
   });
-  if (exclude.length) {
-    const blocked = blockedNicheReason({ channelTitle: channel2.title, videos }, exclude);
+  {
+    const niches = [.../* @__PURE__ */ new Set([...ALWAYS_BLOCKED_NICHES, ...exclude])];
+    const blocked = blockedNicheReason({ channelTitle: channel2.title, subs: channel2.subs_hidden ? null : channel2.subs, videos }, niches);
     if (blocked) return { ok: false, count: 0, reason: blocked };
   }
   const signals = summarizeSignals(videos, channel2.channel_id);
@@ -9964,7 +10080,7 @@ function parse(schema, input) {
   if (!result.success) throw new CreationError("Dados inv\xE1lidos para o contrato de cria\xE7\xE3o.");
   return result.data;
 }
-var json4 = (c) => c.req.json().catch(() => null);
+var json5 = (c) => c.req.json().catch(() => null);
 var route = (fn) => async (c) => {
   c.header("Cache-Control", "private, no-store");
   try {
@@ -9994,7 +10110,7 @@ function registerThumbnailHistoryRoutes(app2, db, clock) {
     return c.json({ items: rows.map(toThumbnail) });
   }));
   app2.post("/api/thumbnail-versions", limited, route(async (c) => {
-    const data = parse(Thumbnail, await json4(c));
+    const data = parse(Thumbnail, await json5(c));
     if (!thumbnailUrl(data.url, config())) throw new CreationError("URL de thumb inv\xE1lida. Use HTTPS p\xFAblico do YouTube ou de um prefixo de storage aprovado, sem query/credenciais.");
     if (data.projectId) await readProject(db, data.projectId);
     if (data.videoId && !(await db.query(`select 1 from videos where video_id=$1 union all select 1 from discovery_bookmarks where kind='video' and id=$1 limit 1`, [data.videoId])).rows.length) {
@@ -11433,17 +11549,17 @@ function page(title, body2, status = 200) {
 }
 function registerOAuthRoutes(app2, deps) {
   const originOf = (url) => deps.origin ?? new URL(url).origin;
-  const json5 = (body2, status = 200) => new Response(JSON.stringify(body2), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-  const oauthError = (error, description, status = 400) => json5({ error, error_description: description }, status);
+  const json6 = (body2, status = 200) => new Response(JSON.stringify(body2), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  const oauthError = (error, description, status = 400) => json6({ error, error_description: description }, status);
   const protectedResource = (c) => {
     const origin = originOf(c.req.url);
-    return json5({ resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: [OAUTH_SCOPE], bearer_methods_supported: ["header"] });
+    return json6({ resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: [OAUTH_SCOPE], bearer_methods_supported: ["header"] });
   };
   app2.get(PROTECTED_RESOURCE_PATH, protectedResource);
   app2.get("/.well-known/oauth-protected-resource", protectedResource);
   const metadata = (c) => {
     const origin = originOf(c.req.url);
-    return json5({
+    return json6({
       issuer: origin,
       authorization_endpoint: `${origin}/oauth/authorize`,
       token_endpoint: `${origin}/oauth/token`,
@@ -11464,7 +11580,7 @@ function registerOAuthRoutes(app2, deps) {
     if (!uris.length || uris.length > 5 || !uris.every((u) => u.length <= 500 && validRedirect(u))) return oauthError("invalid_redirect_uri", "Informe de 1 a 5 URLs de retorno HTTPS.");
     const name = typeof body2?.client_name === "string" ? body2.client_name.slice(0, 80) : "Cliente MCP";
     const clientId = await sign(deps.secret, "client", { r: uris, n: name }, 10 * 365 * 86400, origin, `${origin}/oauth`);
-    return json5({ client_id: clientId, client_name: name, redirect_uris: uris, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", scope: OAUTH_SCOPE }, 201);
+    return json6({ client_id: clientId, client_name: name, redirect_uris: uris, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", scope: OAUTH_SCOPE }, 201);
   });
   const client = async (origin, clientId) => {
     const p = await read(deps.secret, clientId, "client", origin, `${origin}/oauth`);
@@ -11548,7 +11664,7 @@ function registerOAuthRoutes(app2, deps) {
       if (p.c !== get("client_id").slice(-43) || p.r !== get("redirect_uri")) return oauthError("invalid_grant", "Cliente ou URL de retorno n\xE3o conferem.");
       const verifier = get("code_verifier");
       if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || s256(verifier) !== p.pk) return oauthError("invalid_grant", "PKCE n\xE3o confere.");
-      return json5(await issue());
+      return json6(await issue());
     }
     if (get("grant_type") === "refresh_token") {
       try {
@@ -11556,7 +11672,7 @@ function registerOAuthRoutes(app2, deps) {
       } catch {
         return oauthError("invalid_grant", "Token de renova\xE7\xE3o inv\xE1lido ou vencido.");
       }
-      return json5(await issue());
+      return json6(await issue());
     }
     return oauthError("unsupported_grant_type", "Use authorization_code ou refresh_token.");
   });

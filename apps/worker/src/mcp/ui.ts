@@ -5,7 +5,10 @@ import { createRequire } from "node:module";
  * Tela do Garimpo que o Claude (ou o ChatGPT) abre dentro da conversa (MCP Apps). Uma tela só desenha os três
  * formatos de resposta: lista de vídeos, vídeos de um canal e lista de canais.
  */
-export const GARIMPO_UI_URI = "ui://garimpo/painel.html";
+/** O endereço é a chave de cache da tela no ChatGPT: mude a versão quando a tela mudar de forma incompatível. */
+export const GARIMPO_UI_URI = "ui://garimpo/painel-v2.html";
+/** Domínio do app para o ChatGPT (openai/widgetDomain). O Claude ignora as chaves "openai/". */
+export const GARIMPO_UI_DOMAIN = "https://garimpo-youtube-hazel.vercel.app";
 
 /** Domínios das fotos de perfil e miniaturas do YouTube que a tela pode carregar. */
 export const UI_IMAGE_DOMAINS = ["https://yt3.ggpht.com", "https://yt3.googleusercontent.com", "https://i.ytimg.com"];

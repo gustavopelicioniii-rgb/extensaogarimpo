@@ -82,11 +82,12 @@ it("liga buscas de vídeos e canais e o detalhe do canal a uma tela do MCP Apps 
   try {
     const { tools } = await client.listTools();
     for (const name of ["garimpo_buscar_canais", "garimpo_buscar_videos", "garimpo_detalhar_canal", "garimpo_recomendacoes_modelagem", "garimpo_oportunidades", "garimpo_comparar_canais", "garimpo_biblioteca", "garimpo_similares_por_texto", "garimpo_monetizacao", "garimpo_miniaturas_parecidas"]) {
-      expect(tools.find((t) => t.name === name)?._meta).toMatchObject({ ui: { resourceUri: GARIMPO_UI_URI } });
+      expect(tools.find((t) => t.name === name)?._meta).toMatchObject({ ui: { resourceUri: GARIMPO_UI_URI }, "openai/outputTemplate": GARIMPO_UI_URI });
     }
     const { contents } = await client.readResource({ uri: GARIMPO_UI_URI });
     const page = contents[0] as { mimeType: string; text: string; _meta?: { ui?: { csp?: { resourceDomains?: string[] } } } };
     expect(page.mimeType).toBe("text/html;profile=mcp-app");
+    expect(page._meta).toMatchObject({ "openai/widgetDomain": "https://garimpo-youtube-hazel.vercel.app", "openai/widgetCSP": { resource_domains: expect.arrayContaining(["https://i.ytimg.com"]) } });
     expect(page.text).toContain("const GarimpoApp = ");
     expect(page.text).toContain("thumbs.v1");
     expect(page.text).toContain("monetization.v1");

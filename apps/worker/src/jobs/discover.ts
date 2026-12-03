@@ -1,5 +1,6 @@
-import { DAY_MS, CHANNEL_SEARCH_DEFAULTS, NEW_CHANNEL_MAX_AGE_DAYS, blockedNicheReason, evaluateCandidate, isShort, parseIsoDuration, titleToQuery, type BlockedNiche, type ChannelSearch, type Rules } from "@minerador/core";
+import { DAY_MS, ALWAYS_BLOCKED_NICHES, CHANNEL_SEARCH_DEFAULTS, NEW_CHANNEL_MAX_AGE_DAYS, blockedNicheReason, evaluateCandidate, isShort, parseIsoDuration, titleToQuery, type BlockedNiche, type ChannelSearch, type Rules } from "@minerador/core";
 import type { Db } from "../db/client";
+import { blockedChannelIds } from "../db/blocked-channels";
 import { upsertVideos, type VideoRow } from "../db/repo";
 import {
   channelsForRelated,
@@ -104,6 +105,12 @@ async function evaluateChannels(
     };
   };
 
+  // Canais removidos a pedido do usuário nunca voltam, venha a descoberta de onde vier.
+  const banned = await blockedChannelIds(db, channelIds);
+  for (const id of banned) {
+    rows.push({ channel_id: id, channel_title: null, channel_subs: null, channel_created_at: null, ...videoFields(id), decision: "rejected", reason: "canal bloqueado (removido da base a seu pedido)", score: null });
+  }
+  channelIds = channelIds.filter((id) => !banned.has(id));
   const known = await knownChannelIds(db, channelIds);
   const toEvaluate = opts.search ? channelIds : channelIds.filter((id) => !known.has(id));
   for (const id of opts.search ? [] : known) {
@@ -364,8 +371,9 @@ async function evaluateFilteredChannel(ctx: DiscoverContext, channel: ReturnType
     const row = toVideoRow(video, ctx.rules);
     return row && row.channel_id === channel.channel_id && !row.live_status && Date.parse(row.published_at) <= now.getTime() ? [row] : [];
   });
-  if (exclude.length) {
-    const blocked = blockedNicheReason({ channelTitle: channel.title, videos }, exclude);
+  {
+    const niches = [...new Set([...ALWAYS_BLOCKED_NICHES, ...exclude])];
+    const blocked = blockedNicheReason({ channelTitle: channel.title, subs: channel.subs_hidden ? null : channel.subs, videos }, niches);
     if (blocked) return { ok: false, count: 0, reason: blocked };
   }
   const signals = summarizeSignals(videos, channel.channel_id);

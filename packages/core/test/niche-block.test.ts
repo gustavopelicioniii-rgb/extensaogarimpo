@@ -50,3 +50,23 @@ describe("nicho recusado: filmes e minidramas completos", () => {
     expect(blockedNicheReason({ channelTitle: "Doc", videos: vids(["How the movie was made", "Documentário completo sobre Roma", "O filme que mudou a história"]) }, all)).toBeNull();
   });
 });
+
+describe("emissoras e notícias", () => {
+  const vids = (n: number, category: string | null = null) => Array.from({ length: n }, (_, i) => ({ title: `Vídeo ${i}`, category_id: category }));
+  it("recusa emissoras e grandes veículos pelo nome", () => {
+    for (const name of ["CazéTV", "ge tv", "g1", "CNN", "CNN Brasil", "HISTORY", "The Daily Show", "SWR Aktuell", "Rede Globo", "Jovem Pan News", "SBT", "Record TV"])
+      expect(blockedNicheReason({ channelTitle: name, videos: vids(3) }, ["tv"]), name).toMatch(/emissora/);
+  });
+  it("recusa canais de notícias pela categoria com nome de notícia ou tamanho de veículo", () => {
+    expect(blockedNicheReason({ channelTitle: "A2Z News", videos: vids(10, "25") }, ["tv"])).toMatch(/notícias/);
+    expect(blockedNicheReason({ channelTitle: "Aaj Ki Report", videos: vids(10, "25") }, ["tv"])).toMatch(/notícias/);
+    expect(blockedNicheReason({ channelTitle: "Grande Portal", subs: 3_000_000, videos: vids(10, "25") }, ["tv"])).toMatch(/notícias/);
+  });
+  it("deixa passar canais comuns com TV no nome e documentários na categoria Notícias", () => {
+    for (const name of ["Mini Mello TV", "Vida Animal TV", "Chintu Pintu TV", "GTA6 daily news", "Bandeiras do Mundo", "History in Minutes"])
+      expect(blockedNicheReason({ channelTitle: name, videos: vids(3) }, ["tv"]), name).toBeNull();
+    expect(blockedNicheReason({ channelTitle: "Советские Хроники", subs: 28_000, videos: vids(10, "25") }, ["tv"])).toBeNull();
+    expect(blockedNicheReason({ channelTitle: "World View - Reportage", subs: 60_000, videos: vids(10, "25") }, ["tv"])).toBeNull();
+    expect(blockedNicheReason({ channelTitle: "CNN", videos: vids(3) }, ["music"])).toBeNull();
+  });
+});

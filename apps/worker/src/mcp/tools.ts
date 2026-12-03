@@ -2,7 +2,7 @@ import type { ChannelCard, ChannelDetail, FolderApi, MoldApi, NicheRowApi, Radar
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { GARIMPO_UI_URI, garimpoViewHtml, UI_IMAGE_DOMAINS } from "./ui";
+import { GARIMPO_UI_DOMAIN, GARIMPO_UI_URI, garimpoViewHtml, UI_IMAGE_DOMAINS } from "./ui";
 
 export function loopbackUrl(value: string): URL {
   const url = new URL(value);
@@ -62,8 +62,14 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
     return { content: [{ type: "text" as const, text: JSON.stringify(data) }], structuredContent: data };
   }
 
-  const ui = { ui: { resourceUri: GARIMPO_UI_URI } };
-  const csp = { ui: { csp: { resourceDomains: UI_IMAGE_DOMAINS } } };
+  // Padrão MCP Apps (Claude e ChatGPT) + apelidos do ChatGPT, que ele também lê.
+  const ui = { ui: { resourceUri: GARIMPO_UI_URI }, "openai/outputTemplate": GARIMPO_UI_URI };
+  const csp = {
+    ui: { csp: { resourceDomains: UI_IMAGE_DOMAINS }, prefersBorder: false },
+    "openai/widgetDomain": GARIMPO_UI_DOMAIN,
+    "openai/widgetCSP": { resource_domains: UI_IMAGE_DOMAINS, connect_domains: [] },
+    "openai/widgetDescription": "Cartões de vídeos e canais do Garimpo com miniatura, métricas e ações.",
+  };
   registerAppResource(server, "Tela do Garimpo", GARIMPO_UI_URI, {
     description: "Cartões de vídeos e canais da base, com miniatura, outlier e métricas, abertos dentro da conversa.", _meta: csp,
   }, async () => ({ contents: [{ uri: GARIMPO_UI_URI, mimeType: RESOURCE_MIME_TYPE, text: garimpoViewHtml(), _meta: csp }] }));
