@@ -8,6 +8,7 @@
     "@electric-sql/pglite": "^0.5.16",
     "@hono/node-server": "^2.1.8",
     "@minerador/core": "*",
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@remotion/bundler": "4.0.539",
     "@remotion/renderer": "4.0.539",

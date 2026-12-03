@@ -1,6 +1,8 @@
 import type { ChannelCard, ChannelDetail, FolderApi, MoldApi, NicheRowApi, RadarFeed, VideoCard } from "@minerador/core";
+import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { GARIMPO_UI_URI, garimpoViewHtml, UI_IMAGE_DOMAINS } from "./ui";
 
 export function loopbackUrl(value: string): URL {
   const url = new URL(value);
@@ -18,12 +20,12 @@ const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint
 const video = (v: VideoCard) => ({
   id: v.videoId, title: v.title, channelId: v.channelId, channel: v.channelTitle,
   views: v.views, viewsPerHourMeasured: v.vph, viewsPerHourLifetime: v.vphLifetime,
-  outlier: v.outlier, publishedAt: v.publishedAt, short: v.isShort,
+  outlier: v.outlier, publishedAt: v.publishedAt, short: v.isShort, durationSec: v.durationSec, channelAvatar: v.channelAvatarUrl,
   url: `https://www.youtube.com/watch?v=${v.videoId}`, thumbnail: v.thumbUrl,
 });
 
 const channel = (c: ChannelCard) => ({
-  id: c.channelId, title: c.title, handle: c.handle, subscribers: c.subs, ageDays: c.ageDays,
+  id: c.channelId, title: c.title, handle: c.handle, avatar: c.avatarUrl, subniche: c.subniche, faceless: c.isFaceless, subscribers: c.subs, ageDays: c.ageDays,
   totalViews: c.totalViews, medianLongViews: c.medianViewsLong, maxOutlier30d: c.maxOutlier30d,
   subscriberGrowth7d: c.subsGrowth7d, niche: c.nicheName, lastRefresh: c.lastRefreshedAt,
   url: `https://www.youtube.com/channel/${c.channelId}`,
@@ -47,10 +49,16 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
     return { content: [{ type: "text" as const, text: JSON.stringify(data) }], structuredContent: data };
   }
 
-  server.registerTool("garimpo_buscar_videos", {
+  const ui = { ui: { resourceUri: GARIMPO_UI_URI } };
+  const csp = { ui: { csp: { resourceDomains: UI_IMAGE_DOMAINS } } };
+  registerAppResource(server, "Tela do Garimpo", GARIMPO_UI_URI, {
+    description: "Cartões de vídeos e canais da base, com miniatura, outlier e métricas, abertos dentro da conversa.", _meta: csp,
+  }, async () => ({ contents: [{ uri: GARIMPO_UI_URI, mimeType: RESOURCE_MIME_TYPE, text: garimpoViewHtml(), _meta: csp }] }));
+
+  registerAppTool(server, "garimpo_buscar_videos", {
     title: "Buscar vídeos no Garimpo", description: "Filtra os vídeos já coletados por palavra-chave, período, formato e nicho. A ordenação por ritmo usa a média desde a publicação quando não há uma medição entre coletas.",
     inputSchema: { query: query.optional(), days, limit, nicheId: z.number().int().positive().optional(), sort: z.enum(["views", "vph", "outlier", "recent"]).default("vph"), format: z.enum(["all", "long", "short"]).default("all") },
-    annotations,
+    annotations, _meta: ui,
   }, async (p) => {
     const r = await read<{ items: VideoCard[]; total: number }>("/api/videos", {
       q: p.query, days: p.days, limit: p.limit, niche: p.nicheId, sort: p.sort,
@@ -58,11 +66,11 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
     });
     return reply({ total: r.total, videos: r.items.map(video) });
   });
-  server.registerTool("garimpo_recomendacoes_modelagem", {
+  registerAppTool(server, "garimpo_recomendacoes_modelagem", {
     title: "Consultar recomendações para modelagem",
     description: "Mostra vídeos e canais selecionados pela última varredura diária, com prioridade para áudio em português e inglês.",
     inputSchema: { limit },
-    annotations,
+    annotations, _meta: ui,
   }, async (p) => {
     const radar = await read<RadarFeed>("/api/radar");
     return reply({
@@ -71,18 +79,19 @@ export function createGarimpoMcp(panel: URL, fetcher: typeof fetch = fetch) {
       channels: radar.channels.slice(0, p.limit).map((item) => ({ ...channel(item.channel), reference: video(item.video) })),
     });
   });
-  server.registerTool("garimpo_buscar_canais", {
-    title: "Buscar canais no Garimpo", description: "Pesquisa canais da base por nome, pasta, nicho, idade ou inscritos.",
+  registerAppTool(server, "garimpo_buscar_canais", {
+    title: "Buscar canais no Garimpo", description: "Pesquisa canais da base por nome, pasta, nicho, idade ou inscritos. No chat, mostra os canais numa tela com foto e métricas.",
+    _meta: ui,
     inputSchema: { query: query.optional(), limit, folderId: z.number().int().positive().optional(), nicheId: z.number().int().positive().optional(), maxAgeDays: z.number().int().min(1).max(3650).optional(), maxSubscribers: z.number().int().min(0).max(1_000_000_000).optional() },
     annotations,
   }, async (p) => {
     const r = await read<{ items: ChannelCard[] }>("/api/channels", { q: p.query, limit: p.limit, folder: p.folderId, niche: p.nicheId, maxAge: p.maxAgeDays, maxSubs: p.maxSubscribers });
     return reply({ channels: r.items.map(channel) });
   });
-  server.registerTool("garimpo_detalhar_canal", {
+  registerAppTool(server, "garimpo_detalhar_canal", {
     title: "Consultar um canal", description: "Retorna métricas, vídeos recentes e destaques de um canal da base pelo ID UC.",
     inputSchema: { channelId: z.string().regex(/^UC[A-Za-z0-9_-]{22}$/) },
-    annotations,
+    annotations, _meta: ui,
   }, async ({ channelId }) => {
     const r = await read<ChannelDetail>(`/api/channels/${channelId}`);
     return reply({ channel: channel(r.channel), highlights: r.topVideos.map(video), recent: r.recentVideos.map(video) });

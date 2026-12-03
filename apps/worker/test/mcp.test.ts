@@ -5,6 +5,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { expect, it, vi } from "vitest";
 import { createRemoteMcpApp, MCP_METADATA, MCP_SCOPE, remoteConfig } from "../src/mcp/remote";
 import { createGarimpoMcp, loopbackUrl } from "../src/mcp/tools";
+import { appLibrary, GARIMPO_UI_URI } from "../src/mcp/ui";
 
 const panel = loopbackUrl("http://127.0.0.1:5177");
 
@@ -67,4 +68,35 @@ it("descobre o OAuth e exige assinatura, audiência, escopo e conta autorizada n
     await client.connect(transport);
     expect((await client.listTools()).tools).toHaveLength(12);
   } finally { await client.close(); }
+});
+
+it("liga buscas de vídeos e canais e o detalhe do canal a uma tela do MCP Apps com fotos do YouTube liberadas", async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [{ channelId: "UC1234567890123456789012", title: "Canal", handle: "@canal", avatarUrl: "https://yt3.ggpht.com/a.jpg", subs: 1000, nicheName: "Games", subniche: "GTA", isFaceless: true }] }));
+  const server = createGarimpoMcp(panel, fetcher);
+  const client = new Client({ name: "test", version: "1" });
+  const [clientLink, serverLink] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverLink);
+  await client.connect(clientLink);
+  try {
+    const { tools } = await client.listTools();
+    for (const name of ["garimpo_buscar_canais", "garimpo_buscar_videos", "garimpo_detalhar_canal", "garimpo_recomendacoes_modelagem"]) {
+      expect(tools.find((t) => t.name === name)?._meta).toMatchObject({ ui: { resourceUri: GARIMPO_UI_URI } });
+    }
+    const { contents } = await client.readResource({ uri: GARIMPO_UI_URI });
+    const page = contents[0] as { mimeType: string; text: string; _meta?: { ui?: { csp?: { resourceDomains?: string[] } } } };
+    expect(page.mimeType).toBe("text/html;profile=mcp-app");
+    expect(page.text).toContain("const GarimpoApp = ");
+    expect(page.text).not.toMatch(/export\s*\{[^}]*as App/);
+    expect(page._meta?.ui?.csp?.resourceDomains).toContain("https://yt3.ggpht.com");
+    const result = await client.callTool({ name: "garimpo_buscar_canais", arguments: { query: "gta" } });
+    expect(result.structuredContent).toMatchObject({ channels: [{ title: "Canal", avatar: "https://yt3.ggpht.com/a.jpg", subniche: "GTA", faceless: true }] });
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
+
+it("recusa a biblioteca da tela num formato que não sabe converter", () => {
+  expect(appLibrary("var a=1;export{a as App};")).toContain("const GarimpoApp = a;");
+  expect(() => appLibrary("export default 1")).toThrow();
 });
