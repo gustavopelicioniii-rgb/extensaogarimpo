@@ -8,7 +8,27 @@
 .collection-filter { margin-top:18px;max-width:320px; }
 .radar-personal p { grid-column:1/-1; }
 .recommendation-reasons,.search-budget { font-size:12px;color:var(--ink-2);margin-block:14px; }
-.search-budget { padding:18px 22px;border:1px solid var(--line);border-radius:10px;background:var(--panel); }
+.search-budget { padding:20px 22px;border:1px solid var(--line);border-radius:12px;background:var(--panel); }
+.budget-head { display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px; }
+.budget-head h3 { margin:0 0 4px;font-size:14px;font-weight:600;color:var(--ink); }
+.budget-head p { margin:0;font-size:12px;color:var(--ink-3); }
+.budget-link { flex:none;font-size:12px;font-weight:500;color:var(--ink-2);padding:6px 12px;border:1px solid var(--line-strong);border-radius:8px; }
+.budget-link:hover { color:var(--ink);background:var(--panel-2); }
+.budget-meters { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px; }
+.budget-meter { padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2); }
+.budget-meter-head { display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:12px;color:var(--ink-2); }
+.budget-meter-head b { font-size:18px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums; }
+.budget-meter-head small { font-size:11px;font-weight:400;color:var(--ink-3); }
+.budget-bar { height:6px;border-radius:6px;background:var(--line);overflow:hidden; }
+.budget-bar>i { display:block;height:100%;border-radius:6px;background:#2fb67c; }
+.budget-bar.mid>i { background:#e0a43a; }
+.budget-bar.low>i { background:var(--gold); }
+.budget-meter-foot { display:block;margin-top:8px;font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums; }
+.budget-note { margin:0;font-size:12px;color:var(--ink-3); }
+.budget-help { margin-top:14px;font-size:12px;color:var(--ink-3); }
+.budget-help>summary { cursor:pointer;width:max-content;color:var(--ink-3); }
+.budget-help>summary:hover { color:var(--ink-2); }
+.budget-help ul { margin:10px 0 0;padding-left:18px;display:grid;gap:5px;line-height:1.5; }
 @media(max-width:530px){.radar-personal{grid-template-columns:minmax(0,1fr);}}
 .discovery-suggestions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .discovery-suggestions > span { font-size:12px; color:var(--ink-3); margin-right:6px; }
