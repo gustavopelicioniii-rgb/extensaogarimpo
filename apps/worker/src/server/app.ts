@@ -90,6 +90,7 @@ import { registerFinderRoutes } from "./finder";
 import { registerLookalikeRoutes } from "./lookalike";
 import { readHuntStatus } from "../jobs/documentary-hunt";
 import { registerBookmarkRoutes } from "./bookmarks";
+import { registerBlockedRoutes } from "./blocked";
 import { registerResearchRoutes } from "./research";
 import { registerStudyRoutes } from "./study";
 import { registerCoverageRoutes } from "./coverage";
@@ -838,6 +839,7 @@ export function createApp(deps: AppDeps): Hono {
   registerFinderRoutes(app, { db, clock });
   registerLookalikeRoutes(app, { db, clock, tasks, youtubeKey: Boolean(deps.meta.youtubeKey) });
   registerBookmarkRoutes(app, db);
+  registerBlockedRoutes(app, db);
   registerStudyRoutes(app, db, clock);
   // Pesquisa descrita em texto livre: a IA vira o pedido em filtros e termos; o painel roda a busca no YouTube.
   app.post("/api/research/intent/ai", async (c) => {

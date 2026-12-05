@@ -68,7 +68,7 @@ function menu(): HTMLElement {
         tool("grid", "Testador de miniatura e título", { href: panelUrl("/#/extensao/testador") }),
         f.thumbCompressor && tool("image", "Compressor de miniaturas", { href: panelUrl("/#/extensao/recursos?f=compressor") }),
         tool("image", "Miniaturas semelhantes", { href: panelUrl(videoId ? `/#/thumbs?video=${encodeURIComponent(videoId)}` : "/#/thumbs") }),
-        f.swipeFile && tool("bookmark", "Biblioteca", { href: panelUrl("/#/biblioteca") }),
+        f.swipeFile && tool("bookmark", "Salvos", { href: panelUrl("/#/biblioteca") }),
         tool("target", "Nichos", { href: panelUrl("/#/nicho") }),
         shortsSwitch(),
       ),

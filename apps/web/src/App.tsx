@@ -27,6 +27,7 @@ import { NichesPage } from "./pages/Niches";
 import { MonetizationPage } from "./pages/Earnings";
 import { ThumbSimilarPage } from "./pages/ThumbSimilar";
 import { RulesPage } from "./pages/Rules";
+import { BlockedPage } from "./pages/Blocked";
 import { TodayPage } from "./pages/Today";
 import { SearchPage } from "./pages/Search";
 import { SettingsPage } from "./pages/Settings";
@@ -106,6 +107,7 @@ function Page() {
   if (p === "/descoberta/historico" || (p === "/descoberta" && route.params.has("run"))) return <DiscoveryPage route={route} />;
   if (p === "/descoberta") return <ResearchPage route={route} />;
   if (p === "/regras") return <RulesPage />;
+  if (p === "/bloqueados") return <BlockedPage />;
   return <ErrorBox error="Página não encontrada." />;
 }
 

@@ -47,3 +47,24 @@ export async function blockChannels(db: Db, ids: readonly string[], reason: stri
     missing: unique.filter((id) => !found.has(id)),
   };
 }
+
+export interface BlockedChannel {
+  channelId: string;
+  title: string | null;
+  reason: string;
+  blockedAt: string;
+}
+
+/** Canais bloqueados, do mais recente ao mais antigo. */
+export async function listBlockedChannels(db: Db): Promise<BlockedChannel[]> {
+  const { rows } = await db.query<{ channel_id: string; title: string | null; reason: string; blocked_at: Date | string }>(
+    "select channel_id, title, reason, blocked_at from blocked_channels order by blocked_at desc, channel_id",
+  );
+  return rows.map((r) => ({ channelId: r.channel_id, title: r.title, reason: r.reason, blockedAt: new Date(r.blocked_at).toISOString() }));
+}
+
+/** Tira o bloqueio: o canal pode voltar numa próxima descoberta (os dados apagados não voltam). */
+export async function unblockChannel(db: Db, channelId: string): Promise<boolean> {
+  const { rows } = await db.query("delete from blocked_channels where channel_id = $1 returning channel_id", [channelId]);
+  return rows.length > 0;
+}

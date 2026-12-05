@@ -2,7 +2,7 @@ import type { IconName } from "../Icon";
 
 /**
  * Mapa de navegação do painel (PRD docs/prd/redesign-garimpo.md, seção 4).
- * Cinco seções fixas na barra lateral; cada seção tem até quatro abas, e cada aba lista as
+ * Quatro seções fixas na barra lateral (reorganizado em 05/12/2026); cada seção tem até cinco abas, e cada aba lista as
  * visões que viraram filtros de uma mesma tela. Toda rota existente pertence a alguma visão.
  */
 
@@ -25,7 +25,7 @@ export interface SectionTab {
   views: SectionView[];
 }
 export interface Section {
-  id: "inicio" | "descobrir" | "canais" | "biblioteca" | "criar" | "configuracoes";
+  id: "inicio" | "descobrir" | "base" | "criar" | "configuracoes";
   label: string;
   icon: IconName;
   lede?: string;
@@ -59,7 +59,7 @@ export const SECTIONS: Section[] = [
     id: "descobrir",
     label: "Descobrir",
     icon: "search",
-    lede: "Vídeos, canais, nichos e palavras-chave numa tela só.",
+    lede: "Ache vídeos, canais e nichos novos, na sua base ou direto no YouTube.",
     tabs: [
       {
         id: "videos",
@@ -71,7 +71,6 @@ export const SECTIONS: Section[] = [
           research("miniaturas", "Grade de capas"),
           { label: "Em alta", path: "/videos" },
           { label: "Sem rosto", path: "/sem-rosto" },
-          { label: "Dos meus canais", path: "/meus-outliers" },
         ],
       },
       {
@@ -83,61 +82,68 @@ export const SECTIONS: Section[] = [
           { label: "Formato curto", path: "/nicho/canais/curto" },
           { label: "Tempo real", path: "/nicho/canais/tempo-real" },
           { label: "Encerrados", path: "/nicho/canais/encerrados" },
-          { label: "Achar parecidos", path: "/nicho/parecidos" },
         ],
       },
       {
         id: "nichos",
         label: "Nichos",
         views: [
+          { label: "Explorar nichos", path: "/nichos" },
           { label: "Visão geral", path: "/nicho" },
           { label: "Oportunidades", path: "/oportunidades" },
           { label: "Monetização", path: "/monetizacao" },
-          { label: "Capas parecidas", path: "/capas-parecidas" },
           { label: "Decks", path: "/nicho/decks" },
-          { label: "Explorar nichos", path: "/nichos" },
+          research("palavras-chave", "Palavras-chave"),
         ],
       },
-      { id: "palavras", label: "Palavras-chave", views: [research("palavras-chave", "Palavras-chave")] },
+      {
+        id: "parecidos",
+        label: "Parecidos",
+        views: [
+          { label: "Canais parecidos", path: "/nicho/parecidos", also: (r) => r.path.startsWith("/canal/") && r.path.endsWith("/parecidos") },
+          { label: "Vídeos parecidos", path: "/referencias" },
+          { label: "Capas parecidas", path: "/capas-parecidas" },
+        ],
+      },
     ],
   },
   {
-    id: "canais",
-    label: "Canais",
+    id: "base",
+    label: "Minha base",
     icon: "channels",
-    lede: "Analise um canal, acompanhe a sua base e compare concorrentes.",
+    lede: "Seus canais, o que você salvou e tudo o que já entrou na base.",
     tabs: [
-      { id: "analisar", label: "Analisar", views: [{ label: "Analisar canal", path: "/analise", also: (r) => r.path.startsWith("/canal/") }] },
-      { id: "base", label: "Minha base", views: [{ label: "Minha base", path: "/canais" }] },
-      { id: "rastreador", label: "Rastreador", views: [{ label: "Rastreador", path: "/nicho/rastreador" }] },
-      { id: "comparar", label: "Comparar", views: [{ label: "Comparar canais", path: "/comparar-canais" }, { label: "Vídeos parecidos", path: "/referencias" }] },
-    ],
-  },
-  {
-    id: "biblioteca",
-    label: "Biblioteca",
-    icon: "bookmark",
-    lede: "Tudo o que você salvou, acompanha e já pesquisou.",
-    tabs: [
-      { id: "novos", label: "Novos na base", views: [{ label: "Novos na base", path: "/entraram" }] },
+      {
+        id: "canais",
+        label: "Canais",
+        views: [
+          { label: "Minha base", path: "/canais" },
+          { label: "Analisar canal", path: "/analise", also: (r) => r.path.startsWith("/canal/") && !r.path.endsWith("/parecidos") },
+          { label: "Comparar", path: "/comparar-canais" },
+          { label: "Rastreador", path: "/nicho/rastreador" },
+          { label: "Outliers dos meus canais", path: "/meus-outliers" },
+        ],
+      },
       {
         id: "salvos",
         label: "Salvos",
         views: [
-          { label: "Coleções", path: "/biblioteca" },
-          { label: "Favoritos", path: "/favoritos" },
           { label: "Pastas", path: "/pastas", also: (r) => r.path.startsWith("/pastas/") },
           { label: "Canais salvos", path: "/salvos" },
+          { label: "Favoritos", path: "/favoritos" },
+          { label: "Coleções", path: "/biblioteca" },
+          { label: "Pesquisas acompanhadas", path: "/acompanhar" },
         ],
       },
-      { id: "acompanhando", label: "Acompanhando", views: [{ label: "Pesquisas acompanhadas", path: "/acompanhar" }] },
       {
         id: "historico",
         label: "Histórico",
         views: [
+          { label: "Novos na base", path: "/entraram" },
           { label: "Buscas", path: "/descoberta/historico", also: isDiscoveryHistory },
           { label: "Encontrados", path: "/acharam" },
           { label: "Qualidade da base", path: "/cobertura" },
+          { label: "Bloqueados", path: "/bloqueados" },
         ],
       },
     ],
@@ -165,7 +171,7 @@ export const SECTIONS: Section[] = [
   },
 ];
 
-/** As cinco seções da barra lateral (Configurações fica no rodapé). */
+/** As quatro seções da barra lateral (Configurações fica no rodapé). */
 export const MAIN_SECTIONS = SECTIONS.filter((s) => s.id !== "configuracoes");
 
 export function viewMatches(view: SectionView, route: RouteLike): boolean {

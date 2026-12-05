@@ -124,7 +124,7 @@ export function Home() {
 
       <div className="nx-home-cols">
         <section className="nx-card nx-card-pad">
-          <div className="nx-home-sec"><h2 className="nx-h2">Canais novos que crescem</h2><a className="nx-link" href={href("/entraram")}>Ver na Biblioteca <Icon name="arrow" /></a></div>
+          <div className="nx-home-sec"><h2 className="nx-h2">Canais novos que crescem</h2><a className="nx-link" href={href("/entraram")}>Ver em Minha base <Icon name="arrow" /></a></div>
           {data?.newChannels.length ? (
             <div className="nx-table-wrap">
               <table className="nx-table">

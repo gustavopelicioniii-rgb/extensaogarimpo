@@ -67,7 +67,7 @@ export function Sidebar({ meta, open, onClose }: { meta: MetaApi; open: boolean;
           <a key={section.id} href={sectionHome(section)} aria-current={here === section.id ? "page" : undefined} onClick={onClose}>
             <Icon name={section.icon} />
             <span>{section.label}</span>
-            {section.id === "biblioteca" && meta.counts.addedToday > 0 && (
+            {section.id === "base" && meta.counts.addedToday > 0 && (
               <span className="nx-count" title={`${meta.counts.addedToday} canais entraram na base hoje`}>{meta.counts.addedToday}</span>
             )}
           </a>

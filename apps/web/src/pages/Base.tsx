@@ -270,7 +270,7 @@ export function ExtensionPage({ embedded = false }: { embedded?: boolean }) {
       {!embedded && <PageHead
         eyebrow="No YouTube"
         title="A extensão"
-        lede="Salve vídeos e canais na Biblioteca, compare referências e prepare projetos diretamente do YouTube."
+        lede="Salve vídeos e canais nos Salvos, compare referências e prepare projetos diretamente do YouTube."
       />}
       <div className="two">
         <div className="panel pad" style={{ display: "grid", gap: 10 }}>

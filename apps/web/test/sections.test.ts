@@ -11,8 +11,8 @@ const where = (hash: string) => {
 };
 
 describe("mapa de navegação do redesign", () => {
-  it("tem cinco seções na barra lateral e no máximo cinco abas por seção", () => {
-    expect(MAIN_SECTIONS.map((s) => s.label)).toEqual(["Início", "Descobrir", "Canais", "Biblioteca", "Criar"]);
+  it("tem quatro seções na barra lateral e no máximo cinco abas por seção", () => {
+    expect(MAIN_SECTIONS.map((s) => s.label)).toEqual(["Início", "Descobrir", "Minha base", "Criar"]);
     for (const s of SECTIONS) expect(s.tabs.length).toBeLessThanOrEqual(5);
   });
 
@@ -23,7 +23,7 @@ describe("mapa de navegação do redesign", () => {
       "/oportunidades", "/cobertura", "/comparar-canais", "/referencias", "/biblioteca", "/acompanhar", "/configuracoes", "/analise",
       "/buscar", "/videos", "/canais", "/canal/UC123/parecidos", "/canal/UC123", "/salvos", "/favoritos", "/acharam", "/entraram",
       "/meus-outliers", "/sem-rosto", "/nichos", "/moldes", "/thumbs", "/transcricao", "/pastas", "/pastas/3", "/descoberta/historico",
-      "/descoberta", "/regras",
+      "/descoberta", "/regras", "/bloqueados", "/capas-parecidas", "/monetizacao",
     ];
     for (const r of routes) expect(where(r), r).not.toBeNull();
   });
@@ -33,11 +33,15 @@ describe("mapa de navegação do redesign", () => {
     expect(where("/descoberta?q=lofi")).toBe("descobrir/videos/Pesquisar");
     expect(where("/descoberta?aba=canais")).toBe("descobrir/canais/Pesquisar");
     expect(where("/descoberta?modo=canais")).toBe("descobrir/canais/Pesquisar");
-    expect(where("/descoberta?aba=palavras-chave")).toBe("descobrir/palavras/Palavras-chave");
-    expect(where("/descoberta?run=12")).toBe("biblioteca/historico/Buscas");
+    expect(where("/descoberta?aba=palavras-chave")).toBe("descobrir/nichos/Palavras-chave");
+    expect(where("/descoberta?run=12")).toBe("base/historico/Buscas");
     expect(where("/sem-rosto")).toBe("descobrir/videos/Sem rosto");
-    expect(where("/canal/UC1")).toBe("canais/analisar/Analisar canal");
-    expect(where("/pastas/7")).toBe("biblioteca/salvos/Pastas");
+    expect(where("/canal/UC1")).toBe("base/canais/Analisar canal");
+    expect(where("/canal/UC1/parecidos")).toBe("descobrir/parecidos/Canais parecidos");
+    expect(where("/capas-parecidas")).toBe("descobrir/parecidos/Capas parecidas");
+    expect(where("/bloqueados")).toBe("base/historico/Bloqueados");
+    expect(where("/acompanhar")).toBe("base/salvos/Pesquisas acompanhadas");
+    expect(where("/pastas/7")).toBe("base/salvos/Pastas");
     expect(where("/extensao/testador")).toBe("criar/miniaturas/Testador");
   });
 });

@@ -20,7 +20,7 @@ export function SaveButton({kind,id,data}:Bookmark) {
 }
 export function BookmarksPage() {
  const {items,loading,error,reload}=useContext(Context);const [filter,setFilter]=useState("all");const [collection,setCollection]=useState("");const [failure,setFailure]=useState("");const visible=items.filter(item=>(filter==="all"||item.kind===filter)&&(!collection||item.data.collection===collection));
- return <div><PageHead eyebrow="Biblioteca" title="Favoritos" lede="Vídeos e canais guardados para explorar e modelar depois."/>
+ return <div><PageHead eyebrow="Minha base · Salvos" title="Favoritos" lede="Vídeos e canais guardados para explorar e modelar depois."/>
  <div className="seg" role="group" aria-label="Tipo de favorito">{([["all","Todos"],["video","Vídeos"],["channel","Canais"]] as const).map(([id,label])=><button key={id} className={filter===id?"on":""} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</button>)}</div>
  <label className="collection-filter">Coleção<select className="select" value={collection} onChange={e=>setCollection(e.target.value)}><option value="">Todas as coleções</option>{[...new Set(items.map(i=>i.data.collection).filter(Boolean))].map(name=><option key={name} value={name}>{name}</option>)}</select></label>
 {(error||failure)&&<p role="alert">{error||failure}</p>}{loading&&<p role="status">Carregando favoritos…</p>}{!loading&&!error&&!visible.length&&<div className="panel pad section"><h2>Nenhum favorito ainda</h2><p>Use Salvar vídeo ou Salvar canal nos resultados.</p><a className="btn primary" href={href("/descoberta")}>Descobrir vídeos</a></div>}

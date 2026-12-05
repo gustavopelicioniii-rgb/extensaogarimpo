@@ -369,7 +369,7 @@ export function DiscoveryPage({ route }: { route: Route }) {
         eyebrow=""
         title="Descobrir"
         actions={<a className="btn" href={href("/favoritos")}>Ver favoritos →</a>}
-        lede="Escolha um nicho, encontre referências e salve as melhores ideias na sua Biblioteca."
+        lede="Escolha um nicho, encontre referências e salve as melhores ideias nos seus Salvos."
       />
       <SearchBudget/>
       <SearchForm key={JSON.stringify([route.params.get("q"), route.params.get("modo"), route.params.get("license")])} initialQuery={(route.params.get("q") ?? "").slice(0, 200)} initialVideos={route.params.get("modo") !== "canais"} initialReferences={route.params.get("license") === "cc"} />

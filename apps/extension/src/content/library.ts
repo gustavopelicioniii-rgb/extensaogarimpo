@@ -11,7 +11,7 @@ export function libraryControl(kind:"video"|"channel",id:string,data:ReferenceDa
  const root=h("section",{class:"grm-save"}),input=h("input",{class:"grm-input",type:"text",ariaLabel:"Coleção da referência"});
  input.maxLength=80;input.placeholder="Sem coleção ou digite uma nova";
  const listId=`grm-collections-${kind}-${id}`,list=h("datalist",{id:listId});input.setAttribute("list",listId);
- const status=h("p",{class:"grm-note"},"Consultando Biblioteca…");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+ const status=h("p",{class:"grm-note"},"Consultando Salvos…");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
  const noun=kind==="video"?"Vídeo":"Canal";let saved=false,collection="",loaded=false,busy=false;
  const button=h("button",{class:"grm-btn grm-primary",disabled:true},`Salvar ${noun.toLowerCase()}`);
  const sync=()=>{const unchanged=saved&&input.value.trim()===collection;button.disabled=!loaded||busy||unchanged;button.classList.toggle("grm-saved",unchanged);button.textContent=busy?"Salvando…":unchanged?`${noun} salvo`:saved?"Atualizar coleção":`Salvar ${noun.toLowerCase()}`;};
@@ -22,19 +22,19 @@ export function libraryControl(kind:"video"|"channel",id:string,data:ReferenceDa
   retry.hidden=true;
   loaded=true;saved=result.data.saved;collection=result.data.collection;input.value=collection;
   list.replaceChildren(...result.data.collections.map(name=>h("option",{value:name})));
-  status.textContent=saved?"Esta referência já está na sua Biblioteca.":"Salvar não consome quota do YouTube.";sync();
+  status.textContent=saved?"Esta referência já está nos seus Salvos.":"Salvar não consome quota do YouTube.";sync();
  };
  button.addEventListener("click",async()=>{
-  if(!loaded||busy)return;busy=true;sync();status.textContent="Salvando na Biblioteca…";
+  if(!loaded||busy)return;busy=true;sync();status.textContent="Salvando…";
   try{
    const result=await api<{saved:boolean}>("POST","/api/ext/library",{kind,id,data:{...data,collection:input.value.trim()}});
    if(result.ok){
-    saved=true;collection=input.value.trim();status.textContent="Referência salva na Biblioteca do Garimpo.";
+    saved=true;collection=input.value.trim();status.textContent="Referência salva nos Salvos do Garimpo.";
     if(kind==="channel")state.savedChannels.add(id);
    }
    else status.textContent=result.error;
   }finally{busy=false;sync();}
  });
- root.append(h("h3",{},"Guardar referência"),h("label",{},"Coleção",input),list,button,status,h("a",{class:"grm-link",href:panelUrl("/#/biblioteca"),target:"_blank"},"Abrir Biblioteca →"));
+ root.append(h("h3",{},"Guardar referência"),h("label",{},"Coleção",input),list,button,status,h("a",{class:"grm-link",href:panelUrl("/#/biblioteca"),target:"_blank"},"Abrir Salvos →"));
  const retry=h("button",{class:"grm-link",onclick:()=>void load()},"Tentar conexão novamente");root.append(retry);void load();return root;
 }

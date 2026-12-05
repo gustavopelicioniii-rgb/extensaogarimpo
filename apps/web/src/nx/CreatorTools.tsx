@@ -32,7 +32,7 @@ export function CreatorTools({route}: {route: Route}) {
     {current[0] === "comentarios" && <section className="nx-card nx-card-pad creator-card"><p>Abra um vídeo no YouTube, role até os comentários e use a ferramenta <b>Comentários</b> do Garimpo. Você pode buscar palavras, separar perguntas, copiar vários itens, rever sinais de sentimento e abrir o comentário original.</p><a className="nx-btn primary" href={videos?`https://www.youtube.com/watch?v=${videos}`:"https://www.youtube.com/"} target="_blank" rel="noreferrer">Abrir YouTube</a></section>}
     {current[0] === "video" && <section className="nx-card nx-card-pad creator-card">
       <p>Com a extensão atualizada, abra um vídeo no YouTube e encontre os controles no cartão do Garimpo, ao lado do player.</p>
-      <ul><li><b>Cartão PNG</b> salva métricas com título e canal.</li><li><b>Desempenho PNG</b> exporta apenas as métricas.</li><li><b>Linha do tempo</b> permite avançar, voltar e copiar o trecho atual.</li><li><b>Canal salvo</b> aparece nas capas assim que a extensão identifica um canal guardado na Biblioteca ou em uma pasta.</li></ul>
+      <ul><li><b>Cartão PNG</b> salva métricas com título e canal.</li><li><b>Desempenho PNG</b> exporta apenas as métricas.</li><li><b>Linha do tempo</b> permite avançar, voltar e copiar o trecho atual.</li><li><b>Canal salvo</b> aparece nas capas assim que a extensão identifica um canal guardado nos Salvos ou em uma pasta.</li></ul>
       <a className="nx-btn primary" href={videos?`https://www.youtube.com/watch?v=${videos}`:"https://www.youtube.com/"} target="_blank" rel="noreferrer">Abrir YouTube</a>
     </section>}
     {current[0] === "patrocinio" && <Sponsorship />}
