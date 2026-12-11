@@ -3,9 +3,9 @@
  * Decide pelo nome do canal, pela categoria "Música" do YouTube e pela parcela de títulos com cara de
  * react ou de faixa musical. A descrição sozinha não conta: canais de história citam "music by" nos créditos.
  */
-export type BlockedNiche = "react" | "music" | "movies" | "tv";
+export type BlockedNiche = "react" | "music" | "movies" | "tv" | "drama";
 
-export const BLOCKED_NICHE_LABEL: Record<BlockedNiche, string> = { react: "react", music: "música", movies: "filmes", tv: "emissoras e notícias" };
+export const BLOCKED_NICHE_LABEL: Record<BlockedNiche, string> = { react: "react", music: "música", movies: "filmes", tv: "emissoras e notícias", drama: "novelas e dramas narrados" };
 
 /** Recusados em toda busca filtrada (pedido de 03/12/2026: nada de emissora de TV, grande mídia ou canal de notícias). */
 export const ALWAYS_BLOCKED_NICHES: readonly BlockedNiche[] = ["tv"];
@@ -44,6 +44,22 @@ const MOVIE_TITLE = words(
   [
     "(?:filme|filmes|película|pelicula|film|movie|фильм|episódio|episodio|capítulo|capitulo) complet[oa]s?",
     "full (?:movie|film)s?", "filme dublado", "película dublada", "полный фильм", "ganzer film", "film completo", "eng dub",
+  ].join("|"),
+);
+
+/**
+ * Novelas e dramas narrados (pedido de 10/12/2026: esse formato vem sendo desmonetizado). Nome de canal de novela
+ * ou título no molde "Ela riu dele… sem saber que ele era o dono" / "Mi hijo me susurró…", em vários idiomas.
+ */
+const DRAMA_NAME = words(["novelas?", "telenovelas?", "novelinhas?", "dramas? (?:calmo|familiar|emocional)", "historias que sientes", "relatos? emotivos?"].join("|"));
+const DRAMA_TITLE = words(
+  [
+    "sem saber (?:que|quem|o que)", "sin saber (?:que|quien|qu[eé])", "senza sapere (?:che|chi|cosa)", "ohne zu wissen", "ahnte nicht",
+    "n[ãa]o imaginava", "sin imaginar", "ignorava (?:que|quem)", "ignoraba (?:que|quien)", "non sapeva (?:che|chi)",
+    "susurr(?:ó|o)", "sussurr(?:ou|ó|o)", "fl[üu]sterte", "sussurr(?:ò|o)", "прошептал\\p{L}*",
+    "(?:ceo|bilionári[oa]|milionári[oa]|millonari[oa]|miliardari[oa]|billionaire|millionaire) (?:foi|fue|era|was|se |riu|ri[oó]|humilhad)",
+    "fazendeir[oa]", "granjero", "ranchero", "herança", "testamento", "herencia", "sogra", "suegra", "madrasta", "schwiegermutter", "milliardär",
+    "scheidung", "divórcio", "divorcio", "mendigo", "faxineira", "empregada", "humilhad[oa] (?:por|na|no|em)", "humillad[oa] (?:por|en)", "foi expuls[oa]", "fue expulsad[oa]", "mi hanno cacciat[oa]",
   ].join("|"),
 );
 
@@ -100,6 +116,10 @@ export function blockedNicheReason(input: NicheBlockInput, blocked: readonly Blo
   if (blocked.includes("movies")) {
     if (MOVIE_NAME.test(input.channelTitle) && (sample.length < 2 || share(sample, (v) => MOVIE_TITLE.test(v.title)) >= 0.2)) return "canal de filmes (nome do canal)";
     if (sample.length >= 2 && share(sample, (v) => MOVIE_TITLE.test(v.title)) >= 0.6) return "canal de filmes (títulos dos vídeos)";
+  }
+  if (blocked.includes("drama")) {
+    if (DRAMA_NAME.test(input.channelTitle) && (sample.length < 2 || share(sample, (v) => DRAMA_TITLE.test(v.title)) >= 0.1)) return "canal de novelas e dramas (nome do canal)";
+    if (sample.length >= 3 && share(sample, (v) => DRAMA_TITLE.test(v.title)) >= 0.25) return "canal de novelas e dramas (títulos dos vídeos)";
   }
   if (blocked.includes("tv")) {
     const name = input.channelTitle.normalize("NFKC").replace(/\s+/g, " ").trim();

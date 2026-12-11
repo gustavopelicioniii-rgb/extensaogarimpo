@@ -69,4 +69,15 @@ describe("emissoras e notícias", () => {
     expect(blockedNicheReason({ channelTitle: "World View - Reportage", subs: 60_000, videos: vids(10, "25") }, ["tv"])).toBeNull();
     expect(blockedNicheReason({ channelTitle: "CNN", videos: vids(3) }, ["music"])).toBeNull();
   });
+
+  it("recusa novelas e dramas narrados, sem pegar documentário nem true crime", () => {
+    const d = ["drama"] as const;
+    const tv = (titles: string[]) => titles.map((title) => ({ title, category_id: "27" }));
+    expect(blockedNicheReason({ channelTitle: "WILL NOVELAS PREMIUM OFICIAL", videos: [] }, d)).toMatch(/novelas/);
+    expect(blockedNicheReason({ channelTitle: "Vozes do Destino", videos: tv(["Ela Riu do Ex-Namorado Pedreiro… Sem Saber Que Ele Era o Dono", "Bilionário Foi Humilhado na Loja… Sem Saber Que Ele", "Ela Acolheu um Estranho… Sem Saber Que Ele"]) }, d)).toMatch(/novelas/);
+    expect(blockedNicheReason({ channelTitle: "Lágrimas y Verdades", videos: tv(["Sin saber que era heredera", "Me susurró al oído", "Vlog"]) }, d)).toMatch(/novelas/);
+    expect(blockedNicheReason({ channelTitle: "Casos Reais", videos: tv(["O crime de Suzane von Richthofen", "Caso Isabella Nardoni", "O assassino do tarot"]) }, d)).toBeNull();
+    expect(blockedNicheReason({ channelTitle: "História Animada 2D", videos: tv(["A queda de Roma", "Egito antigo"]) }, d)).toBeNull();
+    expect(blockedNicheReason({ channelTitle: "Vozes do Destino", videos: [] }, ["react", "music"])).toBeNull();
+  });
 });
