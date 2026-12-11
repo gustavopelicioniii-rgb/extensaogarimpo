@@ -5,6 +5,7 @@ import {requireConfiguredAi} from "./ai/context";
 import {freeAiMode} from "./ai/openrouter";
 import { createProductionClient } from "./ai/production";
 import { huntDocumentaries } from "./jobs/documentary-hunt";
+import { ytDlpSearch } from "./youtube/ytdlp-search";
 import { aiCommand, classifyIds, facelessCommand, moldsCommand, reviewCommand, similarCommand } from "./cli/ai";
 import { discoverCommand, nicheCommand, queryCommand } from "./cli/discovery";
 import {
@@ -107,9 +108,10 @@ Descoberta
                   [--days 180] [--min-views 30000] [--min-videos 2] [--lang en] [--retry]
                                Reavalia canais já rejeitados (sem busca, ~2 unidades por canal)
   discover log [execução]      Histórico e decisões de cada candidato
-  hunt [--max-searches N] [--no-classify]
+  hunt [--max-searches N] [--no-classify] [--no-free-search] [--max-free-searches N]
                                Caça diária de documentários em 6 idiomas: busca até gastar a cota
-                               do dia (com reserva), coleta e classifica os canais novos
+                               do dia (com reserva), segue com buscas grátis pelo yt-dlp até a
+                               reserva da cota geral, coleta e classifica os canais novos
   (todas aceitam --dry-run, --max-new N e --classify, que classifica com IA os canais novos)
 
 IA (Claude; precisa de ANTHROPIC_API_KEY)
@@ -429,9 +431,11 @@ async function main(argv: string[]) {
         const result = await huntDocumentaries(ctx, {
           maxSearches: args.flags.has("max-searches") ? numFlag(args, "max-searches", 0) : undefined,
           classify: !args.flags.has("no-classify"),
+          freeSearch: args.flags.has("no-free-search") ? undefined : ytDlpSearch(),
+          maxFreeSearches: args.flags.has("max-free-searches") ? numFlag(args, "max-free-searches", 0) : undefined,
           aiFactory: () => aiFactory().catch((error: Error) => { console.log(`IA indisponível: ${error.message}`); return null; }),
         });
-        console.log(`Resumo: ${result.searches} buscas, ${result.added.length} canais novos, ${result.classified} classificados (${result.stoppedBy}).`);
+        console.log(`Resumo: ${result.searches} buscas pela API, ${result.freeSearches} grátis, ${result.added.length} canais novos, ${result.classified} classificados (${result.stoppedBy}).`);
         break;
       }
       case "serve":

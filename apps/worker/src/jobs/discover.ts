@@ -21,6 +21,7 @@ import {
 import type { VideoSearchParams, YouTubeClient } from "../youtube/client";
 import { toChannelRow, toVideoRow } from "../youtube/mappers";
 import { QuotaExceededError, type QuotaManager } from "../youtube/quota";
+import type { FreeSearch } from "../youtube/ytdlp-search";
 import { refreshChannels } from "./refresh";
 import { recalcChannel } from "./recalc";
 import { audioLanguage, normalizeLanguage, summarizeSignals } from "./channel-signals";
@@ -283,6 +284,8 @@ export interface SearchSpec {
   foundBy?: string | null;
   /** Outros termos buscados com os mesmos parâmetros (uma chamada de search.list por termo). */
   extraQueries?: string[];
+  /** Busca grátis (yt-dlp) no lugar do search.list: só os IDs dos vídeos, sem gastar cota de buscas. */
+  freeSearch?: { run: FreeSearch; max: number };
 }
 
 /** Termos de uma busca filtrada: "a | b" vira uma busca por termo (no máximo 3), para nenhum assunto ficar de fora. */
@@ -426,8 +429,11 @@ export function discoverFiltered(ctx: DiscoverContext, filters: ChannelSearch, o
 /** search.list → videos.list → channels.list → filtro → adiciona os aprovados. */
 export async function discoverBySearch(ctx: DiscoverContext, spec: SearchSpec, opts: DiscoverOptions = {}): Promise<DiscoverResult> {
   return withRun(ctx, { kind: spec.kind, source: spec.source, queryId: spec.queryId }, opts, async (runId, result) => {
-    const hits = await ctx.yt.searchVideos(spec.params);
-    for (const q of spec.extraQueries ?? []) hits.push(...(await ctx.yt.searchVideos({ ...spec.params, q })));
+    const search = async (q: string) => spec.freeSearch
+      ? (await spec.freeSearch.run(q, spec.freeSearch.max)).map((videoId) => ({ videoId, channelId: "" }))
+      : ctx.yt.searchVideos({ ...spec.params, q });
+    const hits = await search(spec.params.q);
+    for (const q of spec.extraQueries ?? []) hits.push(...(await search(q)));
     result.searched = true;
     const videos = await ctx.yt.videosByIds(hits.map((h) => h.videoId));
     result.videosSeen = videos.length;
@@ -451,7 +457,7 @@ export async function discoverBySearch(ctx: DiscoverContext, spec: SearchSpec, o
     }
     if (opts.pilot) {
       for (const hit of hits) {
-        if (hit.channelId === spec.excludeChannelId || best.has(hit.channelId)) continue;
+        if (!hit.channelId || hit.channelId === spec.excludeChannelId || best.has(hit.channelId)) continue;
         // Preserva a origem mesmo quando os detalhes do vídeo ficaram indisponíveis.
         best.set(hit.channelId, { videoId: hit.videoId, channelId: hit.channelId,
           title: "", views: null, durationSec: null, publishedAt: "" });

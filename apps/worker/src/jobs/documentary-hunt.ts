@@ -10,6 +10,7 @@ import { QuotaExceededError } from "../youtube/quota";
 import { classifyChannels, type AiContext } from "./classify";
 import { discoverBySearch, discoverRelatedFrom, type DiscoverContext } from "./discover";
 import { refreshChannels } from "./refresh";
+import { FreeSearchThrottled, type FreeSearch } from "../youtube/ytdlp-search";
 import { listDueChannels } from "../db/repo";
 
 /** Nome mantido para a retomada e o histórico continuarem encontrando as execuções antigas. */
@@ -19,8 +20,14 @@ export const HUNT_SEARCH_RESERVE = 5;
 /** Unidades gerais deixadas para a atualização diária da nuvem (6h UTC) e para o uso do painel. */
 export const HUNT_GENERAL_RESERVE = 1500;
 const MAX_NEW_PER_SEARCH = 10;
+/** Termos no plano do dia: com a busca grátis, a caça passa bem das ~90 buscas da cota. */
+const PLAN_SIZE = 400;
+/** Vídeos lidos por busca grátis (a mesma página de 50 da API). */
+const FREE_SEARCH_RESULTS = 50;
+/** Pausa entre buscas grátis, para não sobrecarregar o YouTube. */
+export const FREE_SEARCH_PAUSE_MS = 5_000;
 /** Nichos que a caça recusa (pedido de 01/12/2026: foco em histórias e animação 2D). */
-export const HUNT_EXCLUDE: readonly BlockedNiche[] = ["react", "music", "movies"];
+export const HUNT_EXCLUDE: readonly BlockedNiche[] = ["react", "music", "movies", "drama"];
 
 /**
  * Tempo máximo de classificação por execução: com a IA local (1 a 2 minutos por canal), a fila inteira
@@ -35,6 +42,11 @@ export interface HuntOptions {
   phaseTwo?: boolean;
   classify?: boolean;
   aiFactory?: () => Promise<AiContext | null>;
+  /** Busca grátis pelo yt-dlp para os termos que sobram depois da cota de buscas. Sem ela, só a API. */
+  freeSearch?: FreeSearch;
+  maxFreeSearches?: number;
+  freeSearchPauseMs?: number;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface HuntResult {
@@ -49,6 +61,10 @@ export interface HuntResult {
   searchCallsUsed: number;
   classified: number;
   stoppedBy: "plano concluído" | "cota de buscas" | "cota geral" | "limite pedido";
+  /** Buscas grátis (yt-dlp) feitas depois da cota de buscas, e por que pararam. */
+  freeSearches: number;
+  freeAdded: number;
+  freeStoppedBy: "desligada" | "plano concluído" | "cota geral" | "YouTube pediu pausa" | "limite pedido" | "falhas seguidas";
   /** Etapa 2 (sem buscas): canais destacados lidos e canais de documentário atualizados. */
   relatedChecked: number;
   refreshed: number;
@@ -122,18 +138,19 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
   const result: HuntResult = {
     day: status.day, planned: 0, searches: 0, skippedDone: 0, added: [], rejected: 0, failures: 0,
     unitsUsed: 0, searchCallsUsed: 0, classified: 0, stoppedBy: "plano concluído", relatedChecked: 0, refreshed: 0,
+    freeSearches: 0, freeAdded: 0, freeStoppedBy: "desligada",
   };
   const searchBudget = Math.max(0, status.search.available - HUNT_SEARCH_RESERVE);
   const limit = Math.min(searchBudget, opts.maxSearches ?? Number.POSITIVE_INFINITY);
   const done = await doneToday(ctx.db, now);
-  const plan = huntQueries(status.day, await loadSeeds(ctx.db, now), 200).filter((q) => {
+  const plan = huntQueries(status.day, await loadSeeds(ctx.db, now), PLAN_SIZE).filter((q) => {
     if (!done.has(sourceOf(q))) return true;
     result.skippedDone++;
     return false;
   });
   result.planned = Math.min(plan.length, limit);
   log(`Caça diária (histórias, documentários e animação 2D) · dia ${status.day} (Pacífico) · ${status.search.available} buscas e ${status.available.toLocaleString("pt-BR")} unidades disponíveis.`);
-  log(`${result.planned} buscas planejadas${result.skippedDone ? ` · ${result.skippedDone} já feitas hoje` : ""} · reserva de ${HUNT_SEARCH_RESERVE} buscas e ${HUNT_GENERAL_RESERVE.toLocaleString("pt-BR")} unidades.`);
+  log(`${result.planned} buscas pela API planejadas${opts.freeSearch ? ` e até ${Math.max(0, plan.length - result.planned)} grátis pelo yt-dlp` : ""}${result.skippedDone ? ` · ${result.skippedDone} já feitas hoje` : ""} · reserva de ${HUNT_SEARCH_RESERVE} buscas e ${HUNT_GENERAL_RESERVE.toLocaleString("pt-BR")} unidades.`);
   if (!limit) result.stoppedBy = searchBudget ? "limite pedido" : "cota de buscas";
 
   for (const q of plan) {
@@ -180,6 +197,12 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
   const afterSearches = ctx.quota.consumed();
   log(`Buscas encerradas (${result.stoppedBy}): ${result.searches} termos, ${result.added.length} canais novos, ${result.rejected} fora dos filtros, ${(afterSearches.general - before.general).toLocaleString("pt-BR")} unidades e ${afterSearches.search - before.search} buscas gastas.`);
 
+  // Etapa 1b: os termos que a cota de buscas não alcançou seguem pela busca grátis (yt-dlp). A API só confere
+  // os vídeos e canais achados (~2 unidades por canal), até a reserva da cota geral.
+  if (opts.freeSearch && result.stoppedBy !== "cota geral") {
+    await freeSearchPhase(ctx, plan.slice(result.searches), opts, opts.freeSearch, now, result, log);
+  }
+
   // Etapa 2: as buscas acabam bem antes da cota geral (cada uma gasta ~45 unidades). O resto vai para
   // ler os canais que os documentários da base destacam, atualizar os vídeos deles e, por fim, a base inteira.
   if (opts.phaseTwo !== false && result.stoppedBy !== "cota geral" && result.stoppedBy !== "limite pedido") await phaseTwo(ctx, now, result, log);
@@ -195,6 +218,73 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
     if (queue.length) result.classified = await classifyNew(queue, opts.aiFactory, log, opts.classifyBudgetMs ?? HUNT_CLASSIFY_BUDGET_MS);
   }
   return result;
+}
+
+async function freeSearchPhase(ctx: DiscoverContext, queue: HuntQuery[], opts: HuntOptions, run: FreeSearch, now: Date, result: HuntResult, log: (m: string) => void) {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const pause = opts.freeSearchPauseMs ?? FREE_SEARCH_PAUSE_MS;
+  const max = Math.min(queue.length, opts.maxFreeSearches ?? Number.POSITIVE_INFINITY);
+  const before = ctx.quota.consumed();
+  const addedBefore = result.added.length;
+  let failuresInRow = 0;
+  result.freeStoppedBy = "plano concluído";
+  if (!queue.length) return;
+  log(`Busca grátis (yt-dlp): ${max} termos na fila, pausa de ${Math.round(pause / 1000)} s entre eles.`);
+  for (const q of queue) {
+    if (result.freeSearches >= max) {
+      result.freeStoppedBy = max < queue.length ? "limite pedido" : "plano concluído";
+      break;
+    }
+    if ((await ctx.quota.status()).available < HUNT_GENERAL_RESERVE) {
+      result.freeStoppedBy = "cota geral";
+      break;
+    }
+    if (result.freeSearches > 0) await sleep(pause);
+    result.freeSearches++;
+    const tag = `[grátis ${result.freeSearches}/${max}] ${HUNT_LANGUAGE_LABEL[q.language]} · "${q.query}"`;
+    try {
+      const r = await discoverBySearch(
+        ctx,
+        {
+          kind: q.seedId ? "similar" : "search",
+          source: sourceOf(q),
+          ...(q.seedId ? { excludeChannelId: q.seedId, foundBy: q.seedId } : {}),
+          params: { q: q.query, pages: 1, relevanceLanguage: q.language, regionCode: HUNT_REGION[q.language], order: "relevance", publishedAfter: new Date(now.getTime() - 90 * DAY_MS) },
+          freeSearch: { run, max: FREE_SEARCH_RESULTS },
+        },
+        { search: huntFilters(q.language, q.query), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE },
+      );
+      failuresInRow = 0;
+      result.added.push(...r.added);
+      result.rejected += r.rejected;
+      log(`${tag}: ${r.videosSeen} vídeos, ${r.channelsSeen} canais, ${r.added.length} ${r.added.length === 1 ? "novo" : "novos"} na base.`);
+      for (const c of await channelNames(ctx.db, r.added)) log(`  + ${c}`);
+      if (r.quotaExhausted) {
+        result.freeStoppedBy = "cota geral";
+        break;
+      }
+    } catch (error) {
+      if (error instanceof FreeSearchThrottled) {
+        result.freeStoppedBy = "YouTube pediu pausa";
+        log(`${tag}: o YouTube pediu para ir mais devagar. Busca grátis encerrada por hoje.`);
+        break;
+      }
+      if (error instanceof QuotaExceededError) {
+        result.freeStoppedBy = "cota geral";
+        break;
+      }
+      result.failures++;
+      log(`${tag}: falhou (${(error as Error).message}). Seguindo.`);
+      if (++failuresInRow >= 3) {
+        result.freeStoppedBy = "falhas seguidas";
+        log("Busca grátis encerrada: 3 falhas seguidas.");
+        break;
+      }
+    }
+  }
+  const after = ctx.quota.consumed();
+  result.freeAdded = result.added.length - addedBefore;
+  log(`Busca grátis encerrada (${result.freeStoppedBy}): ${result.freeSearches} termos, ${result.freeAdded} canais novos, ${(after.general - before.general).toLocaleString("pt-BR")} unidades gastas.`);
 }
 
 const generalLeft = async (ctx: DiscoverContext) => (await ctx.quota.status()).available - HUNT_GENERAL_RESERVE;

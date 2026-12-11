@@ -8,6 +8,7 @@ import { upsertNiche } from "../src/db/discovery-repo";
 import { refreshChannels } from "../src/jobs/refresh";
 import { YouTubeClient } from "../src/youtube/client";
 import { QuotaManager } from "../src/youtube/quota";
+import { FreeSearchThrottled, parseSearchOutput, searchUrl } from "../src/youtube/ytdlp-search";
 import { fakeYouTube, type FakeChannel, type FakeState, type FakeVideo } from "./fake-youtube";
 
 const D = 86_400_000;
@@ -124,5 +125,36 @@ describe("caça diária de documentários", () => {
     expect(r.added).toHaveLength(1);
     expect(r.classified).toBe(0);
     expect(logs).toContain("Classificação pulada: nenhuma IA configurada.");
+  });
+
+  it("depois da cota de buscas, segue pela busca grátis sem gastar busca da API", async () => {
+    const asked: string[] = [];
+    const freeSearch = async (q: string) => { asked.push(q); return state.channels.flatMap((c) => c.videos.map((v) => v.id)); };
+    const r = await huntDocumentaries(await context(), { maxSearches: 0, freeSearch, maxFreeSearches: 1, sleep: async () => undefined, classify: false });
+    expect(r.searches).toBe(0);
+    expect(r.freeSearches).toBe(1);
+    expect(r.searchCallsUsed).toBe(0);
+    expect(r.added).toEqual([id("a")]);
+    expect(r.freeStoppedBy).toBe("limite pedido");
+    expect(asked).toEqual([first.query]);
+    expect(logs.some((l) => l.startsWith(`[grátis 1/1] Inglês · "${first.query}": `))).toBe(true);
+  });
+
+  it("para a busca grátis quando o YouTube pede para ir mais devagar", async () => {
+    let calls = 0;
+    const freeSearch = async () => { calls++; throw new FreeSearchThrottled("HTTP Error 429: Too Many Requests"); };
+    const r = await huntDocumentaries(await context(), { maxSearches: 0, freeSearch, sleep: async () => undefined, classify: false });
+    expect(calls).toBe(1);
+    expect(r.freeStoppedBy).toBe("YouTube pediu pausa");
+    expect(r.added).toEqual([]);
+  });
+
+  it("lê os IDs de vídeo da saída do yt-dlp e monta a busca com filtro deste mês", () => {
+    const out = JSON.stringify({ entries: [
+      { id: "6pZbot3_GL8", ie_key: "Youtube" }, { id: "6pZbot3_GL8", ie_key: "Youtube" },
+      { id: "UCxxxxxxxxxxxxxxxxxxxxxx", ie_key: "YoutubeTab" }, { id: "curto" },
+    ] });
+    expect(parseSearchOutput(out)).toEqual(["6pZbot3_GL8"]);
+    expect(searchUrl("história antiga")).toBe("https://www.youtube.com/results?search_query=hist%C3%B3ria+antiga&sp=EgIIBA%3D%3D");
   });
 });
