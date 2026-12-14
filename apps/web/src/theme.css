@@ -1,0 +1,159 @@
+/*
+ * Garimpo · tokens de tema (cores, raios, espaços e fontes) num lugar só.
+ * O padrão é o escuro: fundo quase preto, cartões em cinza escuro, vermelho no item ativo
+ * e azul no contorno do botão escolhido. O tema claro continua nas Configurações.
+ * Importado por último (main.tsx): as telas antigas usam --bg, --panel, --ink…, que daqui
+ * passam a apontar para os mesmos tokens.
+ */
+
+html:root,
+html:root[data-theme="dark"] {
+  /* superfícies */
+  --nx-bg: #0b0b0c;
+  --nx-soft: #111113;
+  --nx-card: #161618;
+  --nx-raised: #1e1e21;
+  --nx-grey-lighter: #232327;
+  --nx-grey-light: #2a2a2f;
+  --nx-line-strong: #3a3a41;
+
+  /* texto */
+  --nx-fg: #f5f5f6;
+  --nx-grey: #7c7c85;
+  --nx-grey-dark: #9d9da6;
+  --nx-grey-muted: #b4b4bb;
+  --nx-grey-darker: #d4d4d8;
+
+  /* destaque: vermelho no ativo, azul no escolhido */
+  --nx-primary: #e5262e;
+  --nx-primary-hover: #f24a51;
+  --nx-primary-2: #fca5a5;
+  --nx-primary-light: rgba(229, 38, 46, 0.14);
+  --nx-primary-lighter: rgba(229, 38, 46, 0.07);
+  --nx-primary-line: rgba(229, 38, 46, 0.42);
+  --nx-primary-deep: #fca5a5;
+  --nx-accent: #3b82f6;
+  --nx-accent-soft: rgba(59, 130, 246, 0.14);
+  --nx-accent-fg: #93c5fd;
+
+  /* estados */
+  --nx-success: #22c55e;
+  --nx-success-light: rgba(34, 197, 94, 0.14);
+  --nx-warning: #f59e0b;
+  --nx-warning-light: rgba(245, 158, 11, 0.14);
+  --nx-error: #f87171;
+  --nx-error-light: rgba(248, 113, 113, 0.14);
+
+  /* forma e ritmo */
+  --nx-radius: 16px;
+  --nx-radius-sm: 10px;
+  --nx-radius-pill: 999px;
+  --nx-space-1: 4px;
+  --nx-space-2: 8px;
+  --nx-space-3: 12px;
+  --nx-space-4: 16px;
+  --nx-space-5: 24px;
+  --nx-space-6: 32px;
+  --nx-shadow: none;
+  --nx-side: 256px;
+  --nx-top: 64px;
+  --nx-font: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* A Poppins não tem algarismos tabulares: números em coluna usam Montserrat. */
+  --nx-num: "Montserrat", "Poppins", system-ui, sans-serif;
+
+  /* Telas antigas: mesmas cores, mesma fonte. */
+  --bg: var(--nx-bg);
+  --panel: var(--nx-card);
+  --panel-2: var(--nx-raised);
+  --panel-3: var(--nx-grey-lighter);
+  --line: var(--nx-grey-light);
+  --line-strong: var(--nx-line-strong);
+  --ink: var(--nx-fg);
+  --ink-2: var(--nx-grey-darker);
+  --ink-3: var(--nx-grey-dark);
+  --gold: var(--nx-primary);
+  --gold-soft: var(--nx-primary-light);
+  --action: var(--nx-primary);
+  --action-hover: var(--nx-primary-hover);
+  --chart: var(--nx-primary);
+  --copper: var(--nx-warning);
+  --emerald: var(--nx-success);
+  --danger: var(--nx-error);
+  --ok: var(--nx-success);
+  --radius: var(--nx-radius);
+  --radius-sm: var(--nx-radius-sm);
+  --display: var(--nx-font);
+  --sans: var(--nx-font);
+  --mono: var(--nx-font);
+  --side: var(--nx-side);
+  color-scheme: dark;
+}
+
+/* Tema claro (opcional): só as cores mudam; forma e ritmo seguem os mesmos. */
+html:root[data-theme="light"] {
+  --nx-bg: #f6f6f7;
+  --nx-soft: #ffffff;
+  --nx-card: #ffffff;
+  --nx-raised: #f4f4f5;
+  --nx-grey-lighter: #f0f0f2;
+  --nx-grey-light: #e4e4e7;
+  --nx-line-strong: #cfcfd4;
+  --nx-fg: #18181b;
+  --nx-grey: #a1a1aa;
+  --nx-grey-dark: #71717a;
+  --nx-grey-muted: #52525b;
+  --nx-grey-darker: #3f3f46;
+  --nx-primary: #dc2626;
+  --nx-primary-hover: #b91c1c;
+  --nx-primary-2: #f87171;
+  --nx-primary-light: #fef2f2;
+  --nx-primary-lighter: #fffafa;
+  --nx-primary-line: #fecaca;
+  --nx-primary-deep: #991b1b;
+  --nx-accent: #2563eb;
+  --nx-accent-soft: #eff6ff;
+  --nx-accent-fg: #1d4ed8;
+  --nx-success: #16a34a;
+  --nx-success-light: #e8f7ee;
+  --nx-warning: #d97706;
+  --nx-warning-light: #fef3e2;
+  --nx-error: #b91c1c;
+  --nx-error-light: #fef2f2;
+  --nx-shadow: 0 1px 2px rgba(15, 15, 15, 0.04);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  html:root[data-theme="auto"] {
+    --nx-bg: #f6f6f7;
+    --nx-soft: #ffffff;
+    --nx-card: #ffffff;
+    --nx-raised: #f4f4f5;
+    --nx-grey-lighter: #f0f0f2;
+    --nx-grey-light: #e4e4e7;
+    --nx-line-strong: #cfcfd4;
+    --nx-fg: #18181b;
+    --nx-grey: #a1a1aa;
+    --nx-grey-dark: #71717a;
+    --nx-grey-muted: #52525b;
+    --nx-grey-darker: #3f3f46;
+    --nx-primary: #dc2626;
+    --nx-primary-hover: #b91c1c;
+    --nx-primary-2: #f87171;
+    --nx-primary-light: #fef2f2;
+    --nx-primary-lighter: #fffafa;
+    --nx-primary-line: #fecaca;
+    --nx-primary-deep: #991b1b;
+    --nx-accent: #2563eb;
+    --nx-accent-soft: #eff6ff;
+    --nx-accent-fg: #1d4ed8;
+    --nx-success: #16a34a;
+    --nx-success-light: #e8f7ee;
+    --nx-warning: #d97706;
+    --nx-warning-light: #fef3e2;
+    --nx-error: #b91c1c;
+    --nx-error-light: #fef2f2;
+    --nx-shadow: 0 1px 2px rgba(15, 15, 15, 0.04);
+    color-scheme: light;
+  }
+}

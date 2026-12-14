@@ -1,11 +1,11 @@
 import type { MetaApi } from "@minerador/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTasks } from "../components";
-import { Icon } from "../Icon";
-import { href, useApi, useRoute } from "../lib";
+import { Icon, type IconName } from "../Icon";
+import { fmt, href, useApi, useRoute } from "../lib";
 import { readPreferences, savePreferences } from "../preferences";
 import { useSeeds } from "./seeds";
-import { globalSearchTarget, locate, MAIN_SECTIONS, viewHref, viewMatches, type Section } from "./sections";
+import { activeSideItem, globalSearchTarget, locate, MAIN_SECTIONS, pinMatches, SIDE_PINS, viewHref, viewMatches, type Section, type SectionTab } from "./sections";
 
 /* ------------------------------------------------------------ atalhos (páginas com estrela) */
 
@@ -48,12 +48,62 @@ function Mark() {
   );
 }
 
-const sectionHome = (section: Section) => viewHref(section.tabs[0]!.views[0]!);
+const COLLAPSED_KEY = "garimpo.menu.fechadas";
+function useCollapsed(): [Set<string>, (id: string) => void] {
+  const [closed, setClosed] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]"));
+    } catch {
+      return new Set();
+    }
+  });
+  const toggle = (id: string) =>
+    setClosed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      } catch {
+        /* sem armazenamento: só não lembra */
+      }
+      return next;
+    });
+  return [closed, toggle];
+}
+
+interface SideItem {
+  key: string;
+  label: string;
+  icon: IconName;
+  href: string;
+  count?: { value: number; title: string };
+}
+
+/** Itens de uma seção do menu: os atalhos fixos primeiro, depois as abas. */
+function sideItems(section: Section, meta: MetaApi): SideItem[] {
+  const pins = SIDE_PINS.filter((p) => p.section === section.id).map<SideItem>((p) => ({
+    key: `pin:${p.id}`,
+    label: p.label,
+    icon: p.icon,
+    href: href(p.path, p.params),
+    count: p.id === "novos-hoje" ? { value: meta.counts.addedToday, title: `${meta.counts.addedToday} canais entraram na base hoje` } : undefined,
+  }));
+  const tabs = section.tabs.map<SideItem>((t) => ({
+    key: `${section.id}/${t.id}`,
+    label: t.label,
+    icon: t.icon,
+    href: viewHref(t.views[0]!),
+    count: section.id === "base" && t.id === "salvos" ? { value: meta.counts.saved, title: `${meta.counts.saved} canais salvos nas pastas` } : undefined,
+  }));
+  return [...pins, ...tabs];
+}
 
 export function Sidebar({ meta, open, onClose }: { meta: MetaApi; open: boolean; onClose: () => void }) {
   const route = useRoute();
-  const here = locate(route)?.section.id;
+  const active = activeSideItem(route);
   const shortcuts = useFavorites().slice(0, MAX_SHORTCUTS);
+  const [closed, toggle] = useCollapsed();
   const current = `#${route.path}${route.params.toString() ? `?${route.params}` : ""}`;
   const help = route.path === "/configuracoes" && route.params.get("secao") === "ajuda";
   return (
@@ -62,36 +112,53 @@ export function Sidebar({ meta, open, onClose }: { meta: MetaApi; open: boolean;
         <Mark />
         <span className="nx-brand-name">garimpo</span>
       </a>
-      <nav className="nx-nav nx-main-nav" aria-label="Seções">
-        {MAIN_SECTIONS.map((section) => (
-          <a key={section.id} href={sectionHome(section)} aria-current={here === section.id ? "page" : undefined} onClick={onClose}>
-            <Icon name={section.icon} />
-            <span>{section.label}</span>
-            {section.id === "base" && meta.counts.addedToday > 0 && (
-              <span className="nx-count" title={`${meta.counts.addedToday} canais entraram na base hoje`}>{meta.counts.addedToday}</span>
-            )}
-          </a>
-        ))}
+      <nav className="nx-side-nav" aria-label="Seções">
+        {MAIN_SECTIONS.map((section) => {
+          const items = sideItems(section, meta);
+          const hasActive = items.some((i) => i.key === active);
+          const isOpen = !closed.has(section.id) || hasActive;
+          return (
+            <div key={section.id} className="nx-side-section">
+              <button type="button" className="nx-side-group" aria-expanded={isOpen} onClick={() => toggle(section.id)} disabled={hasActive} title={hasActive ? undefined : isOpen ? `Recolher ${section.label}` : `Abrir ${section.label}`}>
+                <span>{section.label}</span>
+                {!hasActive && <Icon name={isOpen ? "up" : "down"} />}
+              </button>
+              {isOpen && (
+                <div className="nx-nav">
+                  {items.map((item) => (
+                    <a key={item.key} href={item.href} aria-current={item.key === active ? "page" : undefined} onClick={onClose}>
+                      <Icon name={item.icon} />
+                      <span className="nx-nav-label">{item.label}</span>
+                      {item.count && item.count.value > 0 && (
+                        <span className="nx-count num" title={item.count.title}>{fmt(item.count.value)}</span>
+                      )}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {shortcuts.length > 0 && (
+          <div className="nx-side-section">
+            <div className="nx-side-group static">Atalhos</div>
+            <div className="nx-nav nx-shortcuts">
+              {shortcuts.map((f) => (
+                <a key={f.target} href={f.target} aria-current={f.target === current ? "page" : undefined} onClick={onClose}>
+                  <span className="nx-dot-mark" aria-hidden="true" />
+                  <span className="nx-nav-label">{f.label}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </nav>
-      {shortcuts.length > 0 && (
-        <>
-          <div className="nx-side-group">Atalhos</div>
-          <nav className="nx-nav nx-shortcuts" aria-label="Atalhos">
-            {shortcuts.map((f) => (
-              <a key={f.target} href={f.target} aria-current={f.target === current ? "page" : undefined} onClick={onClose}>
-                <span className="nx-dot-mark" aria-hidden="true" />
-                <span>{f.label}</span>
-              </a>
-            ))}
-          </nav>
-        </>
-      )}
       <div className="nx-side-foot nx-nav">
-        <a href={href("/configuracoes")} aria-current={here === "configuracoes" && !help ? "page" : undefined} onClick={onClose}>
-          <Icon name="settings" /><span>Configurações</span>
+        <a href={href("/configuracoes")} aria-current={active?.startsWith("configuracoes/") && !help ? "page" : undefined} onClick={onClose}>
+          <Icon name="settings" /><span className="nx-nav-label">Configurações</span>
         </a>
         <a href={href("/configuracoes", { secao: "ajuda" })} aria-current={help ? "page" : undefined} onClick={onClose}>
-          <Icon name="help" /><span>Ajuda</span>
+          <Icon name="help" /><span className="nx-nav-label">Ajuda</span>
         </a>
       </div>
     </aside>
@@ -203,30 +270,42 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
 
 /* ------------------------------------------------------------ cabeçalho da seção */
 
-/** Título da seção, abas e, quando a aba reúne várias visões, os filtros em pílula. */
+/** Em Descobrir, o seletor Canais | Vídeos troca entre as duas abas. */
+function KindSwitch({ section, tab }: { section: Section; tab: SectionTab }) {
+  if (section.id !== "descobrir" || (tab.id !== "canais" && tab.id !== "videos")) return null;
+  const pair = (["canais", "videos"] as const).map((id) => section.tabs.find((t) => t.id === id)!);
+  return (
+    <nav className="nx-kind" aria-label="Canais ou vídeos">
+      {pair.map((t) => (
+        <a key={t.id} href={viewHref(t.views[0]!)} aria-current={t.id === tab.id ? "page" : undefined}>
+          <Icon name={t.icon} /> {t.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** Topo da página: título grande do item do menu, subtítulo curto e as visões da aba. */
 export function SectionHeader() {
   const route = useRoute();
   const here = locate(route);
   // Início e Configurações têm cabeçalho próprio.
   if (!here || here.section.id === "configuracoes" || here.section.id === "inicio") return null;
   const { section, tab } = here;
+  const pin = SIDE_PINS.find((p) => pinMatches(p, route));
   return (
     <div className="nx-section">
       <div className="nx-section-head">
-        <h1 className="nx-section-title">{section.label}</h1>
-        {section.lede && <p className="nx-sub-line">{section.lede}</p>}
+        <div>
+          <h1 className="nx-section-title">{pin?.label ?? tab.label}</h1>
+          <p className="nx-sub-line">{pin?.lede ?? tab.lede ?? section.lede}</p>
+        </div>
+        <KindSwitch section={section} tab={tab} />
       </div>
-      {section.tabs.length > 1 && (
-        <nav className="nx-section-tabs" aria-label={`Abas de ${section.label}`}>
-          {section.tabs.map((t) => (
-            <a key={t.id} href={viewHref(t.views[0]!)} aria-current={t.id === tab.id ? "page" : undefined}>{t.label}</a>
-          ))}
-        </nav>
-      )}
-      {tab.views.length > 1 && (
-        <nav className="nx-section-views" aria-label={`Filtros de ${tab.label}`}>
+      {tab.views.length > 1 && !pin && (
+        <nav className="nx-section-tabs" aria-label={`Visões de ${tab.label}`}>
           {tab.views.map((v) => (
-            <a key={v.label} className="nx-chip" href={viewHref(v)} aria-current={viewMatches(v, route) ? "page" : undefined}>{v.label}</a>
+            <a key={v.label} href={viewHref(v)} aria-current={viewMatches(v, route) ? "page" : undefined}>{v.label}</a>
           ))}
         </nav>
       )}

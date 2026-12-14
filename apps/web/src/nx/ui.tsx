@@ -4,6 +4,8 @@ import { useBookmarks } from "../Bookmarks";
 import { hideBroken } from "../components";
 import { Icon, type IconName } from "../Icon";
 import { api, fmt, fmtAgo, fmtDur, href, useApi, ytChannel, ytVideo } from "../lib";
+import { ageLabel } from "./channel-list";
+import { MetricsLine, MoodBadge, ThumbRow } from "./ChannelParts";
 import { useSeeds } from "./seeds";
 
 /* ------------------------------------------------------------ números curtos */
@@ -174,10 +176,8 @@ function ChannelVideos({ row }: { row: ChannelRowApi }) {
       </div>
       {error ? (
         <div className="nx-empty-videos">Não consegui carregar os vídeos: {error}</div>
-      ) : items.length ? (
-        <div className="nx-videos">{items.slice(0, 5).map((v) => <VideoThumb key={v.videoId} v={v} />)}</div>
       ) : (
-        <div className="nx-empty-videos">{data ? "Nenhum vídeo coletado deste canal ainda." : "Carregando vídeos…"}</div>
+        <ThumbRow videos={items.slice(0, 5)} empty={data ? "Nenhum vídeo coletado deste canal ainda." : "Carregando vídeos…"} />
       )}
     </>
   );
@@ -253,23 +253,35 @@ export function ChannelCard({ row, picked, onSeen, seen, badge, onDismiss }: { r
   const seeds = useSeeds();
   const chosen = seeds.has(row.channelId);
   const avg = row.avgViews ?? row.medianViewsLong;
+  const channel = href(`/canal/${encodeURIComponent(row.channelId)}`);
+  const niche = [row.nicheName, row.subniche].filter(Boolean).join(" · ");
   return (
-    <article className="nx-channel" aria-label={row.title}>
-      <div className="nx-channel-head">
-        {row.avatarUrl ? <img src={row.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} /> : <span className="nx-ph" />}
-        <div className="nx-channel-name">
-          <a href={href(`/canal/${encodeURIComponent(row.channelId)}`)}>{row.title}</a>
-          <small>{subsLabel(row.subs, row.subsHidden)}</small>
+    <article className="gx-card nx-channel" aria-label={row.title}>
+      <div className="gx-card-top">
+        <a className="gx-avatar" href={channel} aria-label={`Abrir ${row.title}`}>
+          {row.avatarUrl ? <img src={row.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} /> : <span />}
+        </a>
+        <div className="gx-card-main">
+          <div className="gx-card-titleline">
+            <a className="gx-card-name" href={channel}>{row.title}</a>
+            {niche && <span className="gx-card-niche">{niche}</span>}
+            <MoodBadge row={row} />
+            {badge}
+            {row.isFaceless === true && <span className="gx-tag" title="Classificado como sem rosto">Sem rosto</span>}
+            {row.language && <span className="gx-tag" title="Idioma do áudio declarado nos vídeos">{row.language.toUpperCase()}</span>}
+            {picked && <span className="gx-tag accent"><Icon name="sparkle" /> {picked}</span>}
+          </div>
+          <MetricsLine
+            items={[
+              { value: row.subsHidden ? "ocultos" : fmtShort(row.subs), label: "inscritos", change: row.subsHidden ? null : row.subs7dPct },
+              { value: fmt(row.videoCount), label: "vídeos" },
+              { value: ageLabel(row.ageDays), label: "postando", title: row.ageSource === "first_video" ? "Desde o 1º vídeo" : "Desde a criação do canal" },
+              { value: fmtShort(avg), label: "média por vídeo" },
+              ...(row.pace === null || row.pace === undefined ? [] : [{ value: fmtShort(row.pace), label: "views/dia", title: "Ritmo do canal: views totais ÷ dias de vida" }]),
+              ...(row.maxOutlier30d === null ? [] : [{ value: <>{fmtTimes(row.maxOutlier30d)} <Meter value={row.maxOutlier30d} /></>, label: "valor atípico", title: "Maior outlier dos últimos 30 dias" }]),
+            ]}
+          />
         </div>
-        {row.isFaceless === true && <span className="nx-money" title="Classificado como sem rosto">✓</span>}
-        {badge}
-        {row.fresh && <span className="nx-tag green">Novo na base</span>}
-        {row.language && <span className="nx-tag" title="Idioma do áudio declarado nos vídeos">{row.language.toUpperCase()}</span>}
-        {picked && <span className="nx-tag blue"><Icon name="sparkle" /> {picked}</span>}
-        {row.nicheName && <span className="nx-tag">{row.nicheName}</span>}
-        {row.subniche && <span className="nx-tag">{row.subniche}</span>}
-        {row.hot && <span className="nx-tag green">Em alta</span>}
-        {row.status === "gone" && <span className="nx-tag orange">Encerrado</span>}
         <div className="nx-channel-tools">
           {row.lastVideoAt && <span>{fmtAgo(row.lastVideoAt)}</span>}
           {onSeen && (
@@ -308,15 +320,8 @@ export function ChannelCard({ row, picked, onSeen, seen, badge, onDismiss }: { r
         ) : (
           <a className="nx-action" href={href("/nichos")}><Icon name="target" /> Visão geral do nicho</a>
         )}
-        <a className="nx-action" href={href(`/canal/${encodeURIComponent(row.channelId)}`)}><Icon name="chart" /> Análise de Canal</a>
+        <a className="nx-action" href={channel}><Icon name="chart" /> Análise de Canal</a>
         <a className="nx-action" href={href("/comparar-canais", { ids: row.channelId })}><Icon name="layers" /> Comparar</a>
-      </div>
-      <div className="nx-metrics">
-        <MetricBox icon="eye" label="Visualizações médias por vídeo" value={fmt(avg)} />
-        <MetricBox icon="calendar" label="Dias desde o início" value={row.ageDays === null ? "—" : fmt(row.ageDays)} />
-        <MetricBox icon="trend" label="Ritmo do canal" value={row.pace === null || row.pace === undefined ? "—" : <>{fmtShort(row.pace)}<small className="nx-unit"> views/dia</small></>} />
-        <MetricBox icon="upload" label="Uploads" value={fmt(row.videoCount)} />
-        <MetricBox icon="target" label="Pontuação de valor atípico" extra={<Meter value={row.maxOutlier30d} />} value={fmtTimes(row.maxOutlier30d)} />
       </div>
       {open && <ChannelVideos row={row} />}
     </article>

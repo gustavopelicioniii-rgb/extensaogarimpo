@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { globalSearchTarget, locate, MAIN_SECTIONS, SECTIONS } from "../src/nx/sections";
+import { activeSideItem, globalSearchTarget, locate, MAIN_SECTIONS, SECTIONS } from "../src/nx/sections";
 
 const at = (hash: string) => {
   const [path, query = ""] = hash.split("?");
@@ -43,6 +43,16 @@ describe("mapa de navegação do redesign", () => {
     expect(where("/acompanhar")).toBe("base/salvos/Pesquisas acompanhadas");
     expect(where("/pastas/7")).toBe("base/salvos/Pastas");
     expect(where("/extensao/testador")).toBe("criar/miniaturas/Testador");
+  });
+});
+
+describe("menu lateral", () => {
+  it("toda aba tem ícone e o atalho Novos hoje vence a aba Histórico", () => {
+    for (const s of SECTIONS) for (const t of s.tabs) expect(t.icon, `${s.id}/${t.id}`).toBeTruthy();
+    expect(activeSideItem(at("/entraram?days=1"))).toBe("pin:novos-hoje");
+    expect(activeSideItem(at("/entraram"))).toBe("base/historico");
+    expect(activeSideItem(at("/salvos"))).toBe("base/salvos");
+    expect(activeSideItem(at("/nao-existe"))).toBeNull();
   });
 });
 

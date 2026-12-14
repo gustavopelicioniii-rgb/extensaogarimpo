@@ -22,6 +22,10 @@ export interface SectionView {
 export interface SectionTab {
   id: string;
   label: string;
+  /** Ícone do item no menu lateral. */
+  icon: IconName;
+  /** Linha curta em cinza abaixo do título da página. */
+  lede?: string;
   views: SectionView[];
 }
 export interface Section {
@@ -51,8 +55,8 @@ export const SECTIONS: Section[] = [
     label: "Início",
     icon: "home",
     tabs: [
-      { id: "resumo", label: "Resumo", views: [{ label: "Resumo", path: "/" }] },
-      { id: "hoje", label: "Relatório do dia", views: [{ label: "Relatório do dia", path: "/hoje" }] },
+      { id: "resumo", label: "Resumo", icon: "home", views: [{ label: "Resumo", path: "/" }] },
+      { id: "hoje", label: "Relatório do dia", icon: "calendar", views: [{ label: "Relatório do dia", path: "/hoje" }] },
     ],
   },
   {
@@ -64,6 +68,8 @@ export const SECTIONS: Section[] = [
       {
         id: "videos",
         label: "Vídeos",
+        icon: "play",
+        lede: "Vídeos que passaram do normal do canal, na sua base ou direto no YouTube.",
         views: [
           research("para-voce", "Para você"),
           research("videos", "Pesquisar", (r) => r.path === "/buscar"),
@@ -76,6 +82,8 @@ export const SECTIONS: Section[] = [
       {
         id: "canais",
         label: "Canais",
+        icon: "grid",
+        lede: "Canais para modelar, filtrados por formato, ritmo e tamanho.",
         views: [
           research("canais", "Pesquisar"),
           { label: "Formato longo", path: "/nicho/canais/longo" },
@@ -87,6 +95,8 @@ export const SECTIONS: Section[] = [
       {
         id: "nichos",
         label: "Nichos",
+        icon: "target",
+        lede: "Nichos, oportunidades e palavras-chave que estão rendendo.",
         views: [
           { label: "Explorar nichos", path: "/nichos" },
           { label: "Visão geral", path: "/nicho" },
@@ -99,6 +109,8 @@ export const SECTIONS: Section[] = [
       {
         id: "parecidos",
         label: "Parecidos",
+        icon: "layers",
+        lede: "Canais, vídeos e capas parecidos com os que você escolheu.",
         views: [
           { label: "Canais parecidos", path: "/nicho/parecidos", also: (r) => r.path.startsWith("/canal/") && r.path.endsWith("/parecidos") },
           { label: "Vídeos parecidos", path: "/referencias" },
@@ -115,7 +127,9 @@ export const SECTIONS: Section[] = [
     tabs: [
       {
         id: "canais",
-        label: "Canais",
+        label: "Meus canais",
+        icon: "channels",
+        lede: "Os canais da sua base, com os números de cada um hoje.",
         views: [
           { label: "Minha base", path: "/canais" },
           { label: "Analisar canal", path: "/analise", also: (r) => r.path.startsWith("/canal/") && !r.path.endsWith("/parecidos") },
@@ -127,6 +141,8 @@ export const SECTIONS: Section[] = [
       {
         id: "salvos",
         label: "Salvos",
+        icon: "bookmark",
+        lede: "Os canais e vídeos que você guardou, com os números de cada um hoje.",
         views: [
           { label: "Pastas", path: "/pastas", also: (r) => r.path.startsWith("/pastas/") },
           { label: "Canais salvos", path: "/salvos" },
@@ -138,6 +154,8 @@ export const SECTIONS: Section[] = [
       {
         id: "historico",
         label: "Histórico",
+        icon: "clock",
+        lede: "O que entrou na base, por onde entrou e o que ficou de fora.",
         views: [
           { label: "Novos na base", path: "/entraram" },
           { label: "Buscas", path: "/descoberta/historico", also: isDiscoveryHistory },
@@ -154,11 +172,11 @@ export const SECTIONS: Section[] = [
     icon: "wand",
     lede: "Ferramentas para títulos, miniaturas e análise de vídeo.",
     tabs: [
-      { id: "todas", label: "Todas", views: [{ label: "Todas", path: "/ferramentas" }] },
-      { id: "titulos", label: "Títulos", views: [{ label: "Moldes de título", path: "/moldes" }] },
-      { id: "miniaturas", label: "Miniaturas", views: [{ label: "Laboratório", path: "/thumbs" }, { label: "Testador", path: "/extensao/testador" }] },
-      { id: "video", label: "Vídeo", views: [{ label: "Transcrição e análise", path: "/transcricao" }] },
-      { id: "recursos", label: "Recursos do criador", views: [{ label: "Recursos do criador", path: "/extensao/recursos" }] },
+      { id: "todas", label: "Todas as ferramentas", icon: "wand", views: [{ label: "Todas", path: "/ferramentas" }] },
+      { id: "titulos", label: "Títulos", icon: "text", views: [{ label: "Moldes de título", path: "/moldes" }] },
+      { id: "miniaturas", label: "Miniaturas", icon: "image", views: [{ label: "Laboratório", path: "/thumbs" }, { label: "Testador", path: "/extensao/testador" }] },
+      { id: "video", label: "Vídeo", icon: "film", views: [{ label: "Transcrição e análise", path: "/transcricao" }] },
+      { id: "recursos", label: "Recursos do criador", icon: "puzzle", views: [{ label: "Recursos do criador", path: "/extensao/recursos" }] },
     ],
   },
   {
@@ -166,7 +184,7 @@ export const SECTIONS: Section[] = [
     label: "Configurações",
     icon: "settings",
     tabs: [
-      { id: "config", label: "Configurações", views: [{ label: "Configurações", path: "/configuracoes" }, { label: "Plano de uso", path: "/regras" }, { label: "Extensão", path: "/extensao" }] },
+      { id: "config", label: "Configurações", icon: "settings", views: [{ label: "Configurações", path: "/configuracoes" }, { label: "Plano de uso", path: "/regras" }, { label: "Extensão", path: "/extensao" }] },
     ],
   },
 ];
@@ -195,6 +213,35 @@ export function locate(route: RouteLike): Located | null {
     for (const tab of section.tabs)
       for (const view of tab.views) if (viewMatches(view, route)) return { section, tab, view };
   return null;
+}
+
+/* ------------------------------------------------------------ menu lateral */
+
+/** Atalho fixo no menu para uma visão com filtro já escolhido (ex.: os canais novos de hoje). */
+export interface SidePin {
+  id: string;
+  section: Section["id"];
+  label: string;
+  icon: IconName;
+  lede: string;
+  path: string;
+  params: Record<string, string>;
+}
+
+export const SIDE_PINS: SidePin[] = [
+  { id: "novos-hoje", section: "base", label: "Novos hoje", icon: "sparkle", lede: "Canais que entraram na sua base hoje. Acabaram de chegar.", path: "/entraram", params: { days: "1" } },
+];
+
+export function pinMatches(pin: SidePin, route: RouteLike): boolean {
+  return route.path === pin.path && Object.entries(pin.params).every(([key, value]) => route.params.get(key) === value);
+}
+
+/** Item aceso no menu: o atalho fixo vence a aba que o contém. "pin:<id>", "<seção>/<aba>" ou null. */
+export function activeSideItem(route: RouteLike): string | null {
+  const pin = SIDE_PINS.find((p) => pinMatches(p, route));
+  if (pin) return `pin:${pin.id}`;
+  const here = locate(route);
+  return here ? `${here.section.id}/${here.tab.id}` : null;
 }
 
 /** Endereço (hash) de uma visão. */
