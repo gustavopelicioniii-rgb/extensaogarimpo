@@ -122,7 +122,7 @@
 @media (max-width: 1080px) {
   .gx-thumbs { grid-auto-columns: calc((100% - 2 * var(--nx-space-4)) / 2.4); }
   .gx-card-top { grid-template-columns: auto minmax(0, 1fr); }
-  .gx-card-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .gx-card-actions, .gx-card .nx-channel-tools { grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media (max-width: 760px) {
   .gx-card { padding: var(--nx-space-4); }
