@@ -75,9 +75,28 @@ describe("emissoras e notícias", () => {
     const tv = (titles: string[]) => titles.map((title) => ({ title, category_id: "27" }));
     expect(blockedNicheReason({ channelTitle: "WILL NOVELAS PREMIUM OFICIAL", videos: [] }, d)).toMatch(/novelas/);
     expect(blockedNicheReason({ channelTitle: "Vozes do Destino", videos: tv(["Ela Riu do Ex-Namorado Pedreiro… Sem Saber Que Ele Era o Dono", "Bilionário Foi Humilhado na Loja… Sem Saber Que Ele", "Ela Acolheu um Estranho… Sem Saber Que Ele"]) }, d)).toMatch(/novelas/);
-    expect(blockedNicheReason({ channelTitle: "Lágrimas y Verdades", videos: tv(["Sin saber que era heredera", "Me susurró al oído", "Vlog"]) }, d)).toMatch(/novelas/);
+    expect(blockedNicheReason({ channelTitle: "Lágrimas y Verdades", videos: tv(["Sin saber que era heredera", "Me susurró al oído", "Mi nuera me echó de casa", "Vlog"]) }, d)).toMatch(/novelas/);
     expect(blockedNicheReason({ channelTitle: "Casos Reais", videos: tv(["O crime de Suzane von Richthofen", "Caso Isabella Nardoni", "O assassino do tarot"]) }, d)).toBeNull();
     expect(blockedNicheReason({ channelTitle: "História Animada 2D", videos: tv(["A queda de Roma", "Egito antigo"]) }, d)).toBeNull();
     expect(blockedNicheReason({ channelTitle: "Vozes do Destino", videos: [] }, ["react", "music"])).toBeNull();
+  });
+
+  it("pega dramas de sogra e marido em russo e italiano, sem pegar true crime de família nem documentário de fábrica", () => {
+    const d = ["drama"] as const;
+    const tv = (titles: string[]) => titles.map((title) => ({ title, category_id: "24" }));
+    expect(blockedNicheReason({ channelTitle: "Свекровь решила", videos: tv(["«Твои накопления - на квартиру моей матери!» - заявил муж", "Золовка оформила кредит на моё имя", "Муж выгнал нас в метель"]) }, d)).toMatch(/novelas/);
+    expect(blockedNicheReason({ channelTitle: "Radio Bontà", videos: tv(["Mia nuora ha sposato mio figlio solo per la casa", "Mio figlio mi esclude dalle nozze", "Mia nuora mi ha umiliata davanti a tutti", "Mio marito mi ha lasciata con sua madre", "Il pranzo di Natale"]) }, d)).toMatch(/novelas/);
+    expect(blockedNicheReason({ channelTitle: "Voces Ausentes Podcast", videos: tv(["Mi hija desapareció saliendo de la escuela", "Mi hijo nunca volvió a casa", "Mi hija y el caso sin resolver"]) }, d)).toBeNull();
+    expect(blockedNicheReason({ channelTitle: "Linha de Produção", videos: tv(["A indústria milionária do porco", "Por dentro da fábrica bilionária", "A empresa milionária do café"]) }, d)).toBeNull();
+  });
+
+  it("pega canais de filmes completos dublados pelo nome e pelos títulos", () => {
+    const m = ["movies"] as const;
+    const v = (titles: string[]) => titles.map((title) => ({ title }));
+    expect(blockedNicheReason({ channelTitle: "Cinéxito", videos: v(["La chica confió en su profesor / pelicula completa en español", "Un hombre queda varado", "Él quería una familia"]) }, m)).toMatch(/filmes/);
+    expect(blockedNicheReason({ channelTitle: "Мир Комедий", videos: v(["НОВАЯ КОМЕДИЯ 2026! Довезу всех", "УБОЙНАЯ КОМЕДИЯ! ФИЛЬМ 2026", "Смотреть фильм онлайн бесплатно"]) }, m)).toMatch(/filmes/);
+    expect(blockedNicheReason({ channelTitle: "Cinematic History", videos: v(["A queda de Roma", "A batalha de Waterloo (1815)"]) }, m)).toBeNull();
+    expect(blockedNicheReason({ channelTitle: "DRACO - Filmes de Ação", videos: v(["Icarus | Descobriram quem ele era", "Iron Invader | Um satélite caiu"]) }, m)).toMatch(/filmes/);
+    expect(blockedNicheReason({ channelTitle: "MintMovie", videos: v(["Cinderella Tries to Kiss the Dominant CEO", "Her CEO Husband Woos Her", "Gangsters on the street"]) }, m)).toMatch(/filmes/);
   });
 });

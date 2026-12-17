@@ -82,6 +82,15 @@ describe("caça diária de documentários", () => {
     expect(rows.map((r) => r.source.split(" · ")[1])).toEqual(["en", "pt"]);
   });
 
+  it("termos buscados no dia anterior da cota não são pulados, mesmo há poucas horas", async () => {
+    // T0 é 02:00 no Pacífico; 07:30 UTC ainda é o dia anterior por lá.
+    await db.query("insert into discovery_runs (kind, source, dry_run, started_at) values ('search', $1, false, $2)",
+      [`${HUNT_SOURCE} · ${first.language} · ${first.query}`, "2026-12-01T07:30:00Z"]);
+    const r = await huntDocumentaries(await context(), { maxSearches: 1, classify: false });
+    expect(r.skippedDone).toBe(0);
+    expect(r.searches).toBe(1);
+  });
+
   it("para na reserva da cota de buscas", async () => {
     const r = await huntDocumentaries(await context({ dailySearchQuota: 8, searchQuotaReserve: 0 }), { classify: false });
     expect(r.searches).toBe(3);

@@ -6,7 +6,7 @@
  */
 import { DAY_MS, HUNT_LANGUAGE_LABEL, HUNT_REGION, huntQueries, isHuntLanguage, type ChannelSearch, type HuntDay, type HuntLanguage, type HuntQuery, type HuntSeed, type HuntStatus, type BlockedNiche } from "@minerador/core";
 import type { Db } from "../db/client";
-import { QuotaExceededError } from "../youtube/quota";
+import { QuotaExceededError, quotaDay } from "../youtube/quota";
 import { classifyChannels, type AiContext } from "./classify";
 import { discoverBySearch, discoverRelatedFrom, type DiscoverContext } from "./discover";
 import { refreshChannels } from "./refresh";
@@ -98,6 +98,9 @@ const DOC_CHANNELS_SQL = `
   select c.channel_id from channels c left join niches n on n.id = c.niche_id
   where c.status = 'active'
     and c.title !~* '(m[uú]sic|musik|музык|lo-?fi|playlist|react|reage|reacci|реакц)'
+    -- Novelas, dramas narrados e filmes não servem de semente: puxavam termos como "Empresário Abandonou Namorada".
+    and c.title !~* '(novela|drama|драм|film|movie|cine|pel[ií]cul|кино|фильм|сериал)'
+    and concat_ws(' ', c.content_format, c.subniche) !~* '(drama|novela|filme|film|movie|pel[ií]cula|minissérie|série|serie|кино|фильм|сериал|bilion|milion|sogra|traição)'
     and (concat_ws(' ', c.content_format, c.description) ~* '(documentar|documental|dokument|документальн|animad|animat|animiert|анимац|мультфильм|stickman|cartoon|desenho animado|dibujos animados|cartone animato)'
          or concat_ws(' ', n.name, c.subniche) ~* '(document|history|histór|histori|geschicht|storia|storie|stories|cuento|conto|contos|relato|märchen|fiab|сказк|истори|anima|анимац|mitolog|mytholog|terror|horror)')`;
 
@@ -118,13 +121,16 @@ async function loadSeeds(db: Db, now: Date): Promise<HuntSeed[]> {
   return rows.flatMap((r) => (isHuntLanguage(r.language) ? [{ channelId: r.channel_id, title: r.title, language: r.language }] : []));
 }
 
-/** Termos já buscados neste dia (para retomar sem repetir). */
-async function doneToday(db: Db, now: Date): Promise<Set<string>> {
-  const { rows } = await db.query<{ source: string }>(
-    "select source from discovery_runs where source like $1 and started_at >= $2",
-    [`${HUNT_SOURCE} · %`, new Date(now.getTime() - DAY_MS + 3_600_000).toISOString()],
+/**
+ * Termos já buscados no mesmo dia da cota (Pacífico), para retomar sem repetir. Uma janela de 24 horas
+ * pegava a caça da tarde anterior e esvaziava o plano do dia seguinte.
+ */
+async function doneToday(db: Db, now: Date, day: string): Promise<Set<string>> {
+  const { rows } = await db.query<{ source: string; started_at: Date | string }>(
+    "select source, started_at from discovery_runs where source like $1 and started_at >= $2",
+    [`${HUNT_SOURCE} · %`, new Date(now.getTime() - DAY_MS - 3 * 3_600_000).toISOString()],
   );
-  return new Set(rows.map((r) => r.source));
+  return new Set(rows.filter((r) => quotaDay(new Date(r.started_at)) === day).map((r) => r.source));
 }
 
 const sourceOf = (q: HuntQuery) => `${HUNT_SOURCE} · ${q.language} · ${q.query}`;
@@ -142,7 +148,7 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
   };
   const searchBudget = Math.max(0, status.search.available - HUNT_SEARCH_RESERVE);
   const limit = Math.min(searchBudget, opts.maxSearches ?? Number.POSITIVE_INFINITY);
-  const done = await doneToday(ctx.db, now);
+  const done = await doneToday(ctx.db, now, status.day);
   const plan = huntQueries(status.day, await loadSeeds(ctx.db, now), PLAN_SIZE).filter((q) => {
     if (!done.has(sourceOf(q))) return true;
     result.skippedDone++;
