@@ -279,16 +279,25 @@ export interface ChannelDocRow {
   text: string | null;
 }
 
+/** Canais por consulta: a base inteira de uma vez passa do limite de 2 minutos do banco. */
+const DOCUMENTS_BATCH = 500;
+
 /** Texto de cada canal ativo: nome, subnicho, formato, títulos e tags dos 30 vídeos mais recentes. */
 export async function channelDocuments(db: Db): Promise<ChannelDocRow[]> {
-  const { rows } = await db.query<ChannelDocRow>(
-    `select c.channel_id, c.title, c.subniche, c.content_format, c.niche_id, c.is_faceless,
-            (select string_agg(r.title || ' ' || coalesce(r.tags::text, ''), ' ')
-             from (select v.title, v.tags from videos v where v.channel_id = c.channel_id
-                   order by v.published_at desc limit 30) r) as text
-     from channels c where c.status = 'active'`,
-  );
-  return rows;
+  const ids = (await db.query<{ channel_id: string }>("select channel_id from channels where status = 'active' order by channel_id")).rows.map((r) => r.channel_id);
+  const docs: ChannelDocRow[] = [];
+  for (let i = 0; i < ids.length; i += DOCUMENTS_BATCH) {
+    const { rows } = await db.query<ChannelDocRow>(
+      `select c.channel_id, c.title, c.subniche, c.content_format, c.niche_id, c.is_faceless,
+              (select string_agg(r.title || ' ' || coalesce(r.tags::text, ''), ' ')
+               from (select v.title, v.tags from videos v where v.channel_id = c.channel_id
+                     order by v.published_at desc limit 30) r) as text
+       from channels c where c.channel_id in (select jsonb_array_elements_text($1::jsonb))`,
+      [JSON.stringify(ids.slice(i, i + DOCUMENTS_BATCH))],
+    );
+    docs.push(...rows);
+  }
+  return docs;
 }
 
 /* ------------------------------------------------------------------ auditoria de rótulos */

@@ -47,3 +47,7 @@ if (Get-Command yt-dlp -ErrorAction SilentlyContinue) {
 # Miniaturas dos vídeos de destaque novos viram vetor visual (CLIP no PC, grátis) para a busca de capas parecidas.
 & cmd.exe /d /c "npm run --silent worker -- thumbs --limit 3000 >> `"$log`" 2>&1"
 Write-Log "=== miniaturas $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $LASTEXITCODE)"
+
+# Conta quantos canais da base são parecidos com cada um. As listas do painel só leem esse número.
+& cmd.exe /d /c "npm run --silent worker -- similar-counts >> `"$log`" 2>&1"
+Write-Log "=== parecidos $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $LASTEXITCODE)"

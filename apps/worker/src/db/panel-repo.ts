@@ -140,11 +140,15 @@ export async function overviewCounts(db: Db) {
 
 /** TOP do dia: candidatos dos últimos 30 dias, pontuados por topScore; canais "com rosto" ficam de fora. */
 export async function topOfDay(db: Db, now: Date, limit: number): Promise<VideoCard[]> {
+  // Escolhe os 300 pelo índice enxuto (videos_pub_slim_idx) e só abre a linha inteira dos escolhidos.
   const { rows } = await db.query<Row>(
-    `${VIDEO_SELECT}
-     where c.status = 'active' and not v.is_short and v.outlier >= 2 and c.is_faceless is not false
-       and v.published_at >= $1::timestamptz
-     order by v.outlier desc limit 300`,
+    `with picked as materialized (
+       select v.video_id from videos v join channels c using (channel_id)
+       where c.status = 'active' and not v.is_short and v.outlier >= 2 and c.is_faceless is not false
+         and v.published_at >= $1::timestamptz
+       order by v.outlier desc limit 300)
+     ${VIDEO_SELECT} where v.video_id in (select video_id from picked)
+     order by v.outlier desc`,
     [new Date(now.getTime() - 30 * 86_400_000).toISOString()],
   );
   return rows
@@ -468,12 +472,11 @@ export async function channelRowsByIds(
   ids: string[],
   rules: Rules,
   now: Date,
-  similarCountsOf: (ids: string[]) => Promise<Map<string, number>>,
 ): Promise<ChannelRowApi[]> {
   if (!ids.length) return [];
   const idsJson = JSON.stringify(ids);
   const recent = new Date(now.getTime() - 90 * 86_400_000).toISOString();
-  const [chs, vids, folders, counts] = await Promise.all([
+  const [chs, vids, folders] = await Promise.all([
     db.query<Row>(`${CHANNEL_SELECT} where c.channel_id in (select jsonb_array_elements_text($1::jsonb))`, [idsJson]),
     db.query<Row>(
       `select * from (
@@ -496,7 +499,6 @@ export async function channelRowsByIds(
        where fc.channel_id in (select jsonb_array_elements_text($1::jsonb)) order by lower(f.name)`,
       [idsJson],
     ),
-    similarCountsOf(ids),
   ]);
   const byId = new Map(chs.rows.map((r) => [String(r.channel_id), r]));
   const finderIds = [...new Set(chs.rows.map((r) => r.found_by_channel_id).filter((x): x is string => typeof x === "string"))];
@@ -529,7 +531,7 @@ export async function channelRowsByIds(
       views7dPct: pct(card.viewsGrowth7d, card.totalViews),
       subs7dPct: pct(card.subsGrowth7d, card.subs),
       hot: (card.maxOutlier30d ?? 0) >= rules.hotMinOutlier && card.lastVideoAt !== null && new Date(card.lastVideoAt).getTime() >= thirtyDays,
-      similarCount: counts.get(id) ?? 0,
+      similarCount: num(r.similar_count),
       pace: channelPace(card.totalViews, card.ageDays),
       language: normalizeLanguage(str(r.channel_language) ?? ""),
       folders: foldersBy.get(id) ?? [],

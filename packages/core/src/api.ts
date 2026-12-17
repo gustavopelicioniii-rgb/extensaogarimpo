@@ -324,8 +324,8 @@ export interface ChannelRowApi extends ChannelCard {
   subs7dPct: number | null;
   /** Em alta: vídeo 5×+ nos últimos 30 dias e postando. */
   hot: boolean;
-  /** Canais da base com semelhança acima de similarMinScore. */
-  similarCount: number;
+  /** Canais da base com semelhança acima de similarMinScore; null até a rotina diária contar. */
+  similarCount: number | null;
   /** Ritmo do canal: views totais ÷ dias de vida (views por dia). */
   pace: number | null;
   /** Idioma do áudio pelos metadados dos vídeos (null se misto ou desconhecido). */

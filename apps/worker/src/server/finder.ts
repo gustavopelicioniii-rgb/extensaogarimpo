@@ -7,7 +7,6 @@ import type { Context, Hono } from "hono";
 import type { Db } from "../db/client";
 import { CHANNEL_LANGUAGE_SQL, channelRowsByIds, toVideoCard } from "../db/panel-repo";
 import { getRules } from "../db/repo";
-import { similarCounts } from "../jobs/similar";
 
 const DAY = 86_400_000;
 
@@ -167,7 +166,7 @@ export function registerFinderRoutes(app: Hono, deps: { db: Db; clock: () => Dat
   const { db, clock } = deps;
   const rowsOf = async (ids: string[]) => {
     const rules = await getRules(db);
-    return channelRowsByIds(db, ids, rules, clock(), (list) => similarCounts(db, list, rules.similarMinScore));
+    return channelRowsByIds(db, ids, rules, clock());
   };
   const int = (c: Context, key: string, fallback: number, max: number) => {
     const n = Math.floor(Number(c.req.query(key) ?? fallback));

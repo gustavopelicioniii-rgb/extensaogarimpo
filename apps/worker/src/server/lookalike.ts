@@ -9,7 +9,7 @@ import { channelRowsByIds } from "../db/panel-repo";
 import { getRules } from "../db/repo";
 import { normalizeLanguage } from "../jobs/channel-signals";
 import { lookalikeCost, LOOKALIKE_MAX_SEARCHES, LOOKALIKE_MAX_SEEDS, parseLookalikeExpand, suggestQueries } from "../jobs/lookalike";
-import { findSimilarChannels, similarCounts } from "../jobs/similar";
+import { findSimilarChannels } from "../jobs/similar";
 import type { TaskApi, TaskKind } from "@minerador/core";
 
 type Tasks = { enqueue(kind: TaskKind, opts?: { payload?: Record<string, unknown>; label?: string }): TaskApi | Promise<TaskApi> };
@@ -81,7 +81,7 @@ export function registerLookalikeRoutes(app: Hono, deps: { db: Db; clock: () => 
     const score = new Map(hits.map((h) => [h.id, h]));
     const byCategory = [...catOf.keys()].filter((id) => sameCategory(id));
     const candidateIds = [...new Set([...freshIds, ...hits.map((h) => h.id), ...byCategory])].filter((id) => !ids.includes(id) && !hidden.has(id));
-    const rows = await channelRowsByIds(db, [...ids, ...candidateIds], rules, clock(), (list) => similarCounts(db, list, rules.similarMinScore));
+    const rows = await channelRowsByIds(db, [...ids, ...candidateIds], rules, clock());
     const seeds = ids.flatMap((id) => rows.find((r) => r.channelId === id) ?? []);
     const filtered = rows
       .filter((r) => !ids.includes(r.channelId) && r.status === "active")

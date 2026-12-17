@@ -1,4 +1,4 @@
-import { buildIdf, centroid, cosine, rankSimilar, tfidfVector, tokenize, type SimilarityHit, type SparseVector } from "@minerador/core";
+import { buildIdf, centroid, rankSimilar, tfidfVector, tokenize, type SimilarityHit, type SparseVector } from "@minerador/core";
 import { channelDocuments, type ChannelDocRow } from "../db/ai-repo";
 import type { Db } from "../db/client";
 
@@ -18,17 +18,13 @@ interface SimilarityIndex {
 /**
  * Índice TF-IDF da base, em cache por banco. É refeito só quando a base muda (canal novo, coleta ou
  * classificação). Montá-lo baixa títulos e tags de todos os canais (dezenas de segundos num banco remoto),
- * então pedidos simultâneos dividem a mesma montagem e as contagens "+N parecidos" aceitam o índice
- * anterior por alguns minutos, refazendo-o em segundo plano: com a caça rodando, a base muda a cada segundo.
+ * então pedidos simultâneos dividem a mesma montagem. As listas não passam por aqui: leem `similar_count`.
  */
 interface CacheEntry {
   index?: SimilarityIndex;
-  builtAt: number;
   building?: Promise<SimilarityIndex>;
 }
 const cache = new WeakMap<Db, CacheEntry>();
-/** Por quanto tempo as contagens aceitam um índice desatualizado. */
-export const SIMILARITY_STALE_MS = 10 * 60_000;
 
 async function signatureOf(db: Db): Promise<string> {
   const { rows } = await db.query<Record<string, unknown>>(
@@ -54,7 +50,6 @@ function rebuild(db: Db, entry: CacheEntry, signature: string): Promise<Similari
   entry.building = buildIndex(db, signature)
     .then((index) => {
       entry.index = index;
-      entry.builtAt = Date.now();
       return index;
     })
     .finally(() => {
@@ -63,16 +58,11 @@ function rebuild(db: Db, entry: CacheEntry, signature: string): Promise<Similari
   return entry.building;
 }
 
-export async function similarityIndex(db: Db, opts: { allowStale?: boolean } = {}): Promise<SimilarityIndex> {
+export async function similarityIndex(db: Db): Promise<SimilarityIndex> {
   let entry = cache.get(db);
-  if (!entry) cache.set(db, (entry = { builtAt: 0 }));
-  if (opts.allowStale && entry.index && (entry.building || Date.now() - entry.builtAt < SIMILARITY_STALE_MS)) return entry.index;
+  if (!entry) cache.set(db, (entry = {}));
   const signature = await signatureOf(db);
   if (entry.index && entry.index.signature === signature) return entry.index;
-  if (opts.allowStale && entry.index) {
-    rebuild(db, entry, signature).catch(() => undefined);
-    return entry.index;
-  }
   return rebuild(db, entry, signature);
 }
 
@@ -95,19 +85,50 @@ export async function findSimilarChannels(db: Db, sourceIds: readonly string[], 
   return rankSimilar(centroid(sources), candidates, new Set(sourceIds), opts.limit, opts.minScore);
 }
 
-/** Quantos canais da base passam do limiar de semelhança com cada canal ("+N canais"). */
-export async function similarCounts(db: Db, ids: readonly string[], minScore: number): Promise<Map<string, number>> {
-  const { vectors } = await similarityIndex(db, { allowStale: true });
-  const out = new Map<string, number>();
-  for (const id of ids) {
-    const v = vectors.get(id);
-    if (!v) {
-      out.set(id, 0);
-      continue;
+/**
+ * Para cada vetor, quantos outros passam do limiar de semelhança. Percorre um índice invertido
+ * (termo → canais) em vez de comparar os pares um a um: com milhares de canais, minutos viram segundos.
+ */
+export function countSimilar(vectors: ReadonlyMap<string, SparseVector>, minScore: number): Map<string, number> {
+  const ids = [...vectors.keys()];
+  const postings = new Map<string, { docs: number[]; weights: number[] }>();
+  const counts = new Uint32Array(ids.length);
+  const scores = new Float64Array(ids.length);
+  ids.forEach((id, i) => {
+    // Só os canais já indexados (anteriores) entram na conta; cada par é visto uma vez e vale para os dois.
+    scores.fill(0, 0, i);
+    for (const [term, weight] of vectors.get(id)!) {
+      let posting = postings.get(term);
+      if (!posting) postings.set(term, (posting = { docs: [], weights: [] }));
+      const { docs, weights } = posting;
+      for (let k = 0; k < docs.length; k++) scores[docs[k]!]! += weight * weights[k]!;
+      docs.push(i);
+      weights.push(weight);
     }
-    let n = 0;
-    for (const [other, w] of vectors) if (other !== id && cosine(v, w) >= minScore) n++;
-    out.set(id, n);
+    for (let j = 0; j < i; j++) {
+      if (scores[j]! >= minScore) {
+        counts[i]!++;
+        counts[j]!++;
+      }
+    }
+  });
+  return new Map(ids.map((id, i) => [id, counts[i]!]));
+}
+
+/** Recalcula e grava "quantos parecidos" de todos os canais ativos. Roda na rotina diária, não nas telas. */
+export async function refreshSimilarCounts(db: Db, minScore: number, now: Date): Promise<{ channels: number; changed: number }> {
+  const { vectors } = await similarityIndex(db);
+  const rows = [...countSimilar(vectors, minScore)].map(([channel_id, n]) => ({ channel_id, n }));
+  let changed = 0;
+  for (let i = 0; i < rows.length; i += 1_000) {
+    const res = await db.query(
+      `update channels c set similar_count = x.n, similar_counted_at = $2::timestamptz
+       from jsonb_to_recordset($1::jsonb) as x(channel_id text, n integer)
+       where c.channel_id = x.channel_id and c.similar_count is distinct from x.n
+       returning c.channel_id`,
+      [JSON.stringify(rows.slice(i, i + 1_000)), now.toISOString()],
+    );
+    changed += res.rows.length;
   }
-  return out;
+  return { channels: rows.length, changed };
 }

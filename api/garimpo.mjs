@@ -1751,8 +1751,26 @@ var MUSIC_TITLE = words(
   ].join("|")
 );
 var MOVIE_NAME = words(
-  ["cine", "cinema", "filmes?", "pel\xEDculas?", "peliculas?", "pelis", "kino", "\u043A\u0438\u043D\u043E(?:\u0437\u0430\u043B)?", "\u0444\u0438\u043B\u044C\u043C\u044B", "minidramas?", "mini ?dramas?"].join("|")
+  [
+    "cine",
+    "cine(?!mat)\\p{L}+",
+    "cin\xE9\\p{L}*",
+    "cinema",
+    "filmes?",
+    "pel\xEDculas?",
+    "peliculas?",
+    "pelis",
+    "kino\\p{L}*",
+    "\u043A\u0438\u043D\u043E\\p{L}*",
+    "\u0444\u0438\u043B\u044C\u043C\u044B",
+    "minidramas?",
+    "mini ?dramas?",
+    "movies?",
+    "\\p{L}*movies?\\p{L}*",
+    "pel[i\xED]"
+  ].join("|")
 );
+var MOVIE_GENRE_NAME = words("(?:filmes|pel\xEDculas|peliculas|movies|films|\u0444\u0438\u043B\u044C\u043C\u044B) (?:de |d['\u2019])?(?:a\xE7\xE3o|acao|acci\xF3n|accion|amor|terror|suspense|suspenso|com\xE9dia|comedia|romance|rom\xE2ntic\\p{L}*|action|horror|azione)");
 var MOVIE_TITLE = words(
   [
     "(?:filme|filmes|pel\xEDcula|pelicula|film|movie|\u0444\u0438\u043B\u044C\u043C|epis\xF3dio|episodio|cap\xEDtulo|capitulo) complet[oa]s?",
@@ -1762,7 +1780,152 @@ var MOVIE_TITLE = words(
     "\u043F\u043E\u043B\u043D\u044B\u0439 \u0444\u0438\u043B\u044C\u043C",
     "ganzer film",
     "film completo",
-    "eng dub"
+    "eng dub",
+    "full (?:\\p{L}+ ){1,2}movies?",
+    "translated (?:full )?(?:film|movie)",
+    "film (?:d['\u2019]|di )\\p{L}+(?: [&e] \\p{L}+)* complet[oa]",
+    "complet[oa] (?:em|en|in) (?:portugu\xEAs|espa\xF1ol|espanol|italiano)",
+    "(?:filme|film|pel\xEDcula|pelicula)s? (?:para|de) (?:fam\xEDlia|familia|acci\xF3n|accion|terror|aventuras|amor)",
+    "(?:esta|una|this) (?:pel\xEDcula|pelicula|movie)",
+    "(?:filme|pel\xEDcula|pelicula)s? (?:em|en) (?:portugu\xEAs|espa\xF1ol)",
+    "doblad[oa] (?:en|al) espa\xF1ol",
+    "(?:audio|espa\xF1ol) latino",
+    "pel\xEDculas gratis",
+    "spaghetti western",
+    "\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C (?:\u0444\u0438\u043B\u044C\u043C|\u043E\u043D\u043B\u0430\u0439\u043D)\\p{L}*",
+    "(?:\u043A\u043E\u043C\u0435\u0434\u0438\u044F|\u043C\u0435\u043B\u043E\u0434\u0440\u0430\u043C\u0430|\u0431\u043E\u0435\u0432\u0438\u043A|\u0444\u0438\u043B\u044C\u043C) 20\\d\\d",
+    "\u0441\u0435\u0440\u0438\u0430\u043B",
+    "melodrama",
+    "\u043C\u0435\u043B\u043E\u0434\u0440\u0430\u043C\\p{L}*",
+    "(?:basad[oa]|baseado) en hechos reales",
+    "novela complet[oa]",
+    "telenovela",
+    "(?:19|20)\\d\\d\\) (?:\\| )?(?:4k|hd|in stunning 4k)",
+    "filmes? (?:rom\xE2ntico|romantico|de a\xE7\xE3o|de acao|de terror|de suspense|de com\xE9dia)",
+    "(?:este|esse|um|o) filme",
+    "dublad[oa]s? em portugu\xEAs",
+    "comedia mexicana",
+    "(?:ceo|billionaire) (?:husband|wife|brothers?|boss|daddy)",
+    "wedding night",
+    "first love",
+    "classic (?:\\p{L}+ )?movie",
+    "(?:western|kung fu) classic",
+    "(?:drama|action|horror) thriller"
+  ].join("|")
+);
+var DRAMA_NAME = words(
+  [
+    "novelas?",
+    "telenovelas?",
+    "novelinhas?",
+    "dramas?",
+    "\u0434\u0440\u0430\u043C\\p{L}*",
+    "\u0434\u043E\u0440\u0430\u043C\\p{L}*",
+    "historias que sientes",
+    "relatos? emotivos?",
+    "hist[\xF3o]rias? (?:que|da vida|de vida|reais|realistas|do|de|del)",
+    "segred(?:o|os) d[oe]",
+    "segreti di famiglia",
+    "destin(?:o|os|i)",
+    "\u0441\u0432\u0435\u043A\u0440\u043E\u0432\\p{L}*",
+    "\u0441\u0443\u0434\u044C\u0431\\p{L}*",
+    "geschichten"
+  ].join("|")
+);
+var DRAMA_TITLE = words(
+  [
+    "sem saber (?:que|quem|o que)",
+    "sin saber (?:que|quien|qu[e\xE9])",
+    "senza sapere (?:che|chi|cosa)",
+    "ohne zu wissen",
+    "ahnte nicht",
+    "n[\xE3a]o imaginava",
+    "sin imaginar",
+    "ignorava (?:que|quem)",
+    "ignoraba (?:que|quien)",
+    "non sapeva (?:che|chi)",
+    "susurr(?:\xF3|o)",
+    "sussurr(?:ou|\xF3|o)",
+    "fl[\xFCu]sterte",
+    "sussurr(?:\xF2|o)",
+    "\u043F\u0440\u043E\u0448\u0435\u043F\u0442\u0430\u043B\\p{L}*",
+    "(?:ceo|bilion\xE1ri[oa]|milion\xE1ri[oa]|millonari[oa]|miliardari[oa]|billionaire|millionaire) (?:foi|fue|era|was|se |riu|ri[o\xF3]|humilhad)",
+    "fazendeir[oa]",
+    "granjero",
+    "ranchero",
+    "heran\xE7a",
+    "testamento",
+    "herencia",
+    "sogra",
+    "suegra",
+    "madrasta",
+    "schwiegermutter",
+    "milliard\xE4r",
+    "(?:ceo|billionaire|alpha) (?:husband|wife|brothers?|boss|daddy)",
+    "(?:dominant|cold|ruthless) ceo",
+    "heartthrob",
+    "scheidung",
+    "div\xF3rcio",
+    "divorcio",
+    "divorzio",
+    "divorce",
+    "mendigo",
+    "faxineira",
+    "empregada",
+    "humilhad[oa] (?:por|na|no|em)",
+    "humillad[oa] (?:por|en)",
+    "foi expuls[oa]",
+    "fue expulsad[oa]",
+    "mi hanno cacciat[oa]",
+    "(?:o|a|um|uma|ao|do|da|el|la|un|una|al|del|il|lo|un|del) (?:multi)?(?:milion[\xE1a]ri[oa]|bilion[\xE1a]ri[oa]|millonari[oa]|milionari[oa])",
+    "magnata",
+    "magnate",
+    "herdeir[oa]",
+    "hereder[oa]",
+    "eredit\\p{L}*",
+    "nora",
+    "nuera",
+    "nuora",
+    "sogro",
+    "suegro",
+    "suocer[oa]",
+    "schwiegertochter",
+    "(?:meu|minha|mi|mio|mia) (?:marido|marito|moglie|esposo|esposa|mulher|ex|prometid[oa]|noiv[oa])",
+    "my (?:husband|wife|mother-in-law|ex)",
+    "mein (?:mann|exmann)",
+    "meine (?:frau|schwiegermutter)",
+    "pai solteiro",
+    "m[\xE3a]e solteira",
+    "padre soltero",
+    "madre soltera",
+    "single (?:dad|mom|father|mother)",
+    "amante",
+    "love affair",
+    "hacendad[oa]",
+    "hacienda",
+    "pe\xF3n",
+    "patr\xF3n",
+    "patroa",
+    "vaquero",
+    "humilh\\p{L}+",
+    "humill\\p{L}+",
+    "umili\\p{L}+",
+    "humiliated",
+    "expuls\\p{L}+",
+    "echaron",
+    "cacci[\xF2o]",
+    "riram",
+    "rieron",
+    "ridevano",
+    "\u043C\u0443\u0436\\p{L}*",
+    "\u0441\u0432\u0435\u043A\u0440\u043E\u0432\\p{L}*",
+    "\u0437\u043E\u043B\u043E\u0432\u043A\\p{L}*",
+    "\u043D\u0435\u0432\u0435\u0441\u0442\u043A\\p{L}*",
+    "\u043B\u044E\u0431\u043E\u0432\u043D\u0438\u0446\\p{L}*",
+    "\u0436\u0435\u043D\u0438\u0445\\p{L}*",
+    "\u0441\u0432\u0430\u0434\u044C\u0431\\p{L}*",
+    "\u0432\u044B\u0433\u043D\u0430\u043B\\p{L}*",
+    "\u043F\u0440\u0435\u0434\u0430\u043B\\p{L}*"
   ].join("|")
 );
 var MUSIC_CATEGORY = "10";
@@ -1864,8 +2027,14 @@ function blockedNicheReason(input, blocked) {
     if (sample2.length >= 2 && share(sample2, (v) => MUSIC_TITLE.test(v.title)) >= 0.4) return "canal de m\xFAsica (t\xEDtulos dos v\xEDdeos)";
   }
   if (blocked.includes("movies")) {
-    if (MOVIE_NAME.test(input.channelTitle) && (sample2.length < 2 || share(sample2, (v) => MOVIE_TITLE.test(v.title)) >= 0.2)) return "canal de filmes (nome do canal)";
+    if (MOVIE_GENRE_NAME.test(input.channelTitle)) return "canal de filmes (nome do canal)";
+    if (MOVIE_NAME.test(input.channelTitle) && (sample2.length < 2 || share(sample2, (v) => MOVIE_TITLE.test(v.title) || DRAMA_TITLE.test(v.title)) >= 0.2)) return "canal de filmes (nome do canal)";
     if (sample2.length >= 2 && share(sample2, (v) => MOVIE_TITLE.test(v.title)) >= 0.6) return "canal de filmes (t\xEDtulos dos v\xEDdeos)";
+  }
+  if (blocked.includes("drama")) {
+    if (DRAMA_NAME.test(input.channelTitle) && (sample2.length < 2 || share(sample2, (v) => DRAMA_TITLE.test(v.title)) >= 0.1)) return "canal de novelas e dramas (nome do canal)";
+    const dramaHits = sample2.filter((v) => DRAMA_TITLE.test(v.title)).length;
+    if (sample2.length >= 3 && dramaHits >= 3 && dramaHits / sample2.length >= 0.25) return "canal de novelas e dramas (t\xEDtulos dos v\xEDdeos)";
   }
   if (blocked.includes("tv")) {
     const name = input.channelTitle.normalize("NFKC").replace(/\s+/g, " ").trim();
@@ -4141,15 +4310,22 @@ async function listMolds(db, f) {
   );
   return rows.map((r) => ({ ...r, avg_outlier: Number(r.avg_outlier), max_outlier: Number(r.max_outlier), examples: r.examples.slice(0, 3) }));
 }
+var DOCUMENTS_BATCH = 500;
 async function channelDocuments(db) {
-  const { rows } = await db.query(
-    `select c.channel_id, c.title, c.subniche, c.content_format, c.niche_id, c.is_faceless,
-            (select string_agg(r.title || ' ' || coalesce(r.tags::text, ''), ' ')
-             from (select v.title, v.tags from videos v where v.channel_id = c.channel_id
-                   order by v.published_at desc limit 30) r) as text
-     from channels c where c.status = 'active'`
-  );
-  return rows;
+  const ids2 = (await db.query("select channel_id from channels where status = 'active' order by channel_id")).rows.map((r) => r.channel_id);
+  const docs = [];
+  for (let i = 0; i < ids2.length; i += DOCUMENTS_BATCH) {
+    const { rows } = await db.query(
+      `select c.channel_id, c.title, c.subniche, c.content_format, c.niche_id, c.is_faceless,
+              (select string_agg(r.title || ' ' || coalesce(r.tags::text, ''), ' ')
+               from (select v.title, v.tags from videos v where v.channel_id = c.channel_id
+                     order by v.published_at desc limit 30) r) as text
+       from channels c where c.channel_id in (select jsonb_array_elements_text($1::jsonb))`,
+      [JSON.stringify(ids2.slice(i, i + DOCUMENTS_BATCH))]
+    );
+    docs.push(...rows);
+  }
+  return docs;
 }
 
 // apps/worker/src/db/discovery-repo.ts
@@ -4421,10 +4597,13 @@ async function overviewCounts(db) {
 }
 async function topOfDay(db, now, limit2) {
   const { rows } = await db.query(
-    `${VIDEO_SELECT}
-     where c.status = 'active' and not v.is_short and v.outlier >= 2 and c.is_faceless is not false
-       and v.published_at >= $1::timestamptz
-     order by v.outlier desc limit 300`,
+    `with picked as materialized (
+       select v.video_id from videos v join channels c using (channel_id)
+       where c.status = 'active' and not v.is_short and v.outlier >= 2 and c.is_faceless is not false
+         and v.published_at >= $1::timestamptz
+       order by v.outlier desc limit 300)
+     ${VIDEO_SELECT} where v.video_id in (select video_id from picked)
+     order by v.outlier desc`,
     [new Date(now.getTime() - 30 * 864e5).toISOString()]
   );
   return rows.map((r) => {
@@ -4667,11 +4846,11 @@ async function deleteNote(db, id2) {
   return rows.length > 0;
 }
 var pct = (growth, total) => growth === null || total === null || total - growth <= 0 ? null : Math.round(growth / (total - growth) * 1e3) / 10;
-async function channelRowsByIds(db, ids2, rules, now, similarCountsOf) {
+async function channelRowsByIds(db, ids2, rules, now) {
   if (!ids2.length) return [];
   const idsJson = JSON.stringify(ids2);
   const recent = new Date(now.getTime() - 90 * 864e5).toISOString();
-  const [chs, vids, folders, counts] = await Promise.all([
+  const [chs, vids, folders] = await Promise.all([
     db.query(`${CHANNEL_SELECT} where c.channel_id in (select jsonb_array_elements_text($1::jsonb))`, [idsJson]),
     db.query(
       `select * from (
@@ -4693,8 +4872,7 @@ async function channelRowsByIds(db, ids2, rules, now, similarCountsOf) {
       `select fc.channel_id, f.id, f.name from folder_channels fc join folders f on f.id = fc.folder_id
        where fc.channel_id in (select jsonb_array_elements_text($1::jsonb)) order by lower(f.name)`,
       [idsJson]
-    ),
-    similarCountsOf(ids2)
+    )
   ]);
   const byId = new Map(chs.rows.map((r) => [String(r.channel_id), r]));
   const finderIds = [...new Set(chs.rows.map((r) => r.found_by_channel_id).filter((x) => typeof x === "string"))];
@@ -4725,7 +4903,7 @@ async function channelRowsByIds(db, ids2, rules, now, similarCountsOf) {
       views7dPct: pct(card.viewsGrowth7d, card.totalViews),
       subs7dPct: pct(card.subsGrowth7d, card.subs),
       hot: (card.maxOutlier30d ?? 0) >= rules.hotMinOutlier && card.lastVideoAt !== null && new Date(card.lastVideoAt).getTime() >= thirtyDays,
-      similarCount: counts.get(id2) ?? 0,
+      similarCount: num(r.similar_count),
       pace: channelPace(card.totalViews, card.ageDays),
       language: normalizeLanguage(str(r.channel_language) ?? ""),
       folders: foldersBy.get(id2) ?? [],
@@ -5475,7 +5653,6 @@ async function markAlertsSeen(db, now) {
 
 // apps/worker/src/jobs/similar.ts
 var cache = /* @__PURE__ */ new WeakMap();
-var SIMILARITY_STALE_MS = 10 * 6e4;
 async function signatureOf(db) {
   const { rows } = await db.query(
     `select count(*)::int as n, max(last_refreshed_at) as r, max(ai_classified_at) as a, max(added_at) as d
@@ -5496,23 +5673,17 @@ function rebuild(db, entry, signature) {
   if (entry.building) return entry.building;
   entry.building = buildIndex(db, signature).then((index) => {
     entry.index = index;
-    entry.builtAt = Date.now();
     return index;
   }).finally(() => {
     entry.building = void 0;
   });
   return entry.building;
 }
-async function similarityIndex(db, opts = {}) {
+async function similarityIndex(db) {
   let entry = cache.get(db);
-  if (!entry) cache.set(db, entry = { builtAt: 0 });
-  if (opts.allowStale && entry.index && (entry.building || Date.now() - entry.builtAt < SIMILARITY_STALE_MS)) return entry.index;
+  if (!entry) cache.set(db, entry = {});
   const signature = await signatureOf(db);
   if (entry.index && entry.index.signature === signature) return entry.index;
-  if (opts.allowStale && entry.index) {
-    rebuild(db, entry, signature).catch(() => void 0);
-    return entry.index;
-  }
   return rebuild(db, entry, signature);
 }
 async function findSimilarChannels(db, sourceIds, opts) {
@@ -5529,21 +5700,6 @@ async function findSimilarChannels(db, sourceIds, opts) {
   );
   return rankSimilar(centroid(sources), candidates, new Set(sourceIds), opts.limit, opts.minScore);
 }
-async function similarCounts(db, ids2, minScore) {
-  const { vectors } = await similarityIndex(db, { allowStale: true });
-  const out = /* @__PURE__ */ new Map();
-  for (const id2 of ids2) {
-    const v = vectors.get(id2);
-    if (!v) {
-      out.set(id2, 0);
-      continue;
-    }
-    let n = 0;
-    for (const [other, w] of vectors) if (other !== id2 && cosine(v, w) >= minScore) n++;
-    out.set(id2, n);
-  }
-  return out;
-}
 
 // apps/worker/src/db/blocked-channels.ts
 var json4 = (v) => JSON.stringify(v);
@@ -5554,6 +5710,16 @@ async function blockedChannelIds(db, ids2) {
     [json4(ids2)]
   );
   return new Set(rows.map((r) => r.channel_id));
+}
+async function listBlockedChannels(db) {
+  const { rows } = await db.query(
+    "select channel_id, title, reason, blocked_at from blocked_channels order by blocked_at desc, channel_id"
+  );
+  return rows.map((r) => ({ channelId: r.channel_id, title: r.title, reason: r.reason, blockedAt: new Date(r.blocked_at).toISOString() }));
+}
+async function unblockChannel(db, channelId) {
+  const { rows } = await db.query("delete from blocked_channels where channel_id = $1 returning channel_id", [channelId]);
+  return rows.length > 0;
 }
 
 // apps/worker/src/jobs/discover.ts
@@ -5852,8 +6018,9 @@ function discoverFiltered(ctx, filters, opts = {}) {
 }
 async function discoverBySearch(ctx, spec, opts = {}) {
   return withRun(ctx, { kind: spec.kind, source: spec.source, queryId: spec.queryId }, opts, async (runId, result) => {
-    const hits = await ctx.yt.searchVideos(spec.params);
-    for (const q of spec.extraQueries ?? []) hits.push(...await ctx.yt.searchVideos({ ...spec.params, q }));
+    const search = async (q) => spec.freeSearch ? (await spec.freeSearch.run(q, spec.freeSearch.max)).map((videoId) => ({ videoId, channelId: "" })) : ctx.yt.searchVideos({ ...spec.params, q });
+    const hits = await search(spec.params.q);
+    for (const q of spec.extraQueries ?? []) hits.push(...await search(q));
     result.searched = true;
     const videos = await ctx.yt.videosByIds(hits.map((h) => h.videoId));
     result.videosSeen = videos.length;
@@ -5876,7 +6043,7 @@ async function discoverBySearch(ctx, spec, opts = {}) {
     }
     if (opts.pilot) {
       for (const hit of hits) {
-        if (hit.channelId === spec.excludeChannelId || best.has(hit.channelId)) continue;
+        if (!hit.channelId || hit.channelId === spec.excludeChannelId || best.has(hit.channelId)) continue;
         best.set(hit.channelId, {
           videoId: hit.videoId,
           channelId: hit.channelId,
@@ -7679,7 +7846,7 @@ function registerRowRoutes(app2, deps) {
   const { db, clock } = deps;
   const rowsOf = async (ids2) => {
     const rules = await getRules(db);
-    return channelRowsByIds(db, ids2, rules, clock(), (list) => similarCounts(db, list, rules.similarMinScore));
+    return channelRowsByIds(db, ids2, rules, clock());
   };
   const num6 = (c, key, fallback, max) => {
     const n = Number(c.req.query(key) ?? fallback);
@@ -7870,7 +8037,7 @@ function registerFinderRoutes(app2, deps) {
   const { db, clock } = deps;
   const rowsOf = async (ids2) => {
     const rules = await getRules(db);
-    return channelRowsByIds(db, ids2, rules, clock(), (list) => similarCounts(db, list, rules.similarMinScore));
+    return channelRowsByIds(db, ids2, rules, clock());
   };
   const int3 = (c, key, fallback, max) => {
     const n = Math.floor(Number(c.req.query(key) ?? fallback));
@@ -8228,7 +8395,7 @@ function registerLookalikeRoutes(app2, deps) {
     const score = new Map(hits.map((h) => [h.id, h]));
     const byCategory = [...catOf.keys()].filter((id2) => sameCategory(id2));
     const candidateIds = [.../* @__PURE__ */ new Set([...freshIds, ...hits.map((h) => h.id), ...byCategory])].filter((id2) => !ids2.includes(id2) && !hidden.has(id2));
-    const rows = await channelRowsByIds(db, [...ids2, ...candidateIds], rules, clock(), (list) => similarCounts(db, list, rules.similarMinScore));
+    const rows = await channelRowsByIds(db, [...ids2, ...candidateIds], rules, clock());
     const seeds = ids2.flatMap((id2) => rows.find((r) => r.channelId === id2) ?? []);
     const filtered = rows.filter((r) => !ids2.includes(r.channelId) && r.status === "active").map((r) => {
       const same = sameCategory(r.channelId);
@@ -8304,6 +8471,18 @@ async function readHuntStatus(db, now) {
     if (r.last && (!lastRunAt || Date.parse(r.last) > Date.parse(lastRunAt))) lastRunAt = new Date(r.last).toISOString();
   }
   return { lastRunAt, days: [...days2.values()] };
+}
+
+// apps/worker/src/server/blocked.ts
+var CHANNEL_ID3 = /^UC[\w-]{22}$/;
+function registerBlockedRoutes(app2, db) {
+  app2.get("/api/blocked", async (c) => c.json({ items: await listBlockedChannels(db) }));
+  app2.delete("/api/blocked/:id", async (c) => {
+    const id2 = c.req.param("id");
+    if (!CHANNEL_ID3.test(id2)) return c.json({ error: "ID de canal inv\xE1lido." }, 400);
+    if (!await unblockChannel(db, id2)) return c.json({ error: "Esse canal n\xE3o est\xE1 bloqueado." }, 404);
+    return c.json({ ok: true });
+  });
 }
 
 // apps/worker/src/server/research.ts
@@ -11094,6 +11273,7 @@ function createApp(deps) {
   registerFinderRoutes(app2, { db, clock });
   registerLookalikeRoutes(app2, { db, clock, tasks, youtubeKey: Boolean(deps.meta.youtubeKey) });
   registerBookmarkRoutes(app2, db);
+  registerBlockedRoutes(app2, db);
   registerStudyRoutes(app2, db, clock);
   app2.post("/api/research/intent/ai", async (c) => {
     const body2 = await c.req.json().catch(() => null);

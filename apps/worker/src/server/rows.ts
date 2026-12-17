@@ -3,7 +3,7 @@ import type { Context, Hono } from "hono";
 import type { Db } from "../db/client";
 import { addedChannels, channelRow, channelRowsByIds, foundChannelIds, listFolders, savedChannelIds } from "../db/panel-repo";
 import { getRules } from "../db/repo";
-import { findSimilarChannels, similarCounts } from "../jobs/similar";
+import { findSimilarChannels } from "../jobs/similar";
 
 const DAY = 86_400_000;
 
@@ -13,7 +13,7 @@ export function registerRowRoutes(app: Hono, deps: { db: Db; clock: () => Date }
 
   const rowsOf = async (ids: string[]) => {
     const rules = await getRules(db);
-    return channelRowsByIds(db, ids, rules, clock(), (list) => similarCounts(db, list, rules.similarMinScore));
+    return channelRowsByIds(db, ids, rules, clock());
   };
   const num = (c: Context, key: string, fallback: number, max: number) => {
     const n = Number(c.req.query(key) ?? fallback);

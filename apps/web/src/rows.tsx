@@ -162,7 +162,7 @@ export function ChannelRow({
         <div className="gx-card-actions">
           <SaveMenu row={row} onChanged={onChanged} />
           <a className="btn sm" href={href(`/canal/${row.channelId}/parecidos`)} title="Canais parecidos na sua base">
-            Parecidos <b className="num">{row.similarCount}</b>
+            Parecidos{row.similarCount !== null && <> <b className="num">{row.similarCount}</b></>}
           </a>
           {actions}
         </div>

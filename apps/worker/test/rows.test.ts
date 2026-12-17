@@ -8,6 +8,7 @@ import { createRun, finishRun, insertCandidates, type CandidateRow } from "../sr
 import { createFolder, addToFolder } from "../src/db/panel-repo";
 import { discoverRelated } from "../src/jobs/discover";
 import { refreshChannels } from "../src/jobs/refresh";
+import { refreshSimilarCounts } from "../src/jobs/similar";
 import { createApp } from "../src/server/app";
 import { TaskManager } from "../src/server/tasks";
 import { YouTubeClient } from "../src/youtube/client";
@@ -84,6 +85,8 @@ describe("linhas de canal: salvos, parecidos, acharam, entraram", () => {
 
   it("salvos: linha com 4 vídeos (longos primeiro), pastas, '+N parecidos' e média por vídeo", async () => {
     await db.query("update channels set views_growth_7d = 100, total_views = 1100 where channel_id = $1", [A.id]);
+    expect((await get<SavedResponse>("/api/saved")).body.rows[0]!.similarCount).toBeNull(); // ainda não contado
+    await refreshSimilarCounts(db, DEFAULT_RULES.similarMinScore, new Date());
     const { body } = await get<SavedResponse>("/api/saved");
     expect(body.folders.map((f) => f.name)).toEqual(["Para modelar"]);
     const [row] = body.rows;
