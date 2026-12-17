@@ -15,3 +15,12 @@ roteiros/**/out/
 apps/web/public/garimpo-extension.zip
 .claude/settings.local.json
 coverage/
+
+# Listas de canais das campanhas: ficam só no PC (o repositório é público)
+/canais-*.csv
+/canais-*.json
+/cortes-auditoria-*.csv
+/importar-canais*.txt
+/monitoramento-canais*.csv
+/nao-confirmados-*.txt
+/LEIA-ME-CAMPANHA-*.md

@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json && tsc --noEmit -p apps/extension/tsconfig.json && tsc --noEmit -p packages/video/tsconfig.json",
     "lint": "eslint .",
+    "seed:5000": "node scripts/seed-canais-5000.mjs",
     "serve": "tsx apps/worker/src/cli.ts serve",
     "mcp": "node --import tsx apps/worker/src/mcp/cli.ts",
     "web:dev": "npm run dev -w @minerador/web",
