@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
  * formatos de resposta: lista de vídeos, vídeos de um canal e lista de canais.
  */
 /** O endereço é a chave de cache da tela no ChatGPT: mude a versão quando a tela mudar de forma incompatível. */
-export const GARIMPO_UI_URI = "ui://garimpo/painel-v2.html";
+export const GARIMPO_UI_URI = "ui://garimpo/painel-v3.html";
 /** Domínio do app para o ChatGPT (openai/widgetDomain). O Claude ignora as chaves "openai/". */
 export const GARIMPO_UI_DOMAIN = "https://garimpo-youtube-hazel.vercel.app";
 
@@ -250,8 +250,7 @@ function cartaoMonetizacao(m) {
   const horas = Math.min(1, (m.watchHours && m.watchHours.mid || 0) / 4000);
   const shorts = Math.min(1, (m.shortsViews90d || 0) / 10000000);
   const melhor = Math.max(horas, shorts);
-  return el("article", { class: "cartao", title: (m.reasons || []).join("
-"), onclick: () => abrirCanal(m.channelId) },
+  return el("article", { class: "cartao", title: (m.reasons || []).join("\\n"), onclick: () => abrirCanal(m.channelId) },
     el("div", { class: "ctop" }, foto(m.avatarUrl), el("div", { style: "min-width:0" }, el("div", { class: "nome" }, m.title), el("div", { class: "meta" }, [m.nicheName, m.country].filter(Boolean).join(" · ")))),
     el("div", { class: "tags" }, el("span", { class: "tag" }, YPP_ROTULO[m.status] || m.status), m.entryTier && m.status !== "monetized" ? el("span", { class: "tag" }, "nível de entrada") : null, m.partial ? el("span", { class: "tag" }, "dados parciais") : null),
     el("div", { class: "meta" }, "Requisito: " + (shorts > horas ? "Shorts " + num(m.shortsViews90d) + " / 10 mi" : "horas " + num(m.watchHours && m.watchHours.mid) + " / 4 mil")),
@@ -325,8 +324,7 @@ function desenharCanal(d, comVoltar) {
   const recentes = [...(d.recent || [])].sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
   const acoes = c.id ? el("div", { class: "acoes" }, botaoPasta(c.id), el("button", { class: "btn", onclick: (e) => favoritarCanal(c.id, e.currentTarget) }, "☆ Favoritar"), el("button", { class: "btn", onclick: () => abrir(c.url || "https://www.youtube.com/channel/" + c.id) }, "Abrir no YouTube")) : null;
   const m = d.monetization;
-  const mon = m ? el("p", { class: "meta", title: (m.reasons || []).join("
-") },
+  const mon = m ? el("p", { class: "meta", title: (m.reasons || []).join("\\n") },
     el("b", {}, YPP_ROTULO[m.status] || m.status), " · ~" + num(m.watchHours.mid) + " h assistidas em 12 meses · RPM " + usd(m.rpm.min) + "–" + String(m.rpm.max).replace(".", ",") +
     (m.earnings ? " · " + usd(m.earnings.min) + "–" + usd(m.earnings.max).replace("US$ ", "") + "/mês (estimativa)" : "")) : null;
   raiz.replaceChildren(...[voltar,

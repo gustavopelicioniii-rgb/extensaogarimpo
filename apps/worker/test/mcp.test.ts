@@ -5,7 +5,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { expect, it, vi } from "vitest";
 import { createRemoteMcpApp, MCP_METADATA, MCP_SCOPE, remoteConfig } from "../src/mcp/remote";
 import { createGarimpoMcp, loopbackUrl } from "../src/mcp/tools";
-import { appLibrary, GARIMPO_UI_URI } from "../src/mcp/ui";
+import { appLibrary, GARIMPO_UI_URI, garimpoViewHtml } from "../src/mcp/ui";
 import { mcpPanelAccess } from "../src/server/cloud";
 
 const panel = loopbackUrl("http://127.0.0.1:5177");
@@ -153,4 +153,12 @@ it("na nuvem o MCP só lê o painel, salva em pasta e favoritos e nunca exclui",
   expect(mcpPanelAccess("POST", "/api/settings")).toBe(false);
   expect(mcpPanelAccess("POST", "/api/ext/channel/track")).toBe(false);
   expect(mcpPanelAccess("GET", "/oauth/token")).toBe(false);
+});
+
+it("o script da tela do MCP é JavaScript válido", () => {
+  const scripts = [...garimpoViewHtml().matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
+  expect(scripts.length).toBeGreaterThan(0);
+  // Só compila (sem rodar): um erro de sintaxe deixa a tela em branco no Claude e no ChatGPT.
+  const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor as new (body: string) => unknown;
+  for (const body of scripts) expect(() => new AsyncFunction(body)).not.toThrow();
 });

@@ -3063,7 +3063,7 @@ import { z } from "zod";
 // apps/worker/src/mcp/ui.ts
 import { readFileSync as readFileSync2 } from "node:fs";
 import { createRequire } from "node:module";
-var GARIMPO_UI_URI = "ui://garimpo/painel-v2.html";
+var GARIMPO_UI_URI = "ui://garimpo/painel-v3.html";
 var GARIMPO_UI_DOMAIN = "https://garimpo-youtube-hazel.vercel.app";
 var UI_IMAGE_DOMAINS = ["https://yt3.ggpht.com", "https://yt3.googleusercontent.com", "https://i.ytimg.com"];
 var cached;
@@ -3297,8 +3297,7 @@ function cartaoMonetizacao(m) {
   const horas = Math.min(1, (m.watchHours && m.watchHours.mid || 0) / 4000);
   const shorts = Math.min(1, (m.shortsViews90d || 0) / 10000000);
   const melhor = Math.max(horas, shorts);
-  return el("article", { class: "cartao", title: (m.reasons || []).join("
-"), onclick: () => abrirCanal(m.channelId) },
+  return el("article", { class: "cartao", title: (m.reasons || []).join("\\n"), onclick: () => abrirCanal(m.channelId) },
     el("div", { class: "ctop" }, foto(m.avatarUrl), el("div", { style: "min-width:0" }, el("div", { class: "nome" }, m.title), el("div", { class: "meta" }, [m.nicheName, m.country].filter(Boolean).join(" \xB7 ")))),
     el("div", { class: "tags" }, el("span", { class: "tag" }, YPP_ROTULO[m.status] || m.status), m.entryTier && m.status !== "monetized" ? el("span", { class: "tag" }, "n\xEDvel de entrada") : null, m.partial ? el("span", { class: "tag" }, "dados parciais") : null),
     el("div", { class: "meta" }, "Requisito: " + (shorts > horas ? "Shorts " + num(m.shortsViews90d) + " / 10 mi" : "horas " + num(m.watchHours && m.watchHours.mid) + " / 4 mil")),
@@ -3372,8 +3371,7 @@ function desenharCanal(d, comVoltar) {
   const recentes = [...(d.recent || [])].sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
   const acoes = c.id ? el("div", { class: "acoes" }, botaoPasta(c.id), el("button", { class: "btn", onclick: (e) => favoritarCanal(c.id, e.currentTarget) }, "\u2606 Favoritar"), el("button", { class: "btn", onclick: () => abrir(c.url || "https://www.youtube.com/channel/" + c.id) }, "Abrir no YouTube")) : null;
   const m = d.monetization;
-  const mon = m ? el("p", { class: "meta", title: (m.reasons || []).join("
-") },
+  const mon = m ? el("p", { class: "meta", title: (m.reasons || []).join("\\n") },
     el("b", {}, YPP_ROTULO[m.status] || m.status), " \xB7 ~" + num(m.watchHours.mid) + " h assistidas em 12 meses \xB7 RPM " + usd(m.rpm.min) + "\u2013" + String(m.rpm.max).replace(".", ",") +
     (m.earnings ? " \xB7 " + usd(m.earnings.min) + "\u2013" + usd(m.earnings.max).replace("US$ ", "") + "/m\xEAs (estimativa)" : "")) : null;
   raiz.replaceChildren(...[voltar,
