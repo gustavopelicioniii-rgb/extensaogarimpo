@@ -36,14 +36,29 @@ const MUSIC_TITLE = words(
 
 /** Nome de canal de cinema ou de filmes ("Cinema de Ação Total", "Películas de Madrugada"); "Cinematics" não conta. */
 const MOVIE_NAME = words(
-  ["cine", "cinema", "filmes?", "películas?", "peliculas?", "pelis", "kino", "кино(?:зал)?", "фильмы", "minidramas?", "mini ?dramas?"].join("|"),
+  [
+    "cine", "cine(?!mat)\\p{L}+", "ciné\\p{L}*", "cinema", "filmes?", "películas?", "peliculas?", "pelis", "kino\\p{L}*", "кино\\p{L}*", "фильмы",
+    "minidramas?", "mini ?dramas?", "movies?", "\\p{L}*movies?\\p{L}*", "pel[ií]",
+  ].join("|"),
 );
+
+/** Nome que já diz o gênero de filme ("DRACO - Filmes de Ação", "Películas de Terror"). */
+const MOVIE_GENRE_NAME = words("(?:filmes|películas|peliculas|movies|films|фильмы) (?:de |d['’])?(?:ação|acao|acción|accion|amor|terror|suspense|suspenso|comédia|comedia|romance|romântic\\p{L}*|action|horror|azione)");
 
 /** Título de vídeo que anuncia o filme ou o episódio inteiro (reupload ou minidrama). */
 const MOVIE_TITLE = words(
   [
     "(?:filme|filmes|película|pelicula|film|movie|фильм|episódio|episodio|capítulo|capitulo) complet[oa]s?",
     "full (?:movie|film)s?", "filme dublado", "película dublada", "полный фильм", "ganzer film", "film completo", "eng dub",
+    "full (?:\\p{L}+ ){1,2}movies?", "translated (?:full )?(?:film|movie)", "film (?:d['’]|di )\\p{L}+(?: [&e] \\p{L}+)* complet[oa]",
+    "complet[oa] (?:em|en|in) (?:português|español|espanol|italiano)", "(?:filme|film|película|pelicula)s? (?:para|de) (?:família|familia|acción|accion|terror|aventuras|amor)",
+    "(?:esta|una|this) (?:película|pelicula|movie)", "(?:filme|película|pelicula)s? (?:em|en) (?:português|español)", "doblad[oa] (?:en|al) español",
+    "(?:audio|español) latino", "películas gratis", "spaghetti western", "смотреть (?:фильм|онлайн)\\p{L}*", "(?:комедия|мелодрама|боевик|фильм) 20\\d\\d",
+    "сериал", "melodrama", "мелодрам\\p{L}*", "(?:basad[oa]|baseado) en hechos reales", "novela complet[oa]", "telenovela",
+    "(?:19|20)\\d\\d\\) (?:\\| )?(?:4k|hd|in stunning 4k)", "filmes? (?:romântico|romantico|de ação|de acao|de terror|de suspense|de comédia)", "(?:este|esse|um|o) filme",
+    "dublad[oa]s? em português", "comedia mexicana", "(?:ceo|billionaire) (?:husband|wife|brothers?|boss|daddy)", "wedding night", "first love", "classic (?:\\p{L}+ )?movie", "(?:western|kung fu) classic", "(?:drama|action|horror) thriller",
+
+
   ].join("|"),
 );
 
@@ -51,15 +66,30 @@ const MOVIE_TITLE = words(
  * Novelas e dramas narrados (pedido de 10/12/2026: esse formato vem sendo desmonetizado). Nome de canal de novela
  * ou título no molde "Ela riu dele… sem saber que ele era o dono" / "Mi hijo me susurró…", em vários idiomas.
  */
-const DRAMA_NAME = words(["novelas?", "telenovelas?", "novelinhas?", "dramas? (?:calmo|familiar|emocional)", "historias que sientes", "relatos? emotivos?"].join("|"));
-const DRAMA_TITLE = words(
+const DRAMA_NAME = words(
+  [
+    "novelas?", "telenovelas?", "novelinhas?", "dramas?", "драм\\p{L}*", "дорам\\p{L}*", "historias que sientes", "relatos? emotivos?",
+    "hist[óo]rias? (?:que|da vida|de vida|reais|realistas|do|de|del)", "segred(?:o|os) d[oe]", "segreti di famiglia", "destin(?:o|os|i)",
+    "свекров\\p{L}*", "судьб\\p{L}*", "geschichten",
+  ].join("|"),
+);
+export const DRAMA_TITLE = words(
   [
     "sem saber (?:que|quem|o que)", "sin saber (?:que|quien|qu[eé])", "senza sapere (?:che|chi|cosa)", "ohne zu wissen", "ahnte nicht",
     "n[ãa]o imaginava", "sin imaginar", "ignorava (?:que|quem)", "ignoraba (?:que|quien)", "non sapeva (?:che|chi)",
     "susurr(?:ó|o)", "sussurr(?:ou|ó|o)", "fl[üu]sterte", "sussurr(?:ò|o)", "прошептал\\p{L}*",
     "(?:ceo|bilionári[oa]|milionári[oa]|millonari[oa]|miliardari[oa]|billionaire|millionaire) (?:foi|fue|era|was|se |riu|ri[oó]|humilhad)",
     "fazendeir[oa]", "granjero", "ranchero", "herança", "testamento", "herencia", "sogra", "suegra", "madrasta", "schwiegermutter", "milliardär",
-    "scheidung", "divórcio", "divorcio", "mendigo", "faxineira", "empregada", "humilhad[oa] (?:por|na|no|em)", "humillad[oa] (?:por|en)", "foi expuls[oa]", "fue expulsad[oa]", "mi hanno cacciat[oa]",
+    "(?:ceo|billionaire|alpha) (?:husband|wife|brothers?|boss|daddy)", "(?:dominant|cold|ruthless) ceo", "heartthrob", "scheidung", "divórcio", "divorcio", "divorzio", "divorce", "mendigo", "faxineira", "empregada", "humilhad[oa] (?:por|na|no|em)", "humillad[oa] (?:por|en)", "foi expuls[oa]", "fue expulsad[oa]", "mi hanno cacciat[oa]",
+    "(?:o|a|um|uma|ao|do|da|el|la|un|una|al|del|il|lo|un|del) (?:multi)?(?:milion[áa]ri[oa]|bilion[áa]ri[oa]|millonari[oa]|milionari[oa])", "magnata", "magnate",
+    "herdeir[oa]", "hereder[oa]", "eredit\\p{L}*", "nora", "nuera", "nuora", "sogro", "suegro", "suocer[oa]", "schwiegertochter",
+    "(?:meu|minha|mi|mio|mia) (?:marido|marito|moglie|esposo|esposa|mulher|ex|prometid[oa]|noiv[oa])",
+    "my (?:husband|wife|mother-in-law|ex)", "mein (?:mann|exmann)", "meine (?:frau|schwiegermutter)",
+    "pai solteiro", "m[ãa]e solteira", "padre soltero", "madre soltera", "single (?:dad|mom|father|mother)", "amante", "love affair",
+    "hacendad[oa]", "hacienda", "peón", "patrón", "patroa", "vaquero",
+    "humilh\\p{L}+", "humill\\p{L}+", "umili\\p{L}+", "humiliated", "expuls\\p{L}+", "echaron", "cacci[òo]", "riram", "rieron", "ridevano",
+    "муж\\p{L}*", "свекров\\p{L}*", "золовк\\p{L}*", "невестк\\p{L}*", "любовниц\\p{L}*", "жених\\p{L}*", "свадьб\\p{L}*", "выгнал\\p{L}*", "предал\\p{L}*",
+
   ].join("|"),
 );
 
@@ -114,12 +144,14 @@ export function blockedNicheReason(input: NicheBlockInput, blocked: readonly Blo
     if (sample.length >= 2 && share(sample, (v) => MUSIC_TITLE.test(v.title)) >= 0.4) return "canal de música (títulos dos vídeos)";
   }
   if (blocked.includes("movies")) {
-    if (MOVIE_NAME.test(input.channelTitle) && (sample.length < 2 || share(sample, (v) => MOVIE_TITLE.test(v.title)) >= 0.2)) return "canal de filmes (nome do canal)";
+    if (MOVIE_GENRE_NAME.test(input.channelTitle)) return "canal de filmes (nome do canal)";
+    if (MOVIE_NAME.test(input.channelTitle) && (sample.length < 2 || share(sample, (v) => MOVIE_TITLE.test(v.title) || DRAMA_TITLE.test(v.title)) >= 0.2)) return "canal de filmes (nome do canal)";
     if (sample.length >= 2 && share(sample, (v) => MOVIE_TITLE.test(v.title)) >= 0.6) return "canal de filmes (títulos dos vídeos)";
   }
   if (blocked.includes("drama")) {
     if (DRAMA_NAME.test(input.channelTitle) && (sample.length < 2 || share(sample, (v) => DRAMA_TITLE.test(v.title)) >= 0.1)) return "canal de novelas e dramas (nome do canal)";
-    if (sample.length >= 3 && share(sample, (v) => DRAMA_TITLE.test(v.title)) >= 0.25) return "canal de novelas e dramas (títulos dos vídeos)";
+    const dramaHits = sample.filter((v) => DRAMA_TITLE.test(v.title)).length;
+    if (sample.length >= 3 && dramaHits >= 3 && dramaHits / sample.length >= 0.25) return "canal de novelas e dramas (títulos dos vídeos)";
   }
   if (blocked.includes("tv")) {
     const name = input.channelTitle.normalize("NFKC").replace(/\s+/g, " ").trim();
