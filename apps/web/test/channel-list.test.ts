@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageLabel, AGES, channelMood, matchesText, QUICK_FILTERS, sortRows, weekRatio, withinAge } from "../src/nx/channel-list";
+import { ageLabel, AGES, channelMood, matchesLanguage, matchesText, QUICK_FILTERS, sortRows, weekRatio, withinAge } from "../src/nx/channel-list";
 
 const NOW = Date.parse("2026-12-13T12:00:00Z");
 const row = (patch: Partial<Parameters<typeof channelMood>[0]> = {}) => ({
@@ -17,6 +17,7 @@ const row = (patch: Partial<Parameters<typeof channelMood>[0]> = {}) => ({
   title: "Canal",
   nicheName: null as string | null,
   subniche: null as string | null,
+  language: null as string | null,
   ...patch,
 });
 
@@ -82,5 +83,14 @@ describe("filtros, ordem e criado há", () => {
     expect(matchesText(rows[2]!, "medio")).toBe(true);
     expect(matchesText(rows[0]!, "historia")).toBe(false);
     expect(matchesText(rows[0]!, "  ")).toBe(true);
+  });
+});
+
+describe("filtro de idioma", () => {
+  it("qualquer, um idioma ou tudo menos português (inclusive desconhecido)", () => {
+    const pt = row({ language: "pt" }), en = row({ language: "en" }), none = row();
+    expect([pt, en, none].map((r) => matchesLanguage(r, ""))).toEqual([true, true, true]);
+    expect([pt, en, none].map((r) => matchesLanguage(r, "en"))).toEqual([false, true, false]);
+    expect([pt, en, none].map((r) => matchesLanguage(r, "nao-pt"))).toEqual([false, true, true]);
   });
 });

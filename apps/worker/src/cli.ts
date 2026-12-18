@@ -55,6 +55,7 @@ import { resolveChannelRefs } from "./youtube/resolve";
 import { channelsForFaces, detectFaces, faceStatus } from "./jobs/faces";
 import { runTranscripts, videosWithoutTranscript } from "./jobs/transcripts";
 import { sweepYpp } from "./jobs/ypp";
+import { refreshChannelLanguages } from "./jobs/languages";
 import { refreshSimilarCounts } from "./jobs/similar";
 import { embedThumbs, similarThumbs, thumbsToEmbed } from "./jobs/thumbs";
 
@@ -130,6 +131,8 @@ IA (Claude; precisa de ANTHROPIC_API_KEY)
   transcripts [--days 3] [--limit 400]
                                Transcreve vídeos longos pela legenda do YouTube (yt-dlp, grátis)
   monetization [canal…]       Varredura: requisitos do Programa de Parcerias (inscritos, horas, Shorts) e RPM estimado
+  channel-languages
+      Recalcula o idioma de cada canal (os filtros de idioma do painel leem esse valor)
   similar-counts
       Reconta quantos canais da base são parecidos com cada um (as listas do painel leem esse número)
   thumbs [--limit 3000] [--min-views 100000]
@@ -340,6 +343,11 @@ async function main(argv: string[]) {
         console.log(`${ids.length} miniaturas para analisar com o CLIP…`);
         const r = await embedThumbs(db, ids, { log: console.log });
         console.log(`Pronto: ${r.embedded} miniaturas analisadas · ${r.errors} sem imagem`);
+        break;
+      }
+      case "channel-languages": {
+        const r = await refreshChannelLanguages(db);
+        console.log(`Idioma conferido em ${fmtN(r.channels)} canais · ${fmtN(r.changed)} mudaram.`);
         break;
       }
       case "similar-counts": {

@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { PageHead, useMeta } from "../App";
 import { ChannelTable, Empty, ErrorBox, Loading, useTasks } from "../components";
 import { fmt, qs, useApi, useQueryState, type Route } from "../lib";
+import { LANGUAGES } from "../nx/seeds";
 import { Seg } from "./Videos";
 
 export function ChannelsPage({ route }: { route: Route }) {
   const { meta } = useMeta();
   const { version } = useTasks();
-  const f = useQueryState(route, { sort: "outlier", faceless: "", niche: "", rarity: "", maxAge: "", maxSubs: "", via: "", q: "", monetization: "" });
+  const f = useQueryState(route, { sort: "outlier", faceless: "", niche: "", rarity: "", maxAge: "", maxSubs: "", via: "", q: "", monetization: "", lang: "" });
   const currentQuery = f.get("q");
   const [search, setSearch] = useState({ origin: currentQuery, draft: currentQuery });
   const q = search.origin === currentQuery ? search.draft : currentQuery;
@@ -23,6 +24,7 @@ export function ChannelsPage({ route }: { route: Route }) {
     maxSubs: f.get("maxSubs"),
     via: f.get("via"),
     monetization: f.get("monetization"),
+    lang: f.get("lang"),
     q: f.get("q"),
   };
   const { data, error, loading } = useApi<{ items: ChannelCard[] }>(`/api/channels${qs({ ...params, limit: 300, v: version })}`);
@@ -56,6 +58,9 @@ export function ChannelsPage({ route }: { route: Route }) {
               {n.name}
             </option>
           ))}
+        </select>
+        <select className="select" value={f.get("lang")} onChange={(e) => f.set({ lang: e.target.value })} aria-label="Idioma">
+          {LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <input className="input grow" placeholder="Buscar canal…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar canal" />
         <details className="list-advanced"><summary>Mais filtros{["rarity", "maxAge", "maxSubs", "via", "faceless", "monetization"].some((key) => f.get(key)) ? " · há filtros ativos" : ""}</summary><div className="filters">

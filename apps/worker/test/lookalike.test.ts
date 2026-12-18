@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openMemoryDb, type Db } from "../src/db/client";
 import { migrate } from "../src/db/migrate";
+import { refreshChannelLanguages } from "../src/jobs/languages";
 import { lookalikeCost, parseLookalikeExpand } from "../src/jobs/lookalike";
 import { registerFinderRoutes, type FinderPage } from "../src/server/finder";
 import { registerLookalikeRoutes } from "../src/server/lookalike";
@@ -96,6 +97,7 @@ describe("Achar parecidos", () => {
     const ids = async (q: string) => (await get<FinderPage>(`/api/finder/channels?list=long&${q}`)).items.map((r) => r.channelId);
     expect((await ids("sort=pace"))[0]).toBe(id("c"));
     expect(await ids("preset=novos-ritmo")).toEqual([id("c")]);
+    await refreshChannelLanguages(db); // o idioma vem da rotina diária
     expect((await ids("lang=en")).sort()).toEqual([id("b"), id("c")]);
     expect((await ids("lang=nao-pt")).sort()).toEqual([id("b"), id("c")]);
   });

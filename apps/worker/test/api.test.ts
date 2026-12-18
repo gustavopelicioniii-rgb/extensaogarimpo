@@ -8,6 +8,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { acquireLock, DbLockedError, openMemoryDb, type Db } from "../src/db/client";
 import { migrate } from "../src/db/migrate";
+import { refreshChannelLanguages } from "../src/jobs/languages";
 import { refreshChannels } from "../src/jobs/refresh";
 import { createApp } from "../src/server/app";
 import { toCsv } from "../src/server/csv";
@@ -324,6 +325,22 @@ describe("API do painel", () => {
     expect(small.body.items.map((v) => v.channelId)).toEqual([id("a")]);
     expect(small.body.items[0]!.thumbUrl).toMatch(/hqdefault\.jpg$/);
     expect((await get("/api/videos?sort=nada")).status).toBe(400);
+  });
+
+  it("vídeos e canais filtram pelo idioma do canal", async () => {
+    // a fala alemão, b português e c não tem idioma nos vídeos. Antes da rotina diária, ninguém tem idioma.
+    expect((await get<{ items: ChannelCard[] }>("/api/channels?lang=de")).body.items).toEqual([]);
+    expect(await refreshChannelLanguages(db)).toEqual({ channels: 3, changed: 2 });
+    expect((await refreshChannelLanguages(db)).changed).toBe(0);
+    const videos = async (lang: string) => (await get<{ items: VideoCard[]; total: number }>(`/api/videos?shorts=include&lang=${lang}`)).body;
+    expect((await videos("pt")).items.every((v) => v.channelId === id("b"))).toBe(true);
+    expect((await videos("pt")).total).toBe(4);
+    expect((await videos("nao-pt")).total).toBe(8);
+    expect((await videos("es")).total).toBe(0);
+    const channels = async (lang: string) => (await get<{ items: ChannelCard[] }>(`/api/channels?lang=${lang}`)).body.items.map((c) => c.channelId).sort();
+    expect(await channels("de")).toEqual([id("a")]);
+    expect(await channels("nao-pt")).toEqual([id("a"), id("c")]);
+    expect(await channels("EN%20OR%201")).toHaveLength(3); // valor inválido é ignorado
   });
 
   it("CSV de vídeos para o Excel em português", async () => {

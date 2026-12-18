@@ -4496,6 +4496,10 @@ var CHANNEL_LANGUAGE_SQL = `coalesce(nullif(c.ai_language, ''), (
   select split_part(replace(lower(v.default_audio_language), '_', '-'), '-', 1) from videos v
   where v.channel_id = c.channel_id and v.default_audio_language is not null and v.default_audio_language !~* '^(und|zxx|mul)'
   group by 1 order by count(*) desc, 1 limit 1))`;
+function languageFilterSql(param) {
+  return `(${param}::text is null or (${param}::text = 'nao-pt' and coalesce(c.language, '') <> 'pt') or c.language = ${param}::text)`;
+}
+var parseLanguageFilter = (raw) => raw && /^(nao-pt|[a-z]{2,3})$/.test(raw) ? raw : null;
 var CHANNEL_SELECT = `select c.*, n.name as niche_name, ${CHANNEL_LANGUAGE_SQL} as channel_language, mon.videos_checked as mon_checked, mon.videos_with_ads as mon_ads, mon.membership as mon_membership, mon.checked_at as mon_checked_at from channels c left join niches n on n.id = c.niche_id left join channel_monetization mon on mon.channel_id = c.channel_id`;
 var MONETIZATION_SQL = `case
   when mon.membership then 'likely'
@@ -4638,7 +4642,8 @@ async function listVideos(db, f, now) {
               and not dry_run and finished_at is not null and error is null
             order by id desc limit 1
           ))
-      ))`;
+      ))
+      and ${languageFilterSql("$12")}`;
   const params = [
     new Date(now.getTime() - f.days * 864e5).toISOString(),
     f.nicheId ?? null,
@@ -4650,11 +4655,12 @@ async function listVideos(db, f, now) {
     Boolean(f.saved),
     f.folderId ?? null,
     f.run != null,
-    typeof f.run === "number" ? f.run : null
+    typeof f.run === "number" ? f.run : null,
+    f.language ?? null
   ];
   const tail = `order by ${order}, v.views desc nulls last, v.published_at desc, v.video_id`;
   const [items, total] = await Promise.all([
-    db.query(`with picked as (select v.video_id from videos v join channels c using (channel_id) ${where} ${tail} limit $12 offset $13)
+    db.query(`with picked as (select v.video_id from videos v join channels c using (channel_id) ${where} ${tail} limit $13 offset $14)
       ${VIDEO_SELECT} where v.video_id in (select video_id from picked) ${tail}`, [...params, f.limit, f.offset]),
     db.query(`select count(*)::int as n from videos v join channels c using (channel_id) ${where}`, params)
   ]);
@@ -4714,6 +4720,7 @@ async function listChannelCards(db, f, rules) {
        and ($7::text is null or c.title ilike '%' || $7::text || '%' or c.handle ilike '%' || $7::text || '%')
        and ($8::int is null or exists (select 1 from folder_channels fc where fc.channel_id = c.channel_id and fc.folder_id = $8::int))
        and ($10::text is null or (${MONETIZATION_SQL}) = $10::text)
+       and ${languageFilterSql("$11")}
      order by ${order} limit $9`,
     [
       f.nicheId ?? null,
@@ -4726,7 +4733,8 @@ async function listChannelCards(db, f, rules) {
       f.folderId ?? null,
       // Raridade é calculada em JS; pega mais linhas e filtra depois.
       f.rarity ? Math.max(f.limit * 5, 500) : f.limit,
-      f.monetization ?? null
+      f.monetization ?? null,
+      f.language ?? null
     ]
   );
   const cards = rows.map((r) => toChannelCard(r, rules));
@@ -7977,8 +7985,8 @@ async function finderChannelIds(db, opts) {
     PRESET_SQL[opts.preset],
     "($q::text is null or c.title ilike '%' || $q::text || '%' or c.handle ilike '%' || $q::text || '%' or n.name ilike '%' || $q::text || '%')",
     "($niche::int is null or c.niche_id = $niche::int)",
-    // Idioma do áudio pelos metadados: "nao-pt" mantém os de idioma desconhecido.
-    `($lang::text is null or ($lang::text = 'nao-pt' and coalesce(${CHANNEL_LANGUAGE_SQL}, '') <> 'pt') or ${CHANNEL_LANGUAGE_SQL} = $lang::text)`
+    // Idioma guardado do canal: "nao-pt" mantém os de idioma desconhecido.
+    languageFilterSql("$lang")
   ].join(" and ");
   const sort = opts.list === "real-time" && opts.sort === "subs" ? "last" : opts.sort;
   const named = {
@@ -10711,6 +10719,7 @@ function createApp(deps) {
     saved: c.req.query("saved") === "1",
     folderId: optNum(c, "folder"),
     run: c.req.query("run") === "latest" ? "latest" : optNum(c, "run"),
+    language: parseLanguageFilter(c.req.query("lang")),
     sort: oneOf(c, "sort", ["outlier", "vph", "views", "recent"], "outlier"),
     limit: int2(c, "limit", 60, 500),
     offset: int2(c, "offset", 0, 1e6)
@@ -10726,6 +10735,7 @@ function createApp(deps) {
     q: c.req.query("q") ?? null,
     folderId: optNum(c, "folder"),
     monetization: ["likely", "unlikely", "unknown"].find((v) => v === c.req.query("monetization")) ?? null,
+    language: parseLanguageFilter(c.req.query("lang")),
     sort: oneOf(c, "sort", ["outlier", "subs", "age", "added", "growth"], "outlier"),
     limit: int2(c, "limit", 100, 2e3)
   });

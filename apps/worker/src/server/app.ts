@@ -59,6 +59,7 @@ import {
   toChannelCard,
   topOfDay,
   type ChannelFilter,
+  parseLanguageFilter,
   type VideoFilter,
 } from "../db/panel-repo";
 import { listNicheRpm, loadChannelEarnings, setNicheRpm } from "../db/earnings-repo";
@@ -257,6 +258,7 @@ export function createApp(deps: AppDeps): Hono {
     saved: c.req.query("saved") === "1",
     folderId: optNum(c, "folder"),
     run: c.req.query("run") === "latest" ? "latest" : optNum(c, "run"),
+    language: parseLanguageFilter(c.req.query("lang")),
     sort: oneOf(c, "sort", ["outlier", "vph", "views", "recent"] as const, "outlier"),
     limit: int(c, "limit", 60, 500),
     offset: int(c, "offset", 0, 1_000_000),
@@ -273,6 +275,7 @@ export function createApp(deps: AppDeps): Hono {
     q: c.req.query("q") ?? null,
     folderId: optNum(c, "folder"),
     monetization: (["likely", "unlikely", "unknown"] as const).find((v) => v === c.req.query("monetization")) ?? null,
+    language: parseLanguageFilter(c.req.query("lang")),
     sort: oneOf(c, "sort", ["outlier", "subs", "age", "added", "growth"] as const, "outlier"),
     limit: int(c, "limit", 100, 2000),
   });

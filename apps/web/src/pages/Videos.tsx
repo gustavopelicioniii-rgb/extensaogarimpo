@@ -4,6 +4,7 @@ import { PageHead, useMeta } from "../App";
 import { Radar } from "../Radar";
 import { Empty, ErrorBox, Loading, useTasks, VideoGrid } from "../components";
 import { api, fmt, href, qs, useQueryState, type Route } from "../lib";
+import { LANGUAGES } from "../nx/seeds";
 
 const PAGE = 60;
 
@@ -31,7 +32,7 @@ export interface VideosPreset {
 
 export function VideosPage({ route, preset }: { route: Route; preset?: VideosPreset }) {
   if (preset) return <CollectedVideos route={route} preset={preset} />;
-  const base = route.params.get("aba") === "base" || (!route.params.has("aba") && ["q", "days", "sort", "shorts", "niche", "maxSubs", "minOutlier", "faceless"].some((key) => route.params.has(key)));
+  const base = route.params.get("aba") === "base" || (!route.params.has("aba") && ["q", "days", "sort", "shorts", "niche", "maxSubs", "minOutlier", "faceless", "lang"].some((key) => route.params.has(key)));
   return <>
     <nav className="settings-nav" aria-label="Vídeos em alta">
       <a href={href("/videos", { aba: "radar" })} aria-current={!base ? "page" : undefined}>Para modelar</a>
@@ -44,7 +45,7 @@ export function VideosPage({ route, preset }: { route: Route; preset?: VideosPre
 function CollectedVideos({ route, preset }: { route: Route; preset?: VideosPreset }) {
   const { meta } = useMeta();
   const { version } = useTasks();
-  const f = useQueryState(route, { days: "30", sort: "outlier", shorts: "exclude", faceless: preset?.faceless ? "1" : "", niche: "", maxSubs: "", minOutlier: "", q: "" });
+  const f = useQueryState(route, { days: "30", sort: "outlier", shorts: "exclude", faceless: preset?.faceless ? "1" : "", niche: "", maxSubs: "", minOutlier: "", q: "", lang: "" });
   const currentQuery = f.get("q");
   const [search, setSearch] = useState({ origin: currentQuery, draft: currentQuery });
   const q = search.origin === currentQuery ? search.draft : currentQuery;
@@ -62,6 +63,7 @@ function CollectedVideos({ route, preset }: { route: Route; preset?: VideosPrese
     niche: f.get("niche"),
     maxSubs: f.get("maxSubs"),
     minOutlier: f.get("minOutlier"),
+    lang: f.get("lang"),
     q: f.get("q"),
     saved: preset?.saved ? "1" : "",
   };
@@ -115,6 +117,9 @@ function CollectedVideos({ route, preset }: { route: Route; preset?: VideosPrese
               {n.name}
             </option>
           ))}
+        </select>
+        <select className="select" value={f.get("lang")} onChange={(e) => f.set({ lang: e.target.value })} aria-label="Idioma">
+          {LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <input className="input grow" placeholder="Buscar no título ou canal…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar" />
         <details className="list-advanced"><summary>Mais filtros{f.get("maxSubs") || f.get("minOutlier") || f.get("faceless") || f.get("shorts") !== "exclude" ? " · há filtros ativos" : ""}</summary><div className="filters">

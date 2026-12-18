@@ -51,3 +51,7 @@ Write-Log "=== miniaturas $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $LA
 # Conta quantos canais da base são parecidos com cada um. As listas do painel só leem esse número.
 & cmd.exe /d /c "npm run --silent worker -- similar-counts >> `"$log`" 2>&1"
 Write-Log "=== parecidos $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $LASTEXITCODE)"
+
+# Idioma de cada canal (rótulo ou áudio dos vídeos). Os filtros de idioma do painel só leem esse valor.
+& cmd.exe /d /c "npm run --silent worker -- channel-languages >> `"$log`" 2>&1"
+Write-Log "=== idiomas $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') (código $LASTEXITCODE)"

@@ -5,7 +5,7 @@
 import type { ChannelRowApi, VideoCard } from "@minerador/core";
 import type { Context, Hono } from "hono";
 import type { Db } from "../db/client";
-import { CHANNEL_LANGUAGE_SQL, channelRowsByIds, toVideoCard } from "../db/panel-repo";
+import { channelRowsByIds, languageFilterSql, toVideoCard } from "../db/panel-repo";
 import { getRules } from "../db/repo";
 
 const DAY = 86_400_000;
@@ -104,8 +104,8 @@ export async function finderChannelIds(
     PRESET_SQL[opts.preset],
     "($q::text is null or c.title ilike '%' || $q::text || '%' or c.handle ilike '%' || $q::text || '%' or n.name ilike '%' || $q::text || '%')",
     "($niche::int is null or c.niche_id = $niche::int)",
-    // Idioma do áudio pelos metadados: "nao-pt" mantém os de idioma desconhecido.
-    `($lang::text is null or ($lang::text = 'nao-pt' and coalesce(${CHANNEL_LANGUAGE_SQL}, '') <> 'pt') or ${CHANNEL_LANGUAGE_SQL} = $lang::text)`,
+    // Idioma guardado do canal: "nao-pt" mantém os de idioma desconhecido.
+    languageFilterSql("$lang"),
   ].join(" and ");
   const sort = opts.list === "real-time" && opts.sort === "subs" ? "last" : opts.sort;
   const named = {

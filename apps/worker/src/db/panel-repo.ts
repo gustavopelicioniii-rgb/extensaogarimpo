@@ -33,6 +33,19 @@ export const CHANNEL_LANGUAGE_SQL = `coalesce(nullif(c.ai_language, ''), (
   where v.channel_id = c.channel_id and v.default_audio_language is not null and v.default_audio_language !~* '^(und|zxx|mul)'
   group by 1 order by count(*) desc, 1 limit 1))`;
 
+/**
+ * Filtro de idioma do canal pelo parâmetro `$n`: null (qualquer), "nao-pt" (tudo menos português, inclusive
+ * desconhecido) ou um código (en, es…). Lê só a coluna `language`, gravada pela rotina diária: calcular na hora
+ * levava quase 1 minuto, e uma expressão sobre duas colunas fazia o banco estimar mal quantos canais passam.
+ */
+export function languageFilterSql(param: string): string {
+  return `(${param}::text is null or (${param}::text = 'nao-pt' and coalesce(c.language, '') <> 'pt') or c.language = ${param}::text)`;
+}
+
+/** Valor de idioma aceito nos filtros: "nao-pt" ou um código de 2 ou 3 letras. */
+export const parseLanguageFilter = (raw: string | undefined | null): string | null =>
+  raw && /^(nao-pt|[a-z]{2,3})$/.test(raw) ? raw : null;
+
 export const CHANNEL_SELECT = `select c.*, n.name as niche_name, ${CHANNEL_LANGUAGE_SQL} as channel_language, mon.videos_checked as mon_checked, mon.videos_with_ads as mon_ads, mon.membership as mon_membership, mon.checked_at as mon_checked_at from channels c left join niches n on n.id = c.niche_id left join channel_monetization mon on mon.channel_id = c.channel_id`;
 
 /** Mesmo veredito do core em SQL (para filtrar listas grandes). Exige o alias `mon` do CHANNEL_SELECT. */
@@ -174,6 +187,8 @@ export interface VideoFilter {
   saved?: boolean;
   folderId?: number | null;
   run?: number | "latest" | null;
+  /** Idioma do canal: "nao-pt" ou um código (en, es…). */
+  language?: string | null;
   sort: "outlier" | "vph" | "views" | "recent";
   limit: number;
   offset: number;
@@ -208,7 +223,8 @@ export async function listVideos(db: Db, f: VideoFilter, now: Date): Promise<{ i
               and not dry_run and finished_at is not null and error is null
             order by id desc limit 1
           ))
-      ))`;
+      ))
+      and ${languageFilterSql("$12")}`;
   const params = [
     new Date(now.getTime() - f.days * 86_400_000).toISOString(),
     f.nicheId ?? null,
@@ -221,11 +237,12 @@ export async function listVideos(db: Db, f: VideoFilter, now: Date): Promise<{ i
     f.folderId ?? null,
     f.run != null,
     typeof f.run === "number" ? f.run : null,
+    f.language ?? null,
   ];
   // Primeiro só os IDs (índice enxuto, sem abrir a linha inteira do vídeo); depois os dados completos dos escolhidos.
   const tail = `order by ${order}, v.views desc nulls last, v.published_at desc, v.video_id`;
   const [items, total] = await Promise.all([
-    db.query<Row>(`with picked as (select v.video_id from videos v join channels c using (channel_id) ${where} ${tail} limit $12 offset $13)
+    db.query<Row>(`with picked as (select v.video_id from videos v join channels c using (channel_id) ${where} ${tail} limit $13 offset $14)
       ${VIDEO_SELECT} where v.video_id in (select video_id from picked) ${tail}`, [...params, f.limit, f.offset]),
     db.query<{ n: number }>(`select count(*)::int as n from videos v join channels c using (channel_id) ${where}`, params),
   ]);
@@ -281,6 +298,8 @@ export interface ChannelFilter {
   q?: string | null;
   folderId?: number | null;
   monetization?: "likely" | "unlikely" | "unknown" | null;
+  /** Idioma do canal: "nao-pt" ou um código (en, es…). */
+  language?: string | null;
   sort: "outlier" | "subs" | "age" | "added" | "growth";
   limit: number;
 }
@@ -306,6 +325,7 @@ export async function listChannelCards(db: Db, f: ChannelFilter, rules: Rules): 
        and ($7::text is null or c.title ilike '%' || $7::text || '%' or c.handle ilike '%' || $7::text || '%')
        and ($8::int is null or exists (select 1 from folder_channels fc where fc.channel_id = c.channel_id and fc.folder_id = $8::int))
        and ($10::text is null or (${MONETIZATION_SQL}) = $10::text)
+       and ${languageFilterSql("$11")}
      order by ${order} limit $9`,
     [
       f.nicheId ?? null,
@@ -319,6 +339,7 @@ export async function listChannelCards(db: Db, f: ChannelFilter, rules: Rules): 
       // Raridade é calculada em JS; pega mais linhas e filtra depois.
       f.rarity ? Math.max(f.limit * 5, 500) : f.limit,
       f.monetization ?? null,
+      f.language ?? null,
     ],
   );
   const cards = rows.map((r) => toChannelCard(r, rules));

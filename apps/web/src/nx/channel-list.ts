@@ -8,7 +8,7 @@ import type { ChannelRowApi } from "@minerador/core";
 
 type Row = Pick<
   ChannelRowApi,
-  "status" | "fresh" | "addedAt" | "hot" | "viewsGrowth7d" | "viewsGrowth30d" | "avgViews" | "subs" | "subsHidden" | "ageDays" | "isFaceless" | "title" | "nicheName" | "subniche"
+  "status" | "fresh" | "addedAt" | "hot" | "viewsGrowth7d" | "viewsGrowth30d" | "avgViews" | "subs" | "subsHidden" | "ageDays" | "isFaceless" | "title" | "nicheName" | "subniche" | "language"
 >;
 
 export type MoodTone = "new" | "hot" | "up" | "down" | "off";
@@ -106,6 +106,13 @@ export function withinAge(row: Pick<Row, "ageDays">, age: string): boolean {
   const bucket = AGES.find((a) => a.id === age);
   if (!bucket || bucket.max === Infinity) return true;
   return row.ageDays !== null && row.ageDays <= bucket.max;
+}
+
+/** Idioma: "" (qualquer), "nao-pt" (tudo menos português, inclusive desconhecido) ou um código (en, es…). */
+export function matchesLanguage(row: Pick<Row, "language">, lang: string): boolean {
+  if (!lang) return true;
+  if (lang === "nao-pt") return row.language !== "pt";
+  return row.language === lang;
 }
 
 /** Busca por nome, nicho ou subnicho, sem diferenciar acento nem maiúscula. */

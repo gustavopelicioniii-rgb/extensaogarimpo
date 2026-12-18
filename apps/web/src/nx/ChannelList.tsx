@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 import { Empty } from "../components";
 import { fmt, useQueryState, type Route } from "../lib";
 import { ChannelRow } from "../rows";
-import { AGES, matchesText, QUICK_FILTERS, sortRows, SORTS, withinAge } from "./channel-list";
+import { AGES, matchesLanguage, matchesText, QUICK_FILTERS, sortRows, SORTS, withinAge } from "./channel-list";
+import { LANGUAGES } from "./seeds";
 import { FilterCard, FilterRow, FilterSearch, FilterTop, PillChoice, PillSelect, QuickTabs } from "./ChannelParts";
 
 /** Dia (AAAA-MM-DD no fuso do navegador) em que o canal entrou na base. */
@@ -44,14 +45,17 @@ export function ChannelListView({
   onChanged?: () => void;
   emptyTitle?: string;
 }) {
-  const f = useQueryState(route, { rapido: "todos", ordem: defaultSort, idade: "", nicho: "" });
+  const f = useQueryState(route, { rapido: "todos", ordem: defaultSort, idade: "", nicho: "", idioma: "" });
   const [text, setText] = useState("");
   const quick = QUICK_FILTERS.find((q) => q.id === f.get("rapido")) ?? QUICK_FILTERS[0];
   const niche = f.get("nicho");
+  const lang = f.get("idioma");
+  // Só os idiomas que aparecem na lista (mais o escolhido, para não sumir da caixa).
+  const langs = LANGUAGES.filter(([code]) => !code || code === lang || (code === "nao-pt" ? rows.some((r) => r.language !== "pt") : rows.some((r) => r.language === code)));
   const niches = [...new Set(rows.map((r) => r.nicheName).filter((n): n is string => Boolean(n)))].sort((a, b) => a.localeCompare(b, "pt-BR"));
 
   // Cada filtro conta sobre o resultado dos outros, como nas abas do print: a contagem diz quantos sobram ao clicar.
-  const base = rows.filter((r) => matchesText(r, text) && (!niche || r.nicheName === niche));
+  const base = rows.filter((r) => matchesText(r, text) && (!niche || r.nicheName === niche) && matchesLanguage(r, lang));
   const byQuick = base.filter((r) => quick.test(r));
   const visible = sortRows(byQuick.filter((r) => withinAge(r, f.get("idade"))), f.get("ordem"));
   const quickItems = QUICK_FILTERS.map((q) => ({ id: q.id, label: q.label, count: base.filter((r) => withinAge(r, f.get("idade")) && q.test(r)).length })).filter(
@@ -69,6 +73,7 @@ export function ChannelListView({
           {niches.length > 0 && (
             <PillSelect label="Nicho" value={niche} options={[["", "Todos"], ...niches.map((n) => [n, n] as [string, string])]} onChange={(v) => f.set({ nicho: v })} />
           )}
+          {langs.length > 1 && <PillSelect label="Idioma" value={lang} options={langs} onChange={(v) => f.set({ idioma: v })} />}
           <FilterSearch value={text} onChange={setText} placeholder="Buscar canal, nicho ou subnicho…" />
           <span className="gx-filters-total" aria-live="polite">
             <b className="num">{fmt(visible.length)}</b> de <span className="num">{fmt(rows.length)}</span> canais

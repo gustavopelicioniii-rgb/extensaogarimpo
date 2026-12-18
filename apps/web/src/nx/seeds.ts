@@ -71,5 +71,8 @@ export const LANGUAGES: [string, string][] = [
   ["ja", "Japonês"],
   ["ko", "Coreano"],
   ["ar", "Árabe"],
+  ["te", "Télugo"],
+  ["bn", "Bengali"],
+  ["vi", "Vietnamita"],
   ["pt", "Português"],
 ];
