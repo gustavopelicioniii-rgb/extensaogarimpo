@@ -30,6 +30,8 @@ import { recalcChannel } from "../jobs/recalc";
 import { QuotaExceededError } from "../youtube/quota";
 import type { TaskManager } from "./tasks";
 import {registerExtensionLibraryRoutes} from "./ext-library";
+import { registerExtensionAccessRoutes } from "./ext-access";
+import { blockedChannelIds } from "../db/blocked-channels";
 import {currentChannelAssessments} from "../db/assessment-repo";
 import { loadChannelEarnings, saveMonetizationCheck } from "../db/earnings-repo";
 import { loadChannelSignals } from "../jobs/channel-signals";
@@ -102,6 +104,7 @@ function fromDb(r: Row, rules: Rules): ExtVideo {
 export function registerExtensionRoutes(app: Hono, deps: ExtDeps) {
   const { db, tasks, clock } = deps;
   registerExtensionLibraryRoutes(app,db,clock);
+  registerExtensionAccessRoutes(app, db, clock);
   const videoCache = new LookupCache<ExtVideo | null>();
   const handleCache = new LookupCache<string | null>();
 
@@ -342,6 +345,7 @@ export function registerExtensionRoutes(app: Hono, deps: ExtDeps) {
     const earnings = card ? await loadChannelEarnings(db, card, rules, clock(), (await loadChannelSignals(db, channelId, clock())).evidence) : null;
     const res: ExtChannelResponse = {
       tracked: Boolean(row),
+      blocked: !row && (await blockedChannelIds(db, [channelId])).has(channelId),
       channelId,
       card,
       earnings,
@@ -390,6 +394,9 @@ export function registerExtensionRoutes(app: Hono, deps: ExtDeps) {
     const body = (await c.req.json().catch(() => null)) as { channelId?: unknown } | null;
     const channelId = typeof body?.channelId === "string" ? body.channelId : "";
     if (!CHANNEL_ID.test(channelId)) return bad(c, "channelId inválido.");
+    if ((await blockedChannelIds(db, [channelId])).has(channelId)) {
+      return c.json({ error: "Você bloqueou este canal. Para medir, desbloqueie em Canais bloqueados no painel." }, 409);
+    }
     return c.json(await tasks.enqueue("refresh-channel", { channelId, via: "extension" }));
   });
 

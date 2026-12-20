@@ -8,8 +8,14 @@ export interface ApiRequest {
 
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: string };
 
-/** Só estas rotas podem ser chamadas pela extensão. */
-export const ALLOWED_API = /^\/api\/(ext\/[\w/-]+(\?[\w=&%@.-]*)?|folders\/\d+\/channels(\/UC[\w-]{22})?)$/;
+/** Resposta do service worker ao conectar com a senha do painel. */
+export interface ConnectResult {
+  ok: boolean;
+  error?: string;
+}
+
+/** Só estas rotas podem ser chamadas pela extensão (criar código de acesso fica fora: só o service worker cria). */
+export const ALLOWED_API = /^\/api\/(ext\/(?!token\b)[\w/-]+(\?[\w=&%@.-]*)?|folders\/\d+\/channels(\/UC[\w-]{22})?)$/;
 
 /** Página (mundo MAIN) ↔ conteúdo (mundo isolado), via window.postMessage. */
 export interface BridgeRequest {
@@ -23,6 +29,13 @@ export interface BridgeReply {
   source: "grm-main";
   id: number;
   data: unknown;
+}
+
+/** Legenda que o próprio player já baixou nesta página. */
+export interface CapturedCaption {
+  languageCode: string;
+  kind: string | null;
+  text: string;
 }
 
 export interface CaptionTrack {

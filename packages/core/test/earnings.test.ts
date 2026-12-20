@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { watchLengthSec, adsFromWatchHtml, estimateEarnings, membershipFromChannelHtml, monetizationVerdict, monthlyViews, resolveRpm, type RpmRange } from "../src/earnings";
+import { youtubeAskedToStop, watchLengthSec, adsFromWatchHtml, estimateEarnings, membershipFromChannelHtml, monetizationVerdict, monthlyViews, resolveRpm, type RpmRange } from "../src/earnings";
 
 const NOW = new Date("2026-11-21T12:00:00Z");
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
@@ -63,6 +63,16 @@ describe("leitura do HTML do YouTube", () => {
     expect(adsFromWatchHtml('var ytInitialPlayerResponse = {"adPlacements":[{"adPlacementRenderer":{}}]}')).toBe(true);
     expect(adsFromWatchHtml('var ytInitialPlayerResponse = {"playabilityStatus":{"status":"OK"}}')).toBe(false);
     expect(adsFromWatchHtml("<html>consent</html>")).toBeNull();
+  });
+  it("página de robô não vira 'sem anúncios' e manda parar", () => {
+    const page = (reason: string) => `var ytInitialPlayerResponse = {"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"${reason}"}};`;
+    for (const reason of ["Sign in to confirm you're not a bot", "Faça login para confirmar que você não é um robô"]) {
+      expect(adsFromWatchHtml(page(reason))).toBeNull();
+      expect(youtubeAskedToStop(page(reason))).toBe(true);
+    }
+    expect(adsFromWatchHtml(page("Sign in to confirm your age"))).toBeNull();
+    expect(youtubeAskedToStop(page("Sign in to confirm your age"))).toBe(false);
+    expect(youtubeAskedToStop('{"playabilityStatus":{"status":"OK"},"title":"My robot"}')).toBe(false);
   });
   it("lê a duração para pular Shorts", () => {
     expect(watchLengthSec('"videoDetails":{"lengthSeconds":"42"}')).toBe(42);

@@ -15,12 +15,14 @@ export function libraryControl(kind:"video"|"channel",id:string,data:ReferenceDa
  const noun=kind==="video"?"Vídeo":"Canal";let saved=false,collection="",loaded=false,busy=false;
  const button=h("button",{class:"grm-btn grm-primary",disabled:true},`Salvar ${noun.toLowerCase()}`);
  const sync=()=>{const unchanged=saved&&input.value.trim()===collection;button.disabled=!loaded||busy||unchanged;button.classList.toggle("grm-saved",unchanged);button.textContent=busy?"Salvando…":unchanged?`${noun} salvo`:saved?"Atualizar coleção":`Salvar ${noun.toLowerCase()}`;};
- input.addEventListener("input",sync);
+ // Quem digitou antes da resposta chegar não perde o texto.
+ let typed=false;
+ input.addEventListener("input",()=>{typed=true;sync();});
  const load=async()=>{
   const result=await api<ExtLibraryStatus>("GET",`/api/ext/library?kind=${kind}&id=${encodeURIComponent(id)}`);
   if(!result.ok){retry.hidden=false;status.textContent=result.status===404?"Atualize o servidor do Garimpo para salvar referências.":result.error;return;}
   retry.hidden=true;
-  loaded=true;saved=result.data.saved;collection=result.data.collection;input.value=collection;
+  loaded=true;saved=result.data.saved;collection=result.data.collection;if(!typed)input.value=collection;
   list.replaceChildren(...result.data.collections.map(name=>h("option",{value:name})));
   status.textContent=saved?"Esta referência já está nos seus Salvos.":"Salvar não consome quota do YouTube.";sync();
  };

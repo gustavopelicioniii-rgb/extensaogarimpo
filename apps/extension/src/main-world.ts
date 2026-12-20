@@ -5,9 +5,9 @@
  *
  * - "player": videoDetails do vídeo aberto (views exatas, tags, canal, legendas disponíveis).
  * - "channel": ID do canal da página de canal.
- * - "captions": a última legenda que o player baixou para o vídeo (quando o CC é ligado).
+ * - "captions": as legendas que o player baixou para o vídeo (quando o CC é ligado), com o idioma de cada uma.
  */
-import type { BridgeReply, BridgeRequest, CaptionTrack, PageChannel, PlayerInfo } from "./shared/messages";
+import type { BridgeReply, BridgeRequest, CapturedCaption, CaptionTrack, PageChannel, PlayerInfo } from "./shared/messages";
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
@@ -17,13 +17,18 @@ const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {}
   if (w.__grmMain) return;
   w.__grmMain = true;
 
-  const captured = new Map<string, string>();
+  const captured = new Map<string, CapturedCaption & { videoId: string }>();
   const capture = (url: string, text: string) => {
     try {
-      const v = new URL(url, location.href).searchParams.get("v");
-      if (!v || !text) return;
-      captured.delete(v);
-      captured.set(v, text);
+      const params = new URL(url, location.href).searchParams;
+      const videoId = params.get("v");
+      // Tradução automática do player não é a legenda do vídeo.
+      if (!videoId || !text || params.get("tlang")) return;
+      const languageCode = params.get("lang") ?? "";
+      const kind = params.get("kind") || null;
+      const key = `${videoId}|${languageCode}|${kind ?? ""}`;
+      captured.delete(key);
+      captured.set(key, { videoId, languageCode, kind, text });
       if (captured.size > 20) captured.delete(captured.keys().next().value!);
     } catch {
       // URL estranha: ignora
@@ -106,7 +111,7 @@ const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {}
     try {
       if (req.kind === "player") data = playerInfo();
       else if (req.kind === "channel") data = pageChannel();
-      else if (req.kind === "captions" && req.videoId) data = captured.get(req.videoId) ?? null;
+      else if (req.kind === "captions" && req.videoId) data = [...captured.values()].filter((c) => c.videoId === req.videoId).reverse();
     } catch {
       data = null;
     }

@@ -44,7 +44,7 @@ function shortsSwitch() {
 
 function menu(): HTMLElement {
   const videoId = currentVideoId();
-  const online = !state.serverDown;
+  const online = !state.serverDown && !state.lookupError;
   const f = state.settings.features;
   return h(
     "div",

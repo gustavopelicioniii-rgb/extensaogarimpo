@@ -2,7 +2,8 @@ import { fmtC, fmtX, isSmallHit, outlierTier, parseCount, summarize, toCsv, type
 import { saveFeatures } from "../shared/sync";
 import { cardAgeFromDom, cardViewsFromDom, findCards, searchSummaryHost, setHideShorts, type FoundCard } from "./dom";
 import { state } from "./state";
-import { h, toast } from "./ui";
+import { h, openModal, toast } from "./ui";
+import { retryLookups } from "./lookups";
 import {audioCode,metricSource} from "../shared/evidence";
 import {libraryControl} from "./library";
 import { logo } from "./icons";
@@ -54,6 +55,11 @@ export function pageRows(cards: FoundCard[], now = new Date()): Row[] {
   return rows;
 }
 
+/** Avisa que os números do Garimpo não chegaram e deixa tentar na hora. */
+function offlineNote() {
+  return h("span", { class: "grm-offline" }, `Só dados da página: ${state.lookupError}`, h("button", { class: "grm-link", type: "button", onclick: retryLookups }, "Tentar agora"));
+}
+
 /* ------------------------------------------------------------ resumo da busca */
 
 export function renderSearchSummary() {
@@ -71,7 +77,7 @@ export function renderSearchSummary() {
   } else if (strip.parentElement !== host) host.prepend(strip);
   const best =
     s.maxOutlier !== null ? `maior outlier ${fmtX(s.maxOutlier)}×` : s.maxViewsPerSub !== null ? `maior views÷insc. ${fmtX(s.maxViewsPerSub)}×` : null;
-  const stamp=JSON.stringify([s,state.quotaExhausted]);
+  const stamp=JSON.stringify([s,state.quotaExhausted,state.lookupError]);
   if(strip.dataset.stamp===stamp)return;
   strip.dataset.stamp=stamp;
   strip.replaceChildren(
@@ -83,6 +89,7 @@ export function renderSearchSummary() {
     h("span", { title: "Vídeos com 100 mil+ views em canais de até 50 mil inscritos" }, `${s.smallHits} canais pequenos com 100 mil+`),
     ...(best ? [h("span", { class: "grm-hot" }, best)] : []),
     ...(state.quotaExhausted?[h("span",{},"Cota YouTube atingida · dados disponíveis")]:[]),
+    ...(state.lookupError?[offlineNote()]:[]),
   );
 }
 
@@ -172,8 +179,46 @@ export function valueToSlider(value: number, top: number): number {
 
 /* ------------------------------------------------------------ janela de filtros */
 
+/** Cartões já montados: reaproveitar mantém aberto (e com o texto digitado) o "Salvar referência". */
+const cards = new Map<string, { stamp: string; node: HTMLElement }>();
+
+function cardFor(r: Row): HTMLElement {
+  // A posição na página muda ao carregar mais vídeos e não aparece no cartão.
+  const stamp = JSON.stringify([{ ...r, order: 0 }, state.data.get(r.id)?.collectedAt]);
+  const known = cards.get(r.id);
+  if (known && (known.stamp === stamp || saving(known.node))) return known.node;
+  const node = card(r);
+  cards.set(r.id, { stamp, node });
+  return node;
+}
+
+const saving = (node: Element) => Boolean(node.querySelector(".grm-card-save")?.childElementCount);
+
+/** Quem está salvando uma referência não perde o cartão se o YouTube refizer a lista ou o filtro mudar. */
+export function keepOpenCards(parent: Element, nodes: HTMLElement[]): HTMLElement[] {
+  const out = [...nodes];
+  [...parent.children].forEach((child, i) => {
+    if (child instanceof HTMLElement && saving(child) && !out.includes(child)) out.splice(Math.min(i, out.length), 0, child);
+  });
+  return out;
+}
+
+/** Deixa em `parent` só estes nós, nesta ordem, sem tirar do lugar os que já estão certos. */
+export function syncChildren(parent: Element, nodes: Node[]) {
+  const focused = document.activeElement;
+  const keep = new Set(nodes);
+  for (const child of [...parent.childNodes]) if (!keep.has(child)) child.remove();
+  nodes.forEach((node, i) => {
+    if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] ?? null);
+  });
+  if (focused instanceof HTMLElement && focused !== document.activeElement && parent.contains(focused)) focused.focus({ preventScroll: true });
+}
+
 export function closeFilters() {
-  document.getElementById("grm-filters")?.remove();
+  const modal = document.getElementById("grm-filters") as HTMLDialogElement | null;
+  if (modal?.open) modal.close();
+  modal?.remove();
+  cards.clear();
 }
 
 const clock = (s: number) => {
@@ -232,9 +277,15 @@ export function renderFilters() {
   const count=modal.querySelector(".grm-fcount")!,countText=`${lastShown.length} de ${all.length} vídeos`;
   if(count.textContent!==countText)count.replaceChildren(h("b", {}, String(lastShown.length)), ` de ${all.length} vídeos`);
   const grid=modal.querySelector<HTMLElement>(".grm-fgrid")!,stamp=JSON.stringify(lastShown);
-  if(grid.dataset.stamp!==stamp){grid.dataset.stamp=stamp;grid.replaceChildren(
-      ...(lastShown.length ? lastShown.map(card) : [h("p", { class: "grm-note grm-fempty" }, "Nenhum vídeo com esses filtros. Afrouxe os filtros ou carregue mais vídeos.")]),
-    );}
+  if(grid.dataset.stamp!==stamp){grid.dataset.stamp=stamp;
+    const shown = keepOpenCards(grid, lastShown.map(cardFor));
+    syncChildren(grid, shown.length ? shown : [h("p", { class: "grm-note grm-fempty" }, "Nenhum vídeo com esses filtros. Afrouxe os filtros ou carregue mais vídeos.")]);
+  }
+  const warn = modal.querySelector<HTMLElement>(".grm-fwarn")!;
+  if (warn.dataset.error !== (state.lookupError ?? "")) {
+    warn.dataset.error = state.lookupError ?? "";
+    warn.replaceChildren(...(state.lookupError ? [offlineNote()] : []));
+  }
   modal.querySelectorAll<HTMLElement>("[data-sort]").forEach((b) => b.classList.toggle("on", b.dataset.sort === f.sort));
   modal.querySelectorAll<HTMLElement>("[data-pub]").forEach((b) => b.classList.toggle("on", b.dataset.pub === f.published));
   modal.querySelector("[data-short='small']")?.classList.toggle("on", f.onlySmallHits);
@@ -325,10 +376,12 @@ function download() {
 /** Rola a página do YouTube por baixo da janela para ele carregar mais vídeos. */
 async function loadMore() {
   toast("Carregando mais vídeos…");
+  const before = window.scrollY;
   for (let i = 0; i < 3; i++) {
     window.scrollTo({ top: document.documentElement.scrollHeight });
     await new Promise((r) => setTimeout(r, 900));
   }
+  window.scrollTo({ top: before });
   renderFilters();
 }
 
@@ -430,9 +483,9 @@ export function openFilters() {
   const unknown=h("input",{type:"checkbox",ariaLabel:"Incluir áudio não informado"});unknown.checked=f.includeUnknownAudio;
   unknown.addEventListener("change",()=>{f.includeUnknownAudio=unknown.checked;renderFilters();});
 
-  const modal: HTMLDivElement = h(
-    "div",
-    { id: "grm-filters", class: "grm-modal", onclick: (e) => e.target === modal && closeFilters() },
+  const modal = h(
+    "dialog",
+    { id: "grm-filters", class: "grm-modal", ariaLabel: "Explorar vídeos da página" },
     h(
       "div",
       { class: "grm-fdialog" },
@@ -489,17 +542,12 @@ export function openFilters() {
           h("div", { class: "grm-fgroup" }, "Página"),
           h("label", { class: "grm-ftoggle" }, h("span", { class: "grm-ficon" }, "⚡"), h("span", { class: "grm-flabel" }, "Esconder Shorts"), shortsToggle),
         ),
-        h("section", { class: "grm-fmain" }, h("div", { class: "grm-fsorts" }, query, h("span", { class: "grm-fsortlabel" }, "Ordenar"), ...sortButtons), h("div", { class: "grm-fgrid" })),
+        h("section", { class: "grm-fmain" }, h("div", { class: "grm-fsorts" }, query, h("span", { class: "grm-fsortlabel" }, "Ordenar"), ...sortButtons, h("p", { class: "grm-fwarn" })), h("div", { class: "grm-fgrid" })),
       ),
     ),
   );
-  const dialog = modal.querySelector(".grm-fdialog")!;
-  dialog.setAttribute("role", "dialog");
-  dialog.setAttribute("aria-label", "Explorar vídeos da página");
-  modal.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeFilters();
-  });
-  document.body.append(modal);
+  modal.querySelector(".grm-fwarn")!.setAttribute("role", "status");
+  openModal(modal);
   renderFilters();
   query.focus();
 }

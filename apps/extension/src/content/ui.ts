@@ -54,10 +54,27 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** Janela modal nativa: prende o foco, fecha com Esc ou clique fora e devolve o foco a quem abriu. */
+export function openModal(modal: HTMLDialogElement) {
+  const launch = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
+  modal.addEventListener("close", () => {
+    modal.remove();
+    if (launch?.isConnected) launch.focus({ preventScroll: true });
+  });
+  // Atalhos do YouTube (espaço, setas, "f"…) não devem reagir ao que se digita aqui.
+  modal.addEventListener("keydown", (e) => e.stopPropagation());
+  document.body.append(modal);
+  modal.showModal();
+}
+
 /** Aviso curto no canto da tela. */
 export function toast(message: string) {
   document.querySelector(".grm-toast")?.remove();
   const el = h("div", { class: "grm-toast" }, message);
-  document.body.append(el);
+  el.setAttribute("role", "status");
+  // Uma janela modal cobre o resto da página: o aviso precisa ficar dentro dela.
+  const dialogs = document.querySelectorAll<HTMLDialogElement>("dialog[open][class*='grm-']");
+  (dialogs[dialogs.length - 1] ?? document.body).append(el);
   setTimeout(() => el.remove(), 2600);
 }

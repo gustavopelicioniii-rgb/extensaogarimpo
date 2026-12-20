@@ -1,6 +1,6 @@
-import { ANCHOR_LABELS, failing, HEALTH_KEY, readHealth } from "./shared/health";
+import { ANCHOR_LABELS, clearHealth, failing, readHealth } from "./shared/health";
 import { EXT_FEATURES, isSoonFeature, type ExtFeatureFlags, type ExtFeatureId } from "@minerador/core";
-import type { ApiResult } from "./shared/messages";
+import type { ApiResult, ConnectResult } from "./shared/messages";
 import { CLOUD_SERVER, defaultFeatures, loadSettings, normalizeServerUrl, saveSettings } from "./shared/settings";
 import { pullFeatures, saveFeatures } from "./shared/sync";
 
@@ -182,9 +182,9 @@ async function main() {
           return;
         }
         if (password.value) {
-          const ok = await chrome.runtime.sendMessage({ cloudPassword: password.value });
-          if (!ok) {
-            status("Não foi possível salvar a senha.", false);
+          const result = (await chrome.runtime.sendMessage({ cloudPassword: password.value })) as ConnectResult | undefined;
+          if (!result?.ok) {
+            status(result?.error ?? "Não foi possível conectar com essa senha.", false);
             return;
           }
           password.value = "";
@@ -219,7 +219,7 @@ async function main() {
 
   await renderFeatures();
   await renderHealth();
-  $("healthReset").addEventListener("click", () => void chrome.storage.local.remove(HEALTH_KEY).then(renderHealth));
+  $("healthReset").addEventListener("click", () => void clearHealth().then(renderHealth));
   if (await checkServer()) {
     if (await pullFeatures()) {
       await renderFeatures();

@@ -2,7 +2,7 @@
  * Diagnóstico dos pontos de encaixe: cada peça do Garimpo dentro do YouTube registra se achou o
  * lugar dela. O YouTube muda o HTML sem aviso; o menu da extensão mostra o que parou de aparecer.
  */
-export const HEALTH_KEY = "grmAnchorHealth";
+const PREFIX = "grmAnchor:";
 
 export const ANCHOR_LABELS: Record<string, string> = {
   "grm-quick": "Cartão \"Análise rápida\" do canal",
@@ -23,26 +23,35 @@ export interface AnchorStatus {
 }
 export type AnchorHealth = Record<string, AnchorStatus>;
 
+/** Uma chave por peça: gravações simultâneas não apagam umas às outras. */
+const keys = Object.keys(ANCHOR_LABELS).map((id) => PREFIX + id);
+
 export async function readHealth(): Promise<AnchorHealth> {
   try {
-    return ((await chrome.storage.local.get(HEALTH_KEY))[HEALTH_KEY] as AnchorHealth | undefined) ?? {};
+    const stored = await chrome.storage.local.get<Record<string, AnchorStatus | undefined>>(keys);
+    const health: AnchorHealth = {};
+    for (const key of keys) if (stored[key]) health[key.slice(PREFIX.length)] = stored[key];
+    return health;
   } catch {
     return {};
   }
 }
 
-const last = new Map<string, boolean>();
+export async function clearHealth(): Promise<void> {
+  // "grmAnchorHealth" é o formato único das versões até 0.11.
+  await chrome.storage.local.remove([...keys, "grmAnchorHealth"]);
+}
+
+const last = new Map<string, { ok: boolean; at: number }>();
 
 /** Grava só quando o estado muda (ou a cada hora), para não escrever no storage a cada navegação. */
 export async function recordAnchor(id: string, ok: boolean, page: string, now = Date.now()): Promise<void> {
   if (!(id in ANCHOR_LABELS)) return;
-  const health = await readHealth();
-  const prev = health[id];
-  if (last.get(id) === ok && prev && prev.ok === ok && now - prev.at < 3_600_000) return;
-  last.set(id, ok);
-  health[id] = { ok, at: now, page };
+  const prev = last.get(id);
+  if (prev && prev.ok === ok && now - prev.at < 3_600_000) return;
+  last.set(id, { ok, at: now });
   try {
-    await chrome.storage.local.set({ [HEALTH_KEY]: health });
+    await chrome.storage.local.set({ [PREFIX + id]: { ok, at: now, page } satisfies AnchorStatus });
   } catch {
     // Storage indisponível: o diagnóstico é só informativo.
   }

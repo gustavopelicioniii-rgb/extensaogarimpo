@@ -125,7 +125,7 @@ export interface AppDeps {
   youtube?: () => Promise<DiscoverContext | null>;
   openaiKey?: string;
   productionClient?: ReturnType<typeof createProductionClient>;
-  authorize?: (request: Request) => boolean;
+  authorize?: (request: Request) => boolean | Promise<boolean>;
   radarCronSecret?: string;
   /** IA que interpreta a pesquisa descrita; padrão: o provedor configurado (Ollama, OpenRouter ou Claude). */
   searchLlm?: () => Promise<Llm | null>;
@@ -236,7 +236,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.use("*", async (c, next) => {
-    if (deps.authorize && !deps.authorize(c.req.raw)) {
+    if (deps.authorize && !(await deps.authorize(c.req.raw))) {
       return c.text("Acesso restrito ao Garimpo.", 401, { "WWW-Authenticate": 'Basic realm="Garimpo", charset="UTF-8"', "Cache-Control": "no-store" });
     }
     if (deps.authorize) c.header("Cache-Control", "private, no-store");

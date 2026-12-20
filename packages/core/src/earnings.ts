@@ -174,12 +174,24 @@ export function monetizationVerdict(input: {
   return { status, reasons, check };
 }
 
+const playabilityStatus = (html: string) => /"playabilityStatus"\s*:\s*\{\s*"status"\s*:\s*"(\w+)"/.exec(html);
+
+/** A página pede para confirmar que não é um robô: o YouTube quer menos acessos, é hora de parar. */
+export function youtubeAskedToStop(html: string): boolean {
+  const status = playabilityStatus(html);
+  if (status) return status[1] === "LOGIN_REQUIRED" && /\b(bot|robot|rob[oôó])\b|robô/i.test(html.slice(status.index, status.index + 1500));
+  return /google\.com\/sorry|unusual traffic/i.test(html);
+}
+
 /**
  * Lê o HTML de uma página de vídeo (baixada sem login) e diz se o player traz anúncios programados.
  * `null` quando a página não parece um vídeo (bloqueio, consentimento, erro).
  */
 export function adsFromWatchHtml(html: string): boolean | null {
   if (!/ytInitialPlayerResponse|"playabilityStatus"/.test(html)) return null;
+  // Vídeo que não tocaria (privado, idade, "confirme que não é um robô") não diz nada sobre anúncios.
+  const status = playabilityStatus(html);
+  if (status && status[1] !== "OK") return null;
   return /"adPlacements"\s*:\s*\[\s*\{/.test(html) || /"playerAds"\s*:\s*\[\s*\{/.test(html);
 }
 

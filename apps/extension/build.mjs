@@ -42,9 +42,11 @@ const fontStyles = fonts.map(([packageName, family, weight]) => {
   const root = dirname(require.resolve(`@fontsource/${packageName}/package.json`));
   cpSync(join(root, "files", filename), join(out, "fonts", filename));
   cpSync(join(root, "LICENSE"), join(out, "fonts", `${packageName}-LICENSE.txt`));
-  return `@font-face { font-family: "${family}"; src: url("fonts/${filename}") format("woff2"); font-weight: ${weight}; font-style: normal; font-display: swap; }`;
+  return (base) => `@font-face { font-family: "${family}"; src: url("${base}fonts/${filename}") format("woff2"); font-weight: ${weight}; font-style: normal; font-display: swap; }`;
 });
-writeFileSync(join(out, "fonts.css"), fontStyles.join("\n"));
+// No YouTube, um caminho relativo apontaria para youtube.com/fonts (404): usa o endereço da extensão.
+writeFileSync(join(out, "fonts.css"), fontStyles.map((style) => style("")).join("\n"));
+writeFileSync(join(out, "content-fonts.css"), fontStyles.map((style) => style("chrome-extension://__MSG_@@extension_id__/")).join("\n"));
 
 /* ------------------------------------------------------------ ícones PNG (sem dependências) */
 

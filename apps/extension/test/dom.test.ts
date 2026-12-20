@@ -2,7 +2,7 @@
 import type { ExtVideo } from "@minerador/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { badgeContent, cardViewsFromDom, findCards } from "../src/content/dom";
-import { applyFilters, DEFAULT_FILTERS, pageRows, sliderToValue, valueToSlider, type Row } from "../src/content/filters";
+import { applyFilters, DEFAULT_FILTERS, keepOpenCards, pageRows, sliderToValue, syncChildren, valueToSlider, type Row } from "../src/content/filters";
 import { state } from "../src/content/state";
 
 /**
@@ -163,5 +163,31 @@ describe("janela de filtros: regras", () => {
     expect(mid).toBeGreaterThan(1_000);
     expect(mid).toBeLessThan(5_000);
     expect(Math.abs(valueToSlider(mid, 5_000_000) - 500)).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("grade dos filtros", () => {
+  it("mantém o cartão que está salvando mesmo se o vídeo sair da lista", () => {
+    document.body.innerHTML = '<div id="g"><article id="a"><div class="grm-card-save"></div></article><article id="b"><div class="grm-card-save"><input></div></article></div>';
+    const novo = document.createElement("article");
+    expect(keepOpenCards(document.querySelector("#g")!, [novo]).map((n) => n.id)).toEqual(["", "b"]);
+    expect(keepOpenCards(document.querySelector("#g")!, []).map((n) => n.id)).toEqual(["b"]);
+  });
+
+  it("atualiza a lista sem tirar o foco nem recriar o cartão em uso", () => {
+    document.body.innerHTML = '<div id="g"></div>';
+    const grid = document.querySelector("#g")!;
+    const node = () => { const el = document.createElement("article"); el.append(document.createElement("input")); return el; };
+    const [a, b, c] = [node(), node(), node()];
+    syncChildren(grid, [a, b]);
+    const input = b.querySelector("input")!;
+    input.value = "Guerra";
+    input.focus();
+    syncChildren(grid, [c, b, a]);
+    expect([...grid.children]).toEqual([c, b, a]);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("Guerra");
+    syncChildren(grid, [b]);
+    expect([...grid.children]).toEqual([b]);
   });
 });

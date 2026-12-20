@@ -5,7 +5,7 @@
 <header>
   <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#dc2626"/><path d="M11.5 9.5v13l11-6.5z" fill="#fff"/></svg>
   <div class="brand"><b>garimpo</b><span>Pesquisa e análise no YouTube</span></div>
-  <small id="version">0.5.0</small>
+  <small id="version"></small>
   <a class="icon-btn" id="open" href="#" target="_blank" rel="noreferrer" title="Abrir painel" aria-label="Abrir painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9M18 14v6H4V6h6"/></svg></a>
 </header>
 <main>
@@ -17,7 +17,8 @@
         <label for="serverMode">Conectar ao</label>
         <select id="serverMode"><option value="cloud">Site oficial · funciona sem seu PC</option><option value="local">Servidor local · neste computador</option></select>
         <label class="server" id="localServer" hidden>Endereço local<input id="serverUrl" spellcheck="false" placeholder="http://127.0.0.1:5177"></label>
-        <label class="server" id="credentials">Senha do painel<input type="password" id="cloudPassword" autocomplete="current-password" placeholder="Preencha para conectar ou trocar a senha"></label>
+        <label class="server" id="credentials">Senha do painel<input type="password" id="cloudPassword" autocomplete="current-password" placeholder="Preencha para conectar"></label>
+        <p class="sync">A senha não fica guardada: a extensão recebe um acesso próprio, que você pode cancelar no painel, em Extensão do Chrome.</p>
         <button class="btn primary" id="connect" type="submit">Salvar e conectar</button>
         <button class="link" id="reconnect" type="button">Verificar conexão novamente</button>
       </form>

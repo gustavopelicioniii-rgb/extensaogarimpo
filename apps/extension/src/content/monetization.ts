@@ -4,6 +4,7 @@ import {
   MONETIZATION_LABEL,
   MONTHLY_VIEWS_SOURCE_LABEL,
   watchLengthSec,
+  youtubeAskedToStop,
   type ChannelEarnings,
   type ExtChannelResponse,
   type RpmRange,
@@ -21,9 +22,33 @@ const running = new Map<string, Promise<ChannelEarnings | null>>();
 
 /** Sem cookies: assinantes Premium não recebem anúncios, então a página com login esconderia o sinal. */
 async function anonymousPage(url: string): Promise<string> {
+  const until = await pausedUntil();
+  if (until) throw new YouTubePaused(until);
   const res = await fetch(url, { credentials: "omit", cache: "no-store" });
+  const html = res.ok ? await res.text() : "";
+  // 429 ou "confirme que não é um robô": o YouTube quer menos acessos. Para tudo e espera.
+  if (res.status === 429 || youtubeAskedToStop(html)) {
+    const next = Date.now() + YOUTUBE_PAUSE_MS;
+    await chrome.storage.local.set({ [PAUSE_KEY]: next });
+    throw new YouTubePaused(next);
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
+  return html;
+}
+
+const PAUSE_KEY = "grmYouTubePausedUntil";
+const YOUTUBE_PAUSE_MS = 6 * 3_600_000;
+
+class YouTubePaused extends Error {
+  constructor(readonly until: number) {
+    super(`O YouTube pediu menos acessos. A conferência de anúncios volta ${new Date(until).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.`);
+  }
+}
+
+/** A pausa vale para todas as abas do navegador. */
+async function pausedUntil(now = Date.now()): Promise<number | null> {
+  const until = (await chrome.storage.local.get<Record<string, number | undefined>>(PAUSE_KEY))[PAUSE_KEY];
+  return until && until > now ? until : null;
 }
 
 export function needsCheck(earnings: ChannelEarnings | null | undefined, now = Date.now()): boolean {
@@ -48,8 +73,10 @@ export function checkMonetization(channelId: string): Promise<ChannelEarnings | 
         if (ads === null || (length !== null && length <= SHORT_MAX_SEC)) continue;
         videosChecked++;
         if (ads) videosWithAds++;
-      } catch {
-        // Vídeo indisponível ou bloqueado: segue para o próximo.
+      } catch (error) {
+        // Sem a conferência completa não grava nada: meia conferência viraria "sem anúncios".
+        if (error instanceof YouTubePaused) throw error;
+        // Vídeo indisponível: segue para o próximo.
       }
     }
     const res = await api<{ saved: boolean; earnings: ChannelEarnings | null }>("POST", "/api/ext/channel/monetization", {
@@ -100,8 +127,8 @@ export function earningsBlock(channelId: string, initial: ChannelEarnings | null
       if (token !== state.navToken) return;
       if (next) initial = next;
       paint(initial, false, next ? undefined : "Não consegui gravar a conferência no Garimpo.");
-    } catch {
-      if (token === state.navToken) paint(initial, false, "O YouTube não respondeu à conferência de anúncios agora.");
+    } catch (error) {
+      if (token === state.navToken) paint(initial, false, error instanceof YouTubePaused ? error.message : "O YouTube não respondeu à conferência de anúncios agora.");
     }
   };
   paint(initial, false);
@@ -116,6 +143,7 @@ const IDLE_BACKOFF_MS = 10 * 60_000;
 const LOCK_KEY = "grmMonetizationLock";
 const owner = Math.random().toString(36).slice(2);
 let nextRun = 0;
+let queueFailures = 0;
 
 /** Só uma aba do YouTube confere por vez (trava com validade no chrome.storage). */
 async function takeLock(now: number): Promise<boolean> {
@@ -128,6 +156,11 @@ async function takeLock(now: number): Promise<boolean> {
 async function queueTick() {
   const now = Date.now();
   if (state.dead || document.hidden || !state.settings.features.monetizationQueue || now < nextRun) return;
+  const paused = await pausedUntil(now);
+  if (paused) {
+    nextRun = paused;
+    return;
+  }
   if (!(await takeLock(now))) return;
   nextRun = now + QUEUE_EVERY_MS;
   const res = await api<{ items: string[]; remaining: number }>("GET", "/api/ext/monetization/queue?limit=1");
@@ -137,8 +170,11 @@ async function queueTick() {
   }
   try {
     await checkMonetization(res.data.items[0]!);
-  } catch {
-    // YouTube não respondeu: tenta outro canal no próximo ciclo.
+    queueFailures = 0;
+  } catch (error) {
+    if (error instanceof YouTubePaused) nextRun = error.until;
+    // Falhas seguidas: espera cada vez mais, até 6 h.
+    else nextRun = Date.now() + Math.min(YOUTUBE_PAUSE_MS, QUEUE_EVERY_MS * 2 ** ++queueFailures);
   }
 }
 
@@ -178,7 +214,10 @@ export function videoEarningsBlock(videoId: string, views: number | null, isShor
         adsLine.textContent = ads === null ? "Não deu para conferir anúncios" : ads ? "Vídeo com anúncios" : "Sem anúncios neste vídeo";
         adsLine.className = `grm-earn-status ${ads ? "ok" : ads === false ? "off" : ""}`;
       })
-      .catch(() => { adsLine.textContent = "Não deu para conferir anúncios"; });
+      .catch((error: unknown) => {
+        adsLine.textContent = "Não deu para conferir anúncios";
+        if (error instanceof YouTubePaused) adsLine.title = error.message;
+      });
   }
   return root;
 }

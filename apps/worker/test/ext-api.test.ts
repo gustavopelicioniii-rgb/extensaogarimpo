@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openMemoryDb, type Db } from "../src/db/client";
 import { migrate } from "../src/db/migrate";
+import { blockChannels } from "../src/db/blocked-channels";
 import { refreshChannels } from "../src/jobs/refresh";
 import { createApp } from "../src/server/app";
 import { LookupCache } from "../src/server/ext";
@@ -235,6 +236,17 @@ describe("rotas da extensão", () => {
     const via = await db.query<{ discovered_via: string }>("select discovered_via from channels where channel_id = $1", [OUTSIDE.id]);
     expect(via.rows[0]!.discovered_via).toBe("extension");
     expect((await call("POST", "/api/ext/channel/track", { channelId: "x" })).status).toBe(400);
+  });
+
+  it("canal bloqueado não volta à base pela extensão nem por outra coleta", async () => {
+    await blockChannels(db, [OUTSIDE.id], "a pedido");
+    const seen = await call<ExtChannelResponse>("GET", `/api/ext/channel?id=${OUTSIDE.id}`);
+    expect(seen.body).toMatchObject({ tracked: false, blocked: true });
+    expect((await call("POST", "/api/ext/channel/track", { channelId: OUTSIDE.id })).status).toBe(409);
+    const before = await quotaUsed();
+    await refreshChannels(await youtube(), [OUTSIDE.id], { discoveredVia: "extension" });
+    expect(await quotaUsed()).toBe(before);
+    expect((await db.query("select 1 from channels where channel_id = $1", [OUTSIDE.id])).rows).toHaveLength(0);
   });
 
   it("captura passiva: snapshot sem cota, vídeo novo entra, recarga não duplica", async () => {

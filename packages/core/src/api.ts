@@ -424,6 +424,8 @@ export interface ExtLookupResponse {
 
 export interface ExtChannelResponse {
   tracked: boolean;
+  /** Removido da base e bloqueado: a extensão não oferece medir. */
+  blocked?: boolean;
   channelId: string | null;
   card: ChannelCard | null;
   folders: FolderRef[];

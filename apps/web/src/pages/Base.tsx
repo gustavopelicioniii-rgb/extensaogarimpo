@@ -237,6 +237,37 @@ export function SimilarPage({ id, route }: { id: string; route: Route }) {
 
 /* ------------------------------------------------------------ a extensão */
 
+/** Navegadores conectados: a extensão usa um código próprio, que dá para cancelar sem trocar a senha. */
+function ExtensionAccess() {
+  const { data, reload } = useApi<{ connected: number; lastUsedAt: string | null }>("/api/extension-access");
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  if (!data?.connected) return null;
+  const revoke = async () => {
+    if (!window.confirm("Cancelar o acesso de todos os navegadores conectados? Para usar a extensão de novo, será preciso informar a senha do painel nela.")) return;
+    setBusy(true);
+    setFailure("");
+    try {
+      await api("/api/extension-access", { method: "DELETE" });
+      reload();
+    } catch (e) {
+      setFailure((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div style={{ display: "grid", gap: 6, justifyItems: "start" }}>
+      <p className="muted" style={{ margin: 0 }}>
+        {data.connected === 1 ? "1 acesso ativo" : `${data.connected} acessos ativos`} da extensão
+        {data.lastUsedAt ? `, último uso em ${new Date(data.lastUsedAt).toLocaleString("pt-BR")}` : ""}.
+      </p>
+      <button type="button" className="btn sm" disabled={busy} onClick={() => void revoke()}>{busy ? "Cancelando…" : "Cancelar acessos da extensão"}</button>
+      {failure && <ErrorBox error={failure} />}
+    </div>
+  );
+}
+
 export function ExtensionPage({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className="reveal">
@@ -248,7 +279,7 @@ export function ExtensionPage({ embedded = false }: { embedded?: boolean }) {
       <div className="two">
         <div className="panel pad" style={{ display: "grid", gap: 10 }}>
           <h3>Instalar (Chrome, Edge ou Brave)</h3>
-          <a className="btn primary" href="/garimpo-extension.zip" download>Baixar extensão 0.4.0</a>
+          <a className="btn primary" href="/garimpo-extension.zip" download>Baixar extensão</a>
           <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
             <li>
               Baixe e extraia o ZIP. No computador de desenvolvimento, você também pode usar <code className="num">npm run ext:build</code>.
@@ -261,6 +292,7 @@ export function ExtensionPage({ embedded = false }: { embedded?: boolean }) {
             </li>
             <li>No menu da extensão, escolha <b>Site oficial</b> e conecte com a senha do painel. O computador não precisa manter um servidor ligado nesse modo.</li>
           </ol>
+          <ExtensionAccess />
           <p className="muted" style={{ margin: 0 }}>
             Depois de um build novo, clique em ↻ no cartão da extensão e recarregue o YouTube.
           </p>

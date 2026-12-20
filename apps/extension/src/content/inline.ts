@@ -23,6 +23,7 @@ function place(m: Mounted): boolean {
   const t = m.find();
   if (!t) return false;
   const before = t.before && t.before.parentNode === t.parent ? t.before : null;
+  m.node.classList.remove("grm-float");
   if (m.node.parentNode !== t.parent || (before && m.node.nextSibling !== before)) t.parent.insertBefore(m.node, before);
   return true;
 }
@@ -48,9 +49,9 @@ export function mount(node: HTMLElement, find: () => Target | null): boolean {
   return ok;
 }
 
-/** Recoloca as peças da página atual que o YouTube tirou do lugar. */
+/** Recoloca as peças da página atual que o YouTube tirou do lugar ou que ficaram flutuando à espera dele. */
 export function remount() {
-  for (const m of mounted) if ((m.node.dataset.grmGlobal || m.token === state.navToken) && !m.node.isConnected) place(m);
+  for (const m of mounted) if ((m.node.dataset.grmGlobal || m.token === state.navToken) && (!m.node.isConnected || m.node.classList.contains("grm-float")) && place(m) && m.node.id) void recordAnchor(m.node.id, true, pageKind(location.href)).catch(() => undefined);
 }
 
 /** Tira as peças da página anterior (as globais, como o botão da barra, ficam). */

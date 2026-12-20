@@ -1,4 +1,4 @@
-import { defaultExtFeatures, extBlocks, normalizeExtFeatures, type ExtFeatureFlags } from "@minerador/core";
+import { defaultExtFeatures, extBlocks, normalizeExtFeatures, type ExtFeatureFlags, type ExtFeatureId } from "@minerador/core";
 
 export const CLOUD_SERVER = "https://garimpo-youtube-hazel.vercel.app";
 const LEGACY_SERVER = "http://127.0.0.1:5177";
@@ -62,6 +62,11 @@ export async function loadSettings(): Promise<Settings> {
 
 export async function saveSettings(patch: Partial<Pick<Settings, "serverUrl" | "features" | "featuresAt" | "panelCollapsed">>): Promise<void> {
   await chrome.storage.local.set<Stored>(patch.serverUrl ? { ...patch, serverSelected: true } : patch);
+}
+
+/** Recursos que mudaram de estado entre duas versões das configurações. */
+export function changedFeatures(before: ExtFeatureFlags, after: ExtFeatureFlags): ExtFeatureId[] {
+  return (Object.keys(after) as ExtFeatureId[]).filter((id) => before[id] !== after[id]);
 }
 
 /** Aceita loopback e o domínio oficial do Garimpo. */

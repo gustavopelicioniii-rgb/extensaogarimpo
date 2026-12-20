@@ -1,3 +1,4 @@
+import { blockedChannelIds } from "../db/blocked-channels";
 import type { Rules } from "@minerador/core";
 import type { Db } from "../db/client";
 import {
@@ -66,7 +67,10 @@ export async function refreshChannels(
     quotaExhausted: false,
   };
 
-  const unique = [...new Set(channelIds)];
+  // Canal bloqueado nunca volta à base, venha o pedido de onde vier (extensão, painel ou linha de comando).
+  const blocked = await blockedChannelIds(db, channelIds);
+  if (blocked.size) log(`${blocked.size} ${blocked.size === 1 ? "canal bloqueado ignorado" : "canais bloqueados ignorados"}.`);
+  const unique = [...new Set(channelIds)].filter((id) => !blocked.has(id));
   const batches = chunk(unique, BATCH_SIZE);
   try {
     for (const [i, ids] of batches.entries()) {

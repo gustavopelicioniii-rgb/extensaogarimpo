@@ -5349,6 +5349,27 @@ async function interpretSearch(llm, text2, now) {
   }
 }
 
+// apps/worker/src/db/blocked-channels.ts
+var json4 = (v) => JSON.stringify(v);
+async function blockedChannelIds(db, ids2) {
+  if (!ids2.length) return /* @__PURE__ */ new Set();
+  const { rows } = await db.query(
+    "select channel_id from blocked_channels where channel_id in (select jsonb_array_elements_text($1::jsonb))",
+    [json4(ids2)]
+  );
+  return new Set(rows.map((r) => r.channel_id));
+}
+async function listBlockedChannels(db) {
+  const { rows } = await db.query(
+    "select channel_id, title, reason, blocked_at from blocked_channels order by blocked_at desc, channel_id"
+  );
+  return rows.map((r) => ({ channelId: r.channel_id, title: r.title, reason: r.reason, blockedAt: new Date(r.blocked_at).toISOString() }));
+}
+async function unblockChannel(db, channelId) {
+  const { rows } = await db.query("delete from blocked_channels where channel_id = $1 returning channel_id", [channelId]);
+  return rows.length > 0;
+}
+
 // apps/worker/src/youtube/mappers.ts
 var num4 = (v) => {
   if (v === void 0 || v === "") return null;
@@ -5446,7 +5467,9 @@ async function refreshChannels(ctx, channelIds, opts = {}) {
     playlistsSkipped: 0,
     quotaExhausted: false
   };
-  const unique = [...new Set(channelIds)];
+  const blocked = await blockedChannelIds(db, channelIds);
+  if (blocked.size) log(`${blocked.size} ${blocked.size === 1 ? "canal bloqueado ignorado" : "canais bloqueados ignorados"}.`);
+  const unique = [...new Set(channelIds)].filter((id2) => !blocked.has(id2));
   const batches = chunk(unique, BATCH_SIZE);
   try {
     for (const [i, ids2] of batches.entries()) {
@@ -5705,27 +5728,6 @@ async function findSimilarChannels(db, sourceIds, opts) {
     })
   );
   return rankSimilar(centroid(sources), candidates, new Set(sourceIds), opts.limit, opts.minScore);
-}
-
-// apps/worker/src/db/blocked-channels.ts
-var json4 = (v) => JSON.stringify(v);
-async function blockedChannelIds(db, ids2) {
-  if (!ids2.length) return /* @__PURE__ */ new Set();
-  const { rows } = await db.query(
-    "select channel_id from blocked_channels where channel_id in (select jsonb_array_elements_text($1::jsonb))",
-    [json4(ids2)]
-  );
-  return new Set(rows.map((r) => r.channel_id));
-}
-async function listBlockedChannels(db) {
-  const { rows } = await db.query(
-    "select channel_id, title, reason, blocked_at from blocked_channels order by blocked_at desc, channel_id"
-  );
-  return rows.map((r) => ({ channelId: r.channel_id, title: r.title, reason: r.reason, blockedAt: new Date(r.blocked_at).toISOString() }));
-}
-async function unblockChannel(db, channelId) {
-  const { rows } = await db.query("delete from blocked_channels where channel_id = $1 returning channel_id", [channelId]);
-  return rows.length > 0;
 }
 
 // apps/worker/src/jobs/discover.ts
@@ -7475,6 +7477,42 @@ function registerExtensionLibraryRoutes(app2, db, clock) {
   });
 }
 
+// apps/worker/src/server/ext-access.ts
+import { createHash as createHash2, randomBytes } from "node:crypto";
+var PREFIX = "grmx_";
+var TOKEN = /^Bearer (grmx_[\w-]{43})$/;
+var hash = (token) => createHash2("sha256").update(token).digest("hex");
+function extensionCanAccess(method, path) {
+  if (path === "/api/ext/token") return false;
+  if (/^\/api\/ext\/[\w/-]+$/.test(path)) return true;
+  return method === "POST" && /^\/api\/folders\/\d+\/channels$/.test(path) || method === "DELETE" && /^\/api\/folders\/\d+\/channels\/UC[\w-]{22}$/.test(path);
+}
+async function createExtensionToken(db, now) {
+  const token = PREFIX + randomBytes(32).toString("base64url");
+  await db.query("insert into extension_tokens (token_hash, created_at) values ($1, $2::timestamptz)", [hash(token), now.toISOString()]);
+  return token;
+}
+async function extensionAuthorized(db, request, now = /* @__PURE__ */ new Date()) {
+  const token = TOKEN.exec(request.headers.get("authorization") ?? "")?.[1];
+  if (!token || !extensionCanAccess(request.method, new URL(request.url).pathname)) return false;
+  const { rows } = await db.query("select last_used_at from extension_tokens where token_hash = $1", [hash(token)]);
+  if (!rows[0]) return false;
+  const last = rows[0].last_used_at ? new Date(rows[0].last_used_at).getTime() : 0;
+  if (now.getTime() - last > 36e5) await db.query("update extension_tokens set last_used_at = $2::timestamptz where token_hash = $1", [hash(token), now.toISOString()]);
+  return true;
+}
+function registerExtensionAccessRoutes(app2, db, clock) {
+  app2.post("/api/ext/token", async (c) => c.json({ token: await createExtensionToken(db, clock()) }));
+  app2.get("/api/extension-access", async (c) => {
+    const { rows } = await db.query("select count(*)::int as n, max(last_used_at) as last from extension_tokens");
+    return c.json({ connected: Number(rows[0]?.n ?? 0), lastUsedAt: rows[0]?.last ? new Date(rows[0].last).toISOString() : null });
+  });
+  app2.delete("/api/extension-access", async (c) => {
+    const { rows } = await db.query("delete from extension_tokens returning token_hash");
+    return c.json({ revoked: rows.length });
+  });
+}
+
 // apps/worker/src/server/ext.ts
 var VIDEO_ID2 = /^[\w-]{11}$/;
 var CHANNEL_ID2 = /^UC[\w-]{22}$/;
@@ -7533,6 +7571,7 @@ function fromDb(r, rules) {
 function registerExtensionRoutes(app2, deps) {
   const { db, tasks, clock } = deps;
   registerExtensionLibraryRoutes(app2, db, clock);
+  registerExtensionAccessRoutes(app2, db, clock);
   const videoCache = new LookupCache();
   const handleCache = new LookupCache();
   const bad = (c, msg) => c.json({ error: msg }, 400);
@@ -7753,6 +7792,7 @@ function registerExtensionRoutes(app2, deps) {
     const earnings = card ? await loadChannelEarnings(db, card, rules, clock(), (await loadChannelSignals(db, channelId, clock())).evidence) : null;
     const res = {
       tracked: Boolean(row),
+      blocked: !row && (await blockedChannelIds(db, [channelId])).has(channelId),
       channelId,
       card,
       earnings,
@@ -7795,6 +7835,9 @@ function registerExtensionRoutes(app2, deps) {
     const body2 = await c.req.json().catch(() => null);
     const channelId = typeof body2?.channelId === "string" ? body2.channelId : "";
     if (!CHANNEL_ID2.test(channelId)) return bad(c, "channelId inv\xE1lido.");
+    if ((await blockedChannelIds(db, [channelId])).has(channelId)) {
+      return c.json({ error: "Voc\xEA bloqueou este canal. Para medir, desbloqueie em Canais bloqueados no painel." }, 409);
+    }
     return c.json(await tasks.enqueue("refresh-channel", { channelId, via: "extension" }));
   });
   app2.post("/api/ext/observe", async (c) => {
@@ -9320,7 +9363,7 @@ import { randomUUID as randomUUID4 } from "node:crypto";
 import { z as z15 } from "zod";
 
 // apps/worker/src/jobs/watch-searches.ts
-import { createHash as createHash2, randomUUID as randomUUID3 } from "node:crypto";
+import { createHash as createHash3, randomUUID as randomUUID3 } from "node:crypto";
 import { z as z14 } from "zod";
 var WatchInputError = class extends Error {
 };
@@ -9420,7 +9463,7 @@ async function enqueueWatchSearch(db, clock, watchId, key = randomUUID3()) {
   if (!watch.enabled) throw new WatchInputError("Ative o acompanhamento antes de executar.");
   parseWatchCriteria(watch.criteria);
   const id2 = randomUUID3(), now = clock().toISOString();
-  const idempotency = createHash2("sha256").update(`${watchId}:${key}`).digest("hex");
+  const idempotency = createHash3("sha256").update(`${watchId}:${key}`).digest("hex");
   const inserted = await db.query(`with source as materialized (
     select w.*,s.name,s.criteria from research_watch_searches w join research_saved_searches s on s.id=w.saved_search_id
     where w.id=$2 and w.enabled for update of w
@@ -10125,7 +10168,7 @@ function registerWatchRoutes(app2, db, clock) {
 }
 
 // apps/worker/src/server/creation.ts
-import { createHash as createHash3, randomBytes, randomUUID as randomUUID5, timingSafeEqual } from "node:crypto";
+import { createHash as createHash4, randomBytes as randomBytes2, randomUUID as randomUUID5, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { bodyLimit as bodyLimit4 } from "hono/body-limit";
 import { z as z16 } from "zod";
@@ -10699,7 +10742,7 @@ function createApp(deps) {
     return c.json({ due: ids2.length, attempted: done, refreshed, videos, quotaExhausted, ms: Date.now() - started, alerts, monetization });
   });
   app2.use("*", async (c, next) => {
-    if (deps.authorize && !deps.authorize(c.req.raw)) {
+    if (deps.authorize && !await deps.authorize(c.req.raw)) {
       return c.text("Acesso restrito ao Garimpo.", 401, { "WWW-Authenticate": 'Basic realm="Garimpo", charset="UTF-8"', "Cache-Control": "no-store" });
     }
     if (deps.authorize) c.header("Cache-Control", "private, no-store");
@@ -11679,7 +11722,7 @@ var TaskManager = class {
 };
 
 // apps/worker/src/mcp/oauth.ts
-import { createHash as createHash4, createHmac, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+import { createHash as createHash5, createHmac, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
 import { jwtVerify as jwtVerify2, SignJWT } from "jose";
 var OAUTH_SCOPE = "garimpo:read";
 var PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource/mcp";
@@ -11722,7 +11765,7 @@ function validRedirect(uri) {
     return false;
   }
 }
-var s256 = (verifier) => createHash4("sha256").update(verifier).digest("base64url");
+var s256 = (verifier) => createHash5("sha256").update(verifier).digest("base64url");
 var esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var sameText = (a, b) => {
   const x = Buffer.from(a), y = Buffer.from(b);
@@ -11903,7 +11946,8 @@ async function cloudApp() {
     radarCronSecret: process.env.CRON_SECRET,
     authorize: (request) => {
       const actual = Buffer.from(request.headers.get("authorization") ?? "");
-      return actual.length === expected.length && timingSafeEqual4(actual, expected);
+      if (actual.length === expected.length && timingSafeEqual4(actual, expected)) return true;
+      return extensionAuthorized(db, request);
     },
     meta: { youtubeKey: Boolean(config2.youtubeApiKey), claudeKey, claudeModel: config2.claudeModel ?? DEFAULT_CLAUDE_MODEL, scheduler: false, aiAvailable: aiConfigured(), aiProvider: freeOnly ? "openrouter-free" : "anthropic", freeOnly },
     youtube: async () => config2.youtubeApiKey ? youtube() : null,

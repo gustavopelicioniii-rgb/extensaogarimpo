@@ -11,6 +11,7 @@ import { getRules } from "../db/repo";
 import { YouTubeClient } from "../youtube/client";
 import { QuotaManager } from "../youtube/quota";
 import { createApp } from "./app";
+import { extensionAuthorized } from "./ext-access";
 import { TaskManager } from "./tasks";
 import { handleMcpRequest } from "../mcp/remote";
 import { mcpChallenge, oauthSecret, registerOAuthRoutes, verifyAccessToken } from "../mcp/oauth";
@@ -51,7 +52,8 @@ export async function cloudApp() {
     db, allowAnyHost: true, openaiKey: freeOnly?undefined:process.env.OPENAI_API_KEY, radarCronSecret: process.env.CRON_SECRET,
     authorize: (request) => {
       const actual = Buffer.from(request.headers.get("authorization") ?? "");
-      return actual.length === expected.length && timingSafeEqual(actual, expected);
+      if (actual.length === expected.length && timingSafeEqual(actual, expected)) return true;
+      return extensionAuthorized(db, request);
     },
     meta: { youtubeKey: Boolean(config.youtubeApiKey), claudeKey, claudeModel: config.claudeModel ?? DEFAULT_CLAUDE_MODEL, scheduler: false,aiAvailable:aiConfigured(),aiProvider:freeOnly?"openrouter-free":"anthropic",freeOnly },
     youtube: async () => config.youtubeApiKey ? youtube() : null,

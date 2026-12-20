@@ -12,6 +12,8 @@ export const state = {
   /** Muda a cada navegação: tarefas assíncronas da página anterior se descartam. */
   navToken: 0,
   serverDown: false,
+  /** Motivo da última consulta de vídeos que falhou (null = última deu certo). */
+  lookupError: null as string | null,
   quotaExhausted:false,
   /** Vídeos já enviados pela captura passiva nesta aba. */
   observed: new Set<string>(),
@@ -51,6 +53,7 @@ export async function lookupNow(ids: string[]): Promise<Map<string, ExtVideo>> {
 export async function lookupChunk(videoIds: string[]) {
   const base = state.settings.serverUrl;
   const result = await api<ExtLookupResponse>("POST", "/api/ext/lookup", { videoIds, includeSavedChannels: state.settings.features.highlightChannels });
+  state.lookupError = result.ok ? null : result.error;
   if (result.ok && base === state.settings.serverUrl) {
     const saved = new Set(result.data.savedChannelIds);
     for (const video of Object.values(result.data.videos)) {

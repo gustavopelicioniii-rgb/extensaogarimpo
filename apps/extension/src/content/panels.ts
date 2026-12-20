@@ -1,9 +1,9 @@
 import type { ChannelCard, ExtChannelResponse, ExtObserveResponse, ExtVideo, TaskApi } from "@minerador/core";
-import type { CaptionTrack, PageChannel, PlayerInfo } from "../shared/messages";
+import type { CapturedCaption, CaptionTrack, PageChannel, PlayerInfo } from "../shared/messages";
 import { channelRefFromUrl, fmtC, fmtN, fmtX, formatCues, parseTranscript, type Cue } from "../shared/parse";
 import { saveSettings } from "../shared/settings";
 import { api, bridge, lookupNow, panelUrl, sleep, state } from "./state";
-import { copyText, h, toast } from "./ui";
+import { copyText, h, openModal, toast } from "./ui";
 import { libraryControl } from "./library";
 import { faceLabel, metricSource, paceLabel } from "../shared/evidence";
 import { icon, logo, type IconName } from "./icons";
@@ -34,6 +34,8 @@ function rarityTag(r: string | null) {
 function serverDownNote() {
   return h("p", { class: "grm-note" }, "Sem conexão com o Garimpo. Confira o status no menu da extensão e atualize a página.");
 }
+
+const BLOCKED_NOTE = "Você bloqueou este canal. Para medir, desbloqueie em Canais bloqueados no painel.";
 
 const tierOf = (x: number | null) => (x === null ? "t0" : x >= 30 ? "t3" : x >= 10 ? "t2" : x >= 5 ? "t1" : "t0");
 
@@ -98,16 +100,25 @@ async function measure(channelId: string, onDone: () => void) {
 
 /* ------------------------------------------------------------ página do vídeo */
 
+/** Quanto esperar pela coluna da direita antes de mostrar o cartão flutuando. */
+const COLUMN_WAIT_MS = 8000;
+
 /** Onde o cartão do vídeo fica: topo da coluna da direita; nos Shorts, flutuando. */
-function placeVideoCard(card: HTMLElement): void {
+function placeVideoCard(card: HTMLElement, isShort: boolean): void {
   const ok = mount(card, () => {
     const col = document.querySelector("ytd-watch-flexy #secondary-inner") ?? document.querySelector("ytd-watch-flexy #secondary");
     return col && (col as HTMLElement).offsetParent !== null ? { parent: col, before: col.firstChild } : null;
   });
-  if (!ok) {
+  if (ok) return;
+  const token = state.navToken;
+  const float = () => {
+    if (token !== state.navToken || card.isConnected) return;
     card.classList.add("grm-float");
     document.body.append(card);
-  }
+  };
+  // A coluna da direita costuma chegar depois: remount() encaixa o cartão quando ela aparecer.
+  if (isShort) float();
+  else setTimeout(float, COLUMN_WAIT_MS);
 }
 
 export async function renderWatchPanel(videoId: string) {
@@ -128,6 +139,7 @@ export async function renderWatchPanel(videoId: string) {
   const ch = channelId ? await api<ExtChannelResponse>("GET", `/api/ext/channel?id=${channelId}`) : null;
   if (token !== state.navToken) return;
   const tracked = Boolean(ch?.ok && ch.data.tracked);
+  const blocked = Boolean(ch?.ok && ch.data.blocked);
   const card = ch?.ok ? ch.data.card : null;
 
   const views = info?.viewCount ?? look?.views ?? null;
@@ -165,11 +177,11 @@ export async function renderWatchPanel(videoId: string) {
 
   /* pílula ao lado do botão Inscrever-se */
   if (!isShort) {
-    const label = outlier !== null ? `${fmtX(outlier)}× o normal` : tracked ? "Na base" : "Fora da base";
+    const label = outlier !== null ? `${fmtX(outlier)}× o normal` : tracked ? "Na base" : blocked ? "Bloqueado" : "Fora da base";
     const ownerPill = pill(label, {
       brand: true,
       tone: outlier !== null && outlier >= 2 ? `ok ${tier}` : "muted",
-      title: outlier !== null ? "Views deste vídeo ÷ normal (mediana) do canal" : "Canal ainda não medido pelo Garimpo",
+      title: outlier !== null ? "Views deste vídeo ÷ normal (mediana) do canal" : blocked ? BLOCKED_NOTE : "Canal ainda não medido pelo Garimpo",
       ...(channelId ? { href: panelUrl(tracked ? `/#/canal/${channelId}` : `/#/comparar-canais?ids=${encodeURIComponent(channelId)}`) } : {}),
     });
     ownerPill.id = "grm-owner-pill";
@@ -191,11 +203,11 @@ export async function renderWatchPanel(videoId: string) {
   }
 
   const malandro = title ? languageSearch(videoId, title) : null;
-  const malandroNoYouTube = malandro && !isShort && document.querySelector("ytd-watch-metadata #owner")
-    ? mount(malandro, () => {
-      const owner = document.querySelector("ytd-watch-metadata #owner");
-      return owner ? {parent:owner} : null;
-    }) : false;
+  // No vídeo comum fica ao lado de Inscrever-se (remount() encaixa se a área ainda não chegou); no Short, no cartão.
+  if (malandro && !isShort) mount(malandro, () => {
+    const owner = document.querySelector("ytd-watch-metadata #owner");
+    return owner ? { parent: owner } : null;
+  });
 
   /* cartão da análise */
   const root = h("section", { id: "grm-video", class: `grm-vcard${state.settings.panelCollapsed ? " grm-collapsed" : ""}` });
@@ -206,7 +218,6 @@ export async function renderWatchPanel(videoId: string) {
     logo(24, true),
     h("span", { class: "grm-vtitle" }, h("b", {}, "Garimpo"), h("small", {}, isShort ? "análise do Short" : "análise do vídeo")),
     channelId && h("a", { class: "grm-ibtn", href: panelUrl(tracked ? `/#/canal/${channelId}` : `/#/comparar-canais?ids=${encodeURIComponent(channelId)}`), target: "_blank", title: tracked ? "Abrir canal no Garimpo" : "Comparar canal no Garimpo" }, icon("external", 16)),
-    !malandroNoYouTube ? malandro : null,
     collapseButton(root),
   );
 
@@ -231,7 +242,7 @@ export async function renderWatchPanel(videoId: string) {
       "div",
       { class: "grm-vthumb-side" },
       h("b", {}, title || "Vídeo"),
-      h("a", { class: "grm-btn grm-primary grm-block", href: panelUrl(`/#/thumbs?video=${encodeURIComponent(videoId)}`), target: "_blank" }, "Ver miniaturas semelhantes", icon("external", 14)),
+      h("a", { class: "grm-btn grm-primary grm-block", href: panelUrl(`/#/thumbs?video=${encodeURIComponent(videoId)}`), target: "_blank", title: "Ver miniaturas semelhantes no Garimpo" }, "Capas parecidas", icon("external", 14)),
     ),
   );
 
@@ -310,6 +321,8 @@ export async function renderWatchPanel(videoId: string) {
 
   const footer = state.serverDown
     ? serverDownNote()
+    : blocked
+      ? h("p", { class: "grm-note" }, BLOCKED_NOTE)
     : channelId && !tracked
       ? h("button", { class: "grm-btn grm-block", onclick: () => void measure(channelId, () => void renderWatchPanel(videoId)) }, icon("pulse", 15), "Medir este canal (≈3 unidades)")
       : null;
@@ -323,6 +336,7 @@ export async function renderWatchPanel(videoId: string) {
       stats,
       f.monetization ? videoEarningsBlock(videoId, views, isShort, ch?.ok ? ch.data : null) : null,
       thumbRow,
+      isShort ? malandro : null,
       tools,
       f.timelineTools ? timelineTools(videoId, isShort) : null,
       f.sponsorship && !isShort ? sponsorshipEvidence() : null,
@@ -331,22 +345,31 @@ export async function renderWatchPanel(videoId: string) {
       footer,
     ),
   );
-  placeVideoCard(root);
+  placeVideoCard(root, isShort);
 }
 
 const stat = (label: string, value: string, hint?: string) => h("div", { class: "grm-stat", title: hint }, h("span", {}, label), h("b", {}, value));
 
 /* ------------------------------------------------------------ transcrição */
 
-async function loadTrack(videoId: string, track: CaptionTrack, useCaptured: boolean): Promise<Cue[]> {
-  // 1) a legenda que o player já baixou (quando o CC foi ligado)
-  if (useCaptured) {
-    const captured = await bridge<string>("captions", videoId);
-    if (captured) {
-      try { const cues = parseTranscript(captured); if (cues.length) return cues; } catch { /* tenta a faixa escolhida abaixo */ }
+const sameTrack = (a: { languageCode: string; kind: string | null }, b: { languageCode: string; kind: string | null }) =>
+  a.languageCode === b.languageCode && (a.kind ?? "") === (b.kind ?? "");
+
+/** Legendas que o player já baixou (quando o CC foi ligado), a mais recente primeiro. */
+async function capturedCues(videoId: string): Promise<(CapturedCaption & { cues: Cue[] })[]> {
+  const captured = (await bridge<CapturedCaption[]>("captions", videoId)) ?? [];
+  return captured.flatMap((c) => {
+    try {
+      const cues = parseTranscript(c.text);
+      return cues.length ? [{ ...c, cues }] : [];
+    } catch {
+      return [];
     }
-  }
-  // 2) a mesma URL que o player usa
+  });
+}
+
+/** A mesma URL que o player usa. O YouTube costuma devolver vazio fora do player. */
+async function fetchTrack(track: CaptionTrack): Promise<Cue[]> {
   try {
     const url = new URL(track.baseUrl, location.href);
     if (url.hostname !== location.hostname) return [];
@@ -359,7 +382,7 @@ async function loadTrack(videoId: string, track: CaptionTrack, useCaptured: bool
 }
 
 async function openTranscript(info: PlayerInfo) {
-  document.querySelector(".grm-modal")?.remove();
+  document.querySelector<HTMLDialogElement>("dialog.grm-transcript-modal")?.close();
   const tracks = [...info.tracks].sort((a, b) => Number(a.kind === "asr") - Number(b.kind === "asr"));
   let withTime = true;
   let cues: Cue[] = [];
@@ -368,7 +391,11 @@ async function openTranscript(info: PlayerInfo) {
   const body = h("div", { class: "grm-transcript" }, "Carregando…");
   const select = h("select", { class: "grm-select", ariaLabel: "Legenda" });
   tracks.forEach((t, i) => select.append(h("option", { value: String(i) }, `${t.name}${t.kind === "asr" ? " (automática)" : ""}`)));
-  const save = h("button", { class: "grm-btn", disabled: true, onclick: async () => {
+  const copy = h("button", { class: "grm-btn grm-primary", type: "button", disabled: true, onclick: () => {
+    if (cues.length) void copyText(formatCues(cues, withTime)).then((ok) => toast(ok ? "Transcrição copiada." : "Não deu para copiar."));
+  } }, "Copiar");
+  const times = h("button", { class: "grm-btn", type: "button", disabled: true, onclick: () => ((withTime = !withTime), show()) }, "Tempos on/off");
+  const save = h("button", { class: "grm-btn", type: "button", disabled: true, onclick: async () => {
     if (!cues.length || sending) return;
     sending = true;
     save.disabled = true;
@@ -378,47 +405,51 @@ async function openTranscript(info: PlayerInfo) {
     } finally { sending = false; save.disabled = !cues.length; }
   } }, "Salvar no Garimpo");
   const show = () => {
-    body.textContent = cues.length ? formatCues(cues, withTime) : "O YouTube não liberou esta legenda. Ligue a legenda (CC) no player uma vez e clique em Transcrição de novo.";
+    copy.disabled = times.disabled = !cues.length;
+    save.disabled = sending || !cues.length;
+    const name = tracks[Number(select.value)]?.name;
+    body.textContent = cues.length
+      ? formatCues(cues, withTime)
+      : `O YouTube só libera a legenda${name ? ` em ${name}` : ""} quando ela está ligada no player. Feche esta janela, ligue a legenda (CC)${tracks.length > 1 ? " no idioma que você quer" : ""}, espere aparecer uma fala e clique em Transcrição de novo.`;
   };
-  const load = async () => {
+  const load = async (first = false) => {
     const current = ++revision;
     cues = [];
-    save.disabled = true;
+    copy.disabled = times.disabled = save.disabled = true;
     body.textContent = "Carregando…";
+    const captured = await capturedCues(info.videoId);
+    if (current !== revision) return;
+    // Na abertura, começa pela legenda que está ligada no player: é a que temos certeza de ler.
+    if (first) {
+      const index = captured[0] ? tracks.findIndex((t) => sameTrack(t, captured[0]!)) : -1;
+      if (index >= 0) select.value = String(index);
+    }
     const track = tracks[Number(select.value)]!;
-    const next = await loadTrack(info.videoId, track, tracks.length === 1);
+    const next = captured.find((c) => sameTrack(c, track))?.cues ?? (await fetchTrack(track));
     if (current !== revision) return;
     cues = next;
-    save.disabled = sending || !cues.length;
     show();
   };
   select.addEventListener("change", () => void load());
-  const modal: HTMLDivElement = h(
-    "div",
-    { class: "grm-modal", onclick: (e) => e.target === modal && modal.remove() },
+  const modal = h(
+    "dialog",
+    { class: "grm-modal grm-transcript-modal", ariaLabel: "Transcrição do vídeo" },
     h(
       "div",
       { class: "grm-dialog" },
-      h("header", { class: "grm-dhead" }, logo(24, true), h("span", { class: "grm-vtitle" }, h("b", {}, "Transcrição"), h("small", {}, info.title)), h("button", { class: "grm-ibtn", ariaLabel: "Fechar", onclick: () => modal.remove() }, icon("x", 18))),
-      h(
-        "div",
-        { class: "grm-actions grm-dbar" },
-        select,
-        h("button", { class: "grm-btn", onclick: () => ((withTime = !withTime), show()) }, "Tempos on/off"),
-        h("button", { class: "grm-btn grm-primary", onclick: () => void copyText(formatCues(cues, withTime)).then((ok) => toast(ok ? "Transcrição copiada." : "Não deu para copiar.")) }, "Copiar"),
-        save,
-      ),
+      h("header", { class: "grm-dhead" }, logo(24, true), h("span", { class: "grm-vtitle" }, h("b", {}, "Transcrição"), h("small", {}, info.title)), h("button", { class: "grm-ibtn", type: "button", ariaLabel: "Fechar", onclick: () => modal.close() }, icon("x", 18))),
+      h("div", { class: "grm-actions grm-dbar" }, select, times, copy, save),
       body,
     ),
   );
-  document.body.append(modal);
-  await load();
+  openModal(modal);
+  await load(true);
 }
 
 /* ------------------------------------------------------------ página do canal */
 
 /** Pílulas ao lado do botão Inscrever-se. */
-function channelActions(channelId: string, card: ChannelCard | null, folders: ExtChannelResponse["folders"], title: string) {
+function channelActions(channelId: string, card: ChannelCard | null, folders: ExtChannelResponse["folders"], title: string, blocked = false) {
   const f = state.settings.features;
   const wrap = h("div", { id: "grm-ch-actions", class: "grm-ch-actions" });
   if (card) {
@@ -431,6 +462,8 @@ function channelActions(channelId: string, card: ChannelCard | null, folders: Ex
         title: "Maior outlier dos últimos 30 dias (views ÷ normal do canal)",
       }),
     );
+  } else if (blocked) {
+    wrap.append(pill("Bloqueado", { brand: true, tone: "muted", href: panelUrl("/#/bloqueados"), title: BLOCKED_NOTE }));
   } else {
     wrap.append(pill("Medir canal", { brand: true, tone: "primary", title: "Coleta completa do canal (≈3 unidades de cota)", onclick: () => void measure(channelId, () => void renderChannelPanel()) }));
   }
@@ -465,7 +498,7 @@ function channelActions(channelId: string, card: ChannelCard | null, folders: Ex
       card && menuItem("chart", "Abrir análise no Garimpo", { href: panelUrl(`/#/canal/${channelId}`) }),
       f.similarChannels && menuItem("users", "Canais semelhantes", { onclick: () => openSimilarChannels(channelId, title, toolsBtn) }),
       menuItem("columns", "Comparar canal", { href: panelUrl(`/#/comparar-canais?ids=${encodeURIComponent(channelId)}`) }),
-      !card && menuItem("pulse", "Medir este canal (≈3 unidades)", { onclick: () => void measure(channelId, () => void renderChannelPanel()) }),
+      !card && !blocked && menuItem("pulse", "Medir este canal (≈3 unidades)", { onclick: () => void measure(channelId, () => void renderChannelPanel()) }),
       folders.length ? h("div", { class: "grm-msection" }, h("div", { class: "grm-label" }, "Pastas"), folderBox) : null,
       saveBox,
     );
@@ -579,13 +612,17 @@ export async function renderChannelPanel() {
     return;
   }
   const title = card?.title || document.querySelector("yt-page-header-renderer h1, ytd-c4-tabbed-header-renderer #channel-name, h1")?.textContent?.trim().slice(0, 500) || channelId;
-  const actions = channelActions(channelId, tracked ? card : null, folders, title);
+  const actions = channelActions(channelId, tracked ? card : null, folders, title, res.data.blocked);
   mount(actions, () => {
     const row = document.querySelector("yt-page-header-renderer yt-flexible-actions-view-model");
     return row ? { parent: row, before: null } : null;
   });
   channelTabs(channelId, tracked ? card : null, title);
 
+  if (res.data.blocked) {
+    if (showQuick) mountQuick(quickEmpty(BLOCKED_NOTE, h("a", { class: "grm-btn", href: panelUrl("/#/bloqueados"), target: "_blank" }, "Abrir Canais bloqueados")));
+    return;
+  }
   if (!tracked || !card) {
     const btn = h("button", { class: "grm-btn grm-primary", onclick: () => void measure(channelId, () => void renderChannelPanel()) }, icon("pulse", 15), "Medir este canal (≈3 unidades)");
     if (showQuick) mountQuick(quickEmpty("Canal fora da sua base. Meça para ver views ganhas, inscritos, normal por vídeo e outliers — ou salve como referência sem gastar cota.", btn, h("a", { class: "grm-btn", href: panelUrl(`/#/comparar-canais?ids=${channelId}`), target: "_blank" }, "Abrir comparação")));

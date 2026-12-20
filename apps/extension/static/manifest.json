@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Garimpo — canais sem rosto",
   "short_name": "Garimpo",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Pesquisa e análise no YouTube: outliers nas capas, análise de canal e vídeo, filtros, transcrição e arquivo de referência.",
   "minimum_chrome_version": "111",
   "permissions": [
@@ -38,7 +38,7 @@
         "content.js"
       ],
       "css": [
-        "fonts.css",
+        "content-fonts.css",
         "content.css"
       ],
       "run_at": "document_idle"

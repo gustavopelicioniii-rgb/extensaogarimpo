@@ -27,6 +27,22 @@ describe("peças embutidas no YouTube", () => {
     expect(buttons.firstElementChild?.id).toBe("grm-nav");
   });
 
+  it("o cartão que flutuou volta para a coluna quando ela aparece", () => {
+    const card = document.createElement("section");
+    card.id = "grm-video";
+    expect(mount(card, () => { const col = document.querySelector("#coluna"); return col ? { parent: col } : null; })).toBe(false);
+    card.classList.add("grm-float");
+    document.body.append(card);
+    remount();
+    expect(card.parentElement).toBe(document.body);
+    const col = document.createElement("div");
+    col.id = "coluna";
+    document.body.append(col);
+    remount();
+    expect(card.parentElement).toBe(col);
+    expect(card.classList.contains("grm-float")).toBe(false);
+  });
+
   it("mostra Filtros ao lado da busca com a quantidade de vídeos e some sem vídeos", () => {
     renderFilterButton(12);
     const btn = document.querySelector("#center #grm-filter-btn");
