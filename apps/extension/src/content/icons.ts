@@ -23,6 +23,10 @@ const PATHS = {
   columns: "M12 3v18M3 3h18v18H3z",
   folder: "M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3",
+  comment: "M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12Z",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2",
+  trend: "M22 7l-8.5 8.5-5-5L2 17M16 7h6v6",
+  eye: "M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   pulse: "M22 12h-4l-3 9L9 3l-3 9H2",
   film: "M3 3h18v18H3zM7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4",
   home: "M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
@@ -50,8 +54,8 @@ export function icon(name: IconName, size = 18): SVGSVGElement {
   return svg;
 }
 
-/** Marca do Garimpo: quadrado azul com a linha de atividade (igual ao ícone da extensão). */
-export function logo(size = 20, invert = false): SVGSVGElement {
+/** Marca do Garimpo: quadrado vermelho com a linha de atividade (igual ao ícone da extensão). */
+export function logo(size = 20): SVGSVGElement {
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 32 32");
   svg.setAttribute("width", String(size));
@@ -62,11 +66,11 @@ export function logo(size = 20, invert = false): SVGSVGElement {
   rect.setAttribute("width", "32");
   rect.setAttribute("height", "32");
   rect.setAttribute("rx", "8");
-  rect.setAttribute("fill", invert ? "#ffffff" : "#dc2626");
+  rect.setAttribute("fill", "#dc2626");
   const line = document.createElementNS(NS, "polyline");
   line.setAttribute("points", "6,17 10,17 13,9 18,24 21,14 26,14");
   line.setAttribute("fill", "none");
-  line.setAttribute("stroke", invert ? "#dc2626" : "#ffffff");
+  line.setAttribute("stroke", "#ffffff");
   line.setAttribute("stroke-width", "2.6");
   line.setAttribute("stroke-linecap", "round");
   line.setAttribute("stroke-linejoin", "round");

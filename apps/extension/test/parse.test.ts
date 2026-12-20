@@ -13,6 +13,7 @@ import {
   parseViewsText,
   summarize,
   videoIdFromHref,
+  usdRange,
 } from "../src/shared/parse";
 
 describe("páginas e IDs", () => {
@@ -142,4 +143,14 @@ describe("data relativa, faixas e planilha", () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(csv.slice(1)).toBe('a;b\r\n1,5;\'=SOMA(1)\r\n;"x;""y"""\r\n');
   });
+});
+
+it("faixa de ganhos curta para o cartão", () => {
+  expect(usdRange(51_630, 129_074)).toBe("US$ 52–129 mil");
+  expect(usdRange(800, 2_000)).toBe("US$ 0,8–2 mil");
+  expect(usdRange(1_250_000, 3_400_000)).toBe("US$ 1,3–3,4 mi");
+  expect(usdRange(500_000, 1_300_000)).toBe("US$ 0,5–1,3 mi");
+  expect(usdRange(0.125, 0.5)).toBe("US$ 0,13–0,5");
+  expect(usdRange(0, 0)).toBe("US$ 0");
+  expect(usdRange(999.7, 999.8)).toBe("US$ 1 mil");
 });

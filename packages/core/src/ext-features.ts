@@ -70,6 +70,46 @@ export type ExtFeatureId = (typeof EXT_FEATURES)[number]["id"];
 export type ExtFeatureFlags = Record<ExtFeatureId, boolean>;
 export const EXT_FEATURE_IDS = EXT_FEATURES.map((f) => f.id) as ExtFeatureId[];
 
+/**
+ * Como o menu da extensão mostra os recursos do YouTube: em grupos, com um interruptor só para
+ * os que controlam a mesma peça na tela. O painel continua com a lista completa, um a um.
+ */
+export interface ExtMenuItem {
+  title: string;
+  description: string;
+  ids: readonly ExtFeatureId[];
+}
+export const EXT_MENU: readonly { id: string; title: string; items: readonly ExtMenuItem[] }[] = [
+  { id: "capas", title: "Capas e listas", items: [
+    { title: "Selos nas capas", description: "Outlier e views por hora; inscritos ao passar o mouse.", ids: ["outlierScore", "viewsPerHour", "subsCount"] },
+    { title: "Filtros dos vídeos", description: "Botão Filtros na busca, no início, nas inscrições e nos canais.", ids: ["searchFilters", "subsFilters", "homeFilters", "channelFilters", "sortPopular"] },
+    { title: "Resumo da busca", description: "Faixa com média, mediana e outliers do termo pesquisado.", ids: ["searchTerms"] },
+    { title: "Marcar canais salvos", description: "Avisa na capa quando o canal já está nos seus Salvos.", ids: ["highlightChannels"] },
+    { title: "Ocultar Shorts", description: "Some com os Shorts do início, das inscrições e da busca.", ids: ["hideShorts"] },
+  ] },
+  { id: "video", title: "Página do vídeo", items: [
+    { title: "Números do vídeo e do Short", description: "Outlier, ritmo e comparação com o normal do canal.", ids: ["videoAnalytics", "shortsAnalytics"] },
+    { title: "Salvar referência", description: "Guarda vídeos, Shorts e canais nos seus Salvos.", ids: ["swipeFile"] },
+    { title: "Transcrição", description: "Lê e copia a legenda ligada no player.", ids: ["transcript"] },
+    { title: "Vídeos parecidos", description: "Busca no Garimpo vídeos com o mesmo tema.", ids: ["similarVideos"] },
+    { title: "Comentários", description: "Filtra, analisa e copia os comentários carregados.", ids: ["commentFilter", "commentAnalyzer", "communityActions"] },
+    { title: "Copiar título e miniatura", description: "Atalhos dentro de Mais.", ids: ["copyTitle", "saveThumbnail"] },
+    { title: "Imagem com os números", description: "Baixa um PNG com ou sem o nome do vídeo.", ids: ["videoCardShot", "performanceShot"] },
+    { title: "Linha do tempo", description: "Pula para um tempo e copia o link naquele ponto.", ids: ["timelineTools"] },
+    { title: "Divulgações de patrocínio", description: "Procura declarações na descrição do vídeo.", ids: ["sponsorship"] },
+  ] },
+  { id: "canal", title: "Página do canal", items: [
+    { title: "Análise rápida do canal", description: "Views ganhas, inscritos, normal por vídeo e outliers.", ids: ["quickChannel", "channelAnalytics", "channelAnalyzer"] },
+    { title: "Canais semelhantes", description: "Busca na hora canais com mais de 80% de semelhança.", ids: ["similarChannels"] },
+    { title: "Monetização e ganhos", description: "Confere anúncios e estima ganhos, no canal e no vídeo.", ids: ["monetization"] },
+  ] },
+  { id: "coleta", title: "Coleta automática", items: [
+    { title: "Atualizar views ao assistir", description: "Atualiza canais da base pela página aberta. Não gasta cota.", ids: ["passiveCapture"] },
+    { title: "Conferir monetização da base", description: "Um canal a cada 30 s, com o YouTube aberto. Não gasta cota.", ids: ["monetizationQueue"] },
+    { title: "Medir canais que eu abrir", description: "Põe na base todo canal novo que você abrir. Gasta cota.", ids: ["autoMeasure"] },
+  ] },
+];
+
 /** Tudo ligado, menos o que gasta cota sem você pedir e o que ainda não existe. */
 export function defaultExtFeatures(): ExtFeatureFlags {
   return Object.fromEntries(EXT_FEATURES.map((f) => [f.id, !isSoonFeature(f) && !("defaultOff" in f && f.defaultOff)])) as ExtFeatureFlags;

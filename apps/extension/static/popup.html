@@ -3,16 +3,15 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Garimpo</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="popup.css"></head>
 <body>
 <header>
-  <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#dc2626"/><path d="M11.5 9.5v13l11-6.5z" fill="#fff"/></svg>
-  <div class="brand"><b>garimpo</b><span>Pesquisa e análise no YouTube</span></div>
+  <span id="logo"></span>
+  <b>Garimpo</b>
   <small id="version"></small>
-  <a class="icon-btn" id="open" href="#" target="_blank" rel="noreferrer" title="Abrir painel" aria-label="Abrir painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9M18 14v6H4V6h6"/></svg></a>
+  <a class="btn primary" id="open" href="#" target="_blank" rel="noreferrer">Abrir painel</a>
 </header>
 <main>
-  <section class="card" aria-label="Conexão">
-    <div class="status" role="status" aria-live="polite" aria-atomic="true"><span class="dot" id="dot"></span><span id="status">Verificando conexão…</span></div>
-    <details id="connectionBox">
-      <summary>Conexão com o painel</summary>
+  <section aria-label="Conexão">
+    <details id="connectionBox" class="box">
+      <summary><span class="dot" id="dot"></span><span id="status" role="status" aria-live="polite" aria-atomic="true">Verificando conexão…</span></summary>
       <form id="connection">
         <label for="serverMode">Conectar ao</label>
         <select id="serverMode"><option value="cloud">Site oficial · funciona sem seu PC</option><option value="local">Servidor local · neste computador</option></select>
@@ -25,33 +24,31 @@
     </details>
   </section>
 
-  <nav class="tools" aria-label="Ferramentas do Garimpo">
-    <a id="tool-niche" href="#" target="_blank" rel="noreferrer"><span>🎯</span>Nichos</a>
-    <a id="tool-search" href="#" target="_blank" rel="noreferrer"><span>🔎</span>Descobrir</a>
-    <a id="tool-library" href="#" target="_blank" rel="noreferrer"><span>🔖</span>Biblioteca</a>
-    <a id="tool-tester" href="#" target="_blank" rel="noreferrer"><span>🖼️</span>Testador de miniaturas</a>
-    <a id="tool-settings" href="#" target="_blank" rel="noreferrer"><span>⚙️</span>Configurações</a>
+  <nav class="tools" aria-label="Atalhos do painel">
+    <a id="tool-search" data-icon="search" href="#" target="_blank" rel="noreferrer">Descobrir</a>
+    <a id="tool-niche" data-icon="target" href="#" target="_blank" rel="noreferrer">Nichos</a>
+    <a id="tool-library" data-icon="bookmark" href="#" target="_blank" rel="noreferrer">Salvos</a>
+    <a id="tool-tester" data-icon="image" href="#" target="_blank" rel="noreferrer">Testar capa</a>
   </nav>
 
   <section aria-labelledby="features-title">
     <div class="features-head">
-      <h2 id="features-title">Recursos</h2>
-      <span id="featureCount"></span>
-      <button class="link" id="resetAll" type="button">Redefinir tudo</button>
+      <h2 id="features-title">No YouTube</h2>
+      <a class="link" id="tool-settings" href="#" target="_blank" rel="noreferrer">Todos os recursos</a>
     </div>
-    <input id="featureSearch" type="search" placeholder="Buscar recurso…" aria-label="Buscar recurso">
+    <div id="features" class="groups"></div>
     <p class="sync" id="sync" role="status" aria-live="polite"></p>
-    <ul id="features" class="features"></ul>
-    <details class="soon"><summary id="soonTitle">Em breve</summary><ul id="soonList" class="features"></ul></details>
   </section>
-  <section class="card" aria-labelledby="health-title">
+
+  <footer>
     <details id="healthBox">
       <summary id="health-title">Diagnóstico no YouTube</summary>
       <p class="sync" id="healthNote"></p>
-      <ul id="healthList" class="features"></ul>
+      <ul id="healthList"></ul>
       <button class="link" id="healthReset" type="button">Limpar diagnóstico</button>
     </details>
-  </section>
+    <button class="link" id="resetAll" type="button">Voltar ao padrão</button>
+  </footer>
 </main>
 <script src="popup.js"></script>
 </body>

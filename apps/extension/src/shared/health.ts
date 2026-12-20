@@ -7,10 +7,8 @@ const PREFIX = "grmAnchor:";
 export const ANCHOR_LABELS: Record<string, string> = {
   "grm-quick": "Cartão \"Análise rápida\" do canal",
   "grm-ch-actions": "Botões no cabeçalho do canal",
-  "grm-tabs": "Abas extras do canal",
   "grm-video": "Cartão do vídeo (coluna da direita)",
   "grm-owner-pill": "Pílula ao lado de Inscrever-se",
-  "grm-similar-chip": "Atalho \"Vídeos semelhantes\"",
   "grm-nav": "Botão do Garimpo na barra do YouTube",
   "grm-filter-btn": "Botão Filtros ao lado da busca",
 };

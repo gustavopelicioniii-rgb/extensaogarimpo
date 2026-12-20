@@ -42,23 +42,30 @@ export function sponsorshipEvidence() {
     h("p",{class:"grm-note"},"Fonte: descrição pública. Contratos e pagamentos dependem de informação do criador."));
 }
 
+const FONT='"Poppins","Segoe UI",sans-serif';
 type Card = { title:string; subtitle:string; metrics:[string,string][]; footer:string; filename:string };
 export function downloadMetricCard(card: Card) {
   const canvas=document.createElement("canvas");canvas.width=1000;canvas.height=400;
   const ctx=canvas.getContext("2d");if(!ctx){toast("Não foi possível criar a imagem.");return;}
   ctx.fillStyle="#fff";ctx.fillRect(0,0,1000,400);
-  ctx.fillStyle="#162b8e";ctx.fillRect(0,0,1000,66);
-  ctx.fillStyle="#fff";ctx.font="bold 24px sans-serif";ctx.fillText("Garimpo",32,42);
-  ctx.fillStyle="#1b2641";ctx.font="bold 32px sans-serif";ctx.fillText(card.title,32,119,936);
-  ctx.font="20px sans-serif";ctx.fillText(card.subtitle,32,156,936);
+  ctx.fillStyle="#dc2626";ctx.fillRect(0,0,1000,66);
+  // A marca: quadrado branco com a linha de atividade, como no ícone.
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.roundRect(32,15,36,36,9);ctx.fill();
+  ctx.strokeStyle="#dc2626";ctx.lineWidth=3;ctx.lineCap=ctx.lineJoin="round";ctx.beginPath();
+  for(const [x,y] of [[6,17],[10,17],[13,9],[18,24],[21,14],[26,14]] as const)ctx.lineTo(32+x*1.125,15+y*1.125);
+  ctx.stroke();
+  ctx.font=`bold 24px ${FONT}`;ctx.fillText("Garimpo",80,42);
+  ctx.fillStyle="#18181b";ctx.font=`bold 32px ${FONT}`;ctx.fillText(card.title,32,119,936);
+  ctx.fillStyle="#71717a";ctx.font=`20px ${FONT}`;ctx.fillText(card.subtitle,32,156,936);
   const step=936/card.metrics.length;
   card.metrics.forEach(([label,value],i)=>{
     const x=32+step*i;
-    ctx.fillStyle="#edf1fc";ctx.fillRect(x,192,step-10,113);
-    ctx.fillStyle="#263867";ctx.font="18px sans-serif";ctx.fillText(label,x+14,227,step-32);
-    ctx.font="bold 32px sans-serif";ctx.fillText(value,x+14,273,step-32);
+    ctx.fillStyle="#fafafa";ctx.fillRect(x,192,step-10,113);
+    ctx.strokeStyle="#e4e4e7";ctx.lineWidth=1;ctx.strokeRect(x+.5,192.5,step-11,112);
+    ctx.fillStyle="#71717a";ctx.font=`18px ${FONT}`;ctx.fillText(label,x+14,227,step-32);
+    ctx.fillStyle="#18181b";ctx.font=`bold 32px ${FONT}`;ctx.fillText(value,x+14,273,step-32);
   });
-  ctx.fillStyle="#405071";ctx.font="18px sans-serif";ctx.fillText(card.footer,32,360,936);
+  ctx.fillStyle="#71717a";ctx.font=`18px ${FONT}`;ctx.fillText(card.footer,32,360,936);
   const anchor=h("a",{href:canvas.toDataURL("image/png")});anchor.download=card.filename;anchor.click();
   toast("Imagem pronta para download.");
 }

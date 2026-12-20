@@ -6,7 +6,7 @@ import { h, openModal, toast } from "./ui";
 import { retryLookups } from "./lookups";
 import {audioCode,metricSource} from "../shared/evidence";
 import {libraryControl} from "./library";
-import { logo } from "./icons";
+import { icon as svgIcon, logo, type IconName } from "./icons";
 import { onOpenFilters, renderFilterButton } from "./launcher";
 
 export interface Row extends SummaryItem {
@@ -295,7 +295,7 @@ export function renderFilters() {
 }
 
 /** Faixa com dois controles deslizantes (mínimo e máximo, escala log) e caixas de texto. */
-function rangeControl(label: string, icon: string, top: number, get: () => [number, number], set: (min: number, max: number) => void) {
+function rangeControl(label: string, icon: IconName, top: number, get: () => [number, number], set: (min: number, max: number) => void) {
   const minBox = h("input", { class: "grm-fnum", ariaLabel: `${label} mínimo` });
   const maxBox = h("input", { class: "grm-fnum", ariaLabel: `${label} máximo` });
   const lo = h("input", { type: "range", ariaLabel: `${label}: mínimo` });
@@ -340,7 +340,7 @@ function rangeControl(label: string, icon: string, top: number, get: () => [numb
     el: h(
       "div",
       { class: "grm-fblock" },
-      h("div", { class: "grm-frow" }, h("span", { class: "grm-ficon" }, icon), h("span", { class: "grm-flabel" }, label), minBox, h("span", { class: "grm-fdash" }, "–"), maxBox),
+      h("div", { class: "grm-frow" }, h("span", { class: "grm-ficon" }, svgIcon(icon, 16)), h("span", { class: "grm-flabel" }, label), minBox, h("span", { class: "grm-fdash" }, "–"), maxBox),
       h("div", { class: "grm-range" }, fill, lo, hi),
     ),
     sync,
@@ -394,10 +394,10 @@ export function openFilters() {
     f.query = query.value;
     renderFilters();
   });
-  const subs = rangeControl("Inscritos", "●", SUBS_TOP, () => [f.subsMin, f.subsMax], (a, b) => ((f.subsMin = a), (f.subsMax = b)));
-  const views = rangeControl("Views", "◉", VIEWS_TOP, () => [f.viewsMin, f.viewsMax], (a, b) => ((f.viewsMin = a), (f.viewsMax = b)));
+  const subs = rangeControl("Inscritos", "users", SUBS_TOP, () => [f.subsMin, f.subsMax], (a, b) => ((f.subsMin = a), (f.subsMax = b)));
+  const views = rangeControl("Views", "eye", VIEWS_TOP, () => [f.viewsMin, f.viewsMax], (a, b) => ((f.viewsMin = a), (f.viewsMax = b)));
 
-  const shortcut = (key: string, icon: string, label: string, apply: () => void) => {
+  const shortcut = (key: string, icon: IconName, label: string, apply: () => void) => {
     const b = h(
       "button",
       {
@@ -409,26 +409,26 @@ export function openFilters() {
           renderFilters();
         },
       },
-      h("span", { class: "grm-ficon" }, icon),
+      h("span", { class: "grm-ficon" }, svgIcon(icon, 16)),
       label,
     );
     b.dataset.short = key;
     return b;
   };
   const shortcuts = [
-    shortcut("small", "▲", "Canal pequeno que estourou", () => {
+    shortcut("small", "trend", "Canal pequeno que estourou", () => {
       f.onlySmallHits = !f.onlySmallHits;
       if (f.onlySmallHits) f.sort = "outlier";
     }),
-    shortcut("fast", "↗", "Rápidos agora", () => {
+    shortcut("fast", "pulse", "Rápidos agora", () => {
       f.sort = "vph";
       f.published = "7d";
     }),
-    shortcut("week", "▦", "Desta semana", () => {
+    shortcut("week", "clock", "Desta semana", () => {
       f.published = "7d";
       if (f.sort === "vph") f.sort = "outlier";
     }),
-    shortcut("top", "◉", "Os mais vistos", () => {
+    shortcut("top", "eye", "Os mais vistos", () => {
       f.sort = "views";
       f.published = "all";
     }),
@@ -495,9 +495,9 @@ export function openFilters() {
         h("span", { class: "grm-brand" }, logo(22), "Garimpo"),
         h("span", { class: "grm-ftitle" }, "Explorar vídeos da página"),
         h("span", { class: "grm-fcount" }),
-        h("button", { class: "grm-btn grm-primary", onclick: () => void loadMore() }, "↓ Carregar mais vídeos"),
-        h("button", { class: "grm-btn", onclick: download }, "⤓ Baixar planilha"),
-        h("button", { class: "grm-icon", ariaLabel: "Fechar", onclick: closeFilters }, "✕"),
+        h("button", { class: "grm-btn grm-primary", onclick: () => void loadMore() }, svgIcon("chevronDown", 15), "Carregar mais vídeos"),
+        h("button", { class: "grm-btn", onclick: download }, svgIcon("download", 15), "Baixar planilha"),
+        h("button", { class: "grm-icon", ariaLabel: "Fechar", onclick: closeFilters }, svgIcon("x", 18)),
       ),
       h(
         "div",
@@ -524,7 +524,7 @@ export function openFilters() {
                   renderFilters();
                 },
               },
-              "↺ Limpar",
+              "Limpar",
             ),
           ),
           subs.el,
@@ -536,11 +536,11 @@ export function openFilters() {
           h(
             "div",
             { class: "grm-fblock" },
-            h("div", { class: "grm-frow" }, h("span", { class: "grm-ficon" }, "▦"), h("span", { class: "grm-flabel" }, "Publicado")),
+            h("div", { class: "grm-frow" }, h("span", { class: "grm-ficon" }, svgIcon("clock", 16)), h("span", { class: "grm-flabel" }, "Publicado")),
             h("div", { class: "grm-fchips" }, ...pubButtons),
           ),
           h("div", { class: "grm-fgroup" }, "Página"),
-          h("label", { class: "grm-ftoggle" }, h("span", { class: "grm-ficon" }, "⚡"), h("span", { class: "grm-flabel" }, "Esconder Shorts"), shortsToggle),
+          h("label", { class: "grm-ftoggle" }, h("span", { class: "grm-ficon" }, svgIcon("eyeOff", 16)), h("span", { class: "grm-flabel" }, "Esconder Shorts"), shortsToggle),
         ),
         h("section", { class: "grm-fmain" }, h("div", { class: "grm-fsorts" }, query, h("span", { class: "grm-fsortlabel" }, "Ordenar"), ...sortButtons, h("p", { class: "grm-fwarn" })), h("div", { class: "grm-fgrid" })),
       ),

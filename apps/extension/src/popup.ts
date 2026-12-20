@@ -1,5 +1,6 @@
 import { ANCHOR_LABELS, clearHealth, failing, readHealth } from "./shared/health";
-import { EXT_FEATURES, isSoonFeature, type ExtFeatureFlags, type ExtFeatureId } from "@minerador/core";
+import { EXT_MENU, type ExtFeatureFlags, type ExtMenuItem } from "@minerador/core";
+import { icon, logo, type IconName } from "./content/icons";
 import type { ApiResult, ConnectResult } from "./shared/messages";
 import { CLOUD_SERVER, defaultFeatures, loadSettings, normalizeServerUrl, saveSettings } from "./shared/settings";
 import { pullFeatures, saveFeatures } from "./shared/sync";
@@ -55,72 +56,60 @@ async function checkServer(): Promise<boolean> {
 
 /* ------------------------------------------------------------ recursos */
 
-function featureItem(f: (typeof EXT_FEATURES)[number], flags: ExtFeatureFlags): HTMLLIElement {
+const isOn = (item: ExtMenuItem, flags: ExtFeatureFlags) => item.ids.some((id) => flags[id]);
+
+/** Interruptor de um item; os que controlam a mesma peça na tela mudam juntos. */
+function featureItem(item: ExtMenuItem, flags: ExtFeatureFlags): HTMLLIElement {
   const li = document.createElement("li");
-  li.className = "feature";
-  li.dataset.search = `${f.title} ${f.description}`.toLocaleLowerCase("pt-BR");
   const title = document.createElement("b");
-  title.textContent = f.title;
-  if (f.status === "painel") {
-    const plan = document.createElement("span");
-    plan.className = "plan";
-    plan.textContent = "Painel";
-    title.append(plan);
-  }
+  title.textContent = item.title;
   const desc = document.createElement("small");
-  desc.textContent = isSoonFeature(f) ? ((f as { reason?: string }).reason ?? f.description) : f.description;
-  li.append(title, desc);
-  if (f.status === "painel" && "path" in f) {
-    const a = document.createElement("a");
-    a.href = new URL(`/#${f.path}`, connectedBase).href;
-    a.target = "_blank";
-    a.rel = "noreferrer";
-    a.textContent = "Abrir →";
-    li.append(a);
-  } else if (f.status === "youtube") {
-    const sw = document.createElement("button");
-    sw.type = "button";
-    sw.className = "switch";
-    sw.setAttribute("role", "switch");
-    sw.setAttribute("aria-label", f.title);
-    sw.setAttribute("aria-checked", String(Boolean(flags[f.id as ExtFeatureId])));
-    sw.addEventListener("click", async () => {
-      const next = sw.getAttribute("aria-checked") !== "true";
-      sw.setAttribute("aria-checked", String(next));
-      syncNote("Salvando…");
-      const res = await saveFeatures({ [f.id]: next } as Partial<ExtFeatureFlags>);
-      syncNote(res.synced ? "Salvo aqui e no painel." : `Salvo nesta extensão. Painel: ${res.error ?? "sem conexão"}`, !res.synced);
-      void renderCount();
-    });
-    li.append(sw);
-  } else if ("action" in f) {
-    const link = document.createElement("a");
-    link.href = new URL(`/#${(f as { action?: string }).action ?? ""}`, connectedBase).href;
-    link.target = "_blank";
-    link.rel = "noreferrer";
-    link.textContent = "Conferir vídeo próprio →";
-    li.append(link);
-  }
+  desc.textContent = item.description;
+  const sw = document.createElement("button");
+  sw.type = "button";
+  sw.className = "switch";
+  sw.setAttribute("role", "switch");
+  sw.setAttribute("aria-label", item.title);
+  sw.setAttribute("aria-checked", String(isOn(item, flags)));
+  sw.addEventListener("click", async () => {
+    const next = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", String(next));
+    syncNote("Salvando…");
+    const res = await saveFeatures(Object.fromEntries(item.ids.map((id) => [id, next])) as Partial<ExtFeatureFlags>);
+    syncNote(res.synced ? "Salvo aqui e no painel." : `Salvo nesta extensão. Painel: ${res.error ?? "sem conexão"}`, !res.synced);
+    renderCounts((await loadSettings()).features);
+  });
+  li.append(title, desc, sw);
   return li;
 }
 
-async function renderCount() {
-  const { features } = await loadSettings();
-  const on = EXT_FEATURES.filter((f) => f.status === "youtube" && features[f.id as ExtFeatureId]).length;
-  const total = EXT_FEATURES.filter((f) => f.status === "youtube").length;
-  $("featureCount").textContent = `${on} de ${total} ligados`;
+function renderCounts(features: ExtFeatureFlags) {
+  for (const group of EXT_MENU) {
+    const el = document.querySelector(`[data-count="${group.id}"]`);
+    if (el) el.textContent = `${group.items.filter((item) => isOn(item, features)).length} de ${group.items.length}`;
+  }
 }
 
 async function renderFeatures() {
   const { features } = await loadSettings();
-  const list = $("features");
-  const soon = $("soonList");
-  list.replaceChildren(...EXT_FEATURES.filter((f) => !isSoonFeature(f)).map((f) => featureItem(f, features)));
-  const later = EXT_FEATURES.filter((f) => isSoonFeature(f));
-  soon.replaceChildren(...later.map((f) => featureItem(f, features)));
-  $("soonTitle").textContent = `Em breve (${later.length})`;
-  ($("soonTitle").parentElement as HTMLElement).hidden = later.length === 0;
-  await renderCount();
+  const open = new Set([...document.querySelectorAll<HTMLDetailsElement>("#features details[open]")].map((d) => d.dataset.group));
+  $("features").replaceChildren(...EXT_MENU.map((group) => {
+    const box = document.createElement("details");
+    box.className = "box";
+    box.dataset.group = group.id;
+    box.open = open.has(group.id);
+    const summary = document.createElement("summary");
+    const name = document.createElement("span");
+    name.textContent = group.title;
+    const count = document.createElement("small");
+    count.dataset.count = group.id;
+    summary.append(name, count);
+    const list = document.createElement("ul");
+    list.append(...group.items.map((item) => featureItem(item, features)));
+    box.append(summary, list);
+    return box;
+  }));
+  renderCounts(features);
 }
 
 /* ------------------------------------------------------------ diagnóstico */
@@ -129,9 +118,8 @@ async function renderHealth() {
   const health = await readHealth();
   const entries = Object.entries(health).sort(([a], [b]) => (ANCHOR_LABELS[a] ?? a).localeCompare(ANCHOR_LABELS[b] ?? b));
   const bad = failing(health);
-  const box = $("healthBox") as HTMLDetailsElement;
   $("health-title").textContent = bad.length ? `Diagnóstico no YouTube · ${bad.length} com falha` : "Diagnóstico no YouTube";
-  if (bad.length) box.open = true;
+  $("health-title").className = bad.length ? "health-bad" : "";
   $("healthNote").textContent = entries.length
     ? bad.length
       ? "O YouTube pode ter mudado a página. Atualize a aba; se continuar, avise para ajustar a extensão."
@@ -148,6 +136,8 @@ async function renderHealth() {
 /* ------------------------------------------------------------ início */
 
 async function main() {
+  $("logo").append(logo(26));
+  for (const a of document.querySelectorAll<HTMLElement>("[data-icon]")) a.prepend(icon(a.dataset.icon as IconName, 18));
   const settings = await loadSettings();
   const mode = $<HTMLSelectElement>("serverMode");
   const url = $<HTMLInputElement>("serverUrl");
@@ -205,15 +195,21 @@ async function main() {
   });
   $("reconnect").addEventListener("click", () => void checkServer());
 
-  $<HTMLInputElement>("featureSearch").addEventListener("input", (e) => {
-    const q = (e.target as HTMLInputElement).value.trim().toLocaleLowerCase("pt-BR");
-    for (const li of document.querySelectorAll<HTMLLIElement>("li.feature")) li.hidden = Boolean(q) && !li.dataset.search?.includes(q);
-    if (q) ($(("soonTitle")).parentElement as HTMLDetailsElement).open = true;
-  });
-  $("resetAll").addEventListener("click", async () => {
-    syncNote("Redefinindo…");
+  // Desfaz todas as escolhas: só vale no segundo clique.
+  const reset = $<HTMLButtonElement>("resetAll");
+  const resetLabel = reset.textContent;
+  reset.addEventListener("blur", () => { reset.dataset.sure = ""; reset.textContent = resetLabel; });
+  reset.addEventListener("click", async () => {
+    if (!reset.dataset.sure) {
+      reset.dataset.sure = "1";
+      reset.textContent = "Clique de novo para confirmar";
+      return;
+    }
+    reset.dataset.sure = "";
+    reset.textContent = resetLabel;
+    syncNote("Voltando ao padrão…");
     const res = await saveFeatures(defaultFeatures());
-    syncNote(res.synced ? "Recursos redefinidos aqui e no painel." : "Recursos redefinidos nesta extensão.", !res.synced);
+    syncNote(res.synced ? "Recursos no padrão, aqui e no painel." : "Recursos no padrão nesta extensão.", !res.synced);
     await renderFeatures();
   });
 

@@ -28,8 +28,8 @@ function place(m: Mounted): boolean {
   return true;
 }
 
-/** Coloca a peça na página. Retorna false se o ponto de encaixe ainda não existe. */
-export function mount(node: HTMLElement, find: () => Target | null): boolean {
+/** Coloca a peça na página. Retorna false se o ponto de encaixe ainda não existe. `track` falso: não entra no diagnóstico. */
+export function mount(node: HTMLElement, find: () => Target | null, track = true): boolean {
   if (node.id) document.querySelectorAll(`#${node.id}`).forEach((old) => old !== node && old.remove());
   const i = mounted.findIndex((m) => m.node.id && m.node.id === node.id);
   if (i >= 0) mounted.splice(i, 1);
@@ -38,7 +38,7 @@ export function mount(node: HTMLElement, find: () => Target | null): boolean {
   mounted.push(m);
   const ok = place(m);
   // Dá tempo ao YouTube de montar a página; depois registra se o ponto de encaixe existe.
-  if (node.id) {
+  if (node.id && track) {
     const token = state.navToken;
     const page = pageKind(location.href);
     if (ok) void recordAnchor(node.id, true, page).catch(() => undefined);

@@ -12,7 +12,7 @@ import { clearSimilarChannels, openSimilarChannels } from "./similar-channels";
 import {openComments} from "./comments-tools";
 import { languageSearch } from "./language-search";
 import {downloadMetricCard,sponsorshipEvidence,timelineTools} from "./video-tools";
-import { earningsBlock, videoEarningsBlock } from "./monetization";
+import { earningsBlock, videoEarnings } from "./monetization";
 
 const RARITY: Record<string, [string, string]> = { lendario: ["legend", "Lendário"], epico: ["epico", "Épico"], raro: ["raro", "Raro"] };
 
@@ -100,15 +100,18 @@ async function measure(channelId: string, onDone: () => void) {
 
 /* ------------------------------------------------------------ página do vídeo */
 
+/** "Mais" continua como a pessoa deixou enquanto ela troca de vídeo. */
+let moreOpen = false;
+
 /** Quanto esperar pela coluna da direita antes de mostrar o cartão flutuando. */
 const COLUMN_WAIT_MS = 8000;
 
 /** Onde o cartão do vídeo fica: topo da coluna da direita; nos Shorts, flutuando. */
-function placeVideoCard(card: HTMLElement, isShort: boolean): void {
+function placeVideoCard(card: HTMLElement, onShorts: boolean): void {
   const ok = mount(card, () => {
     const col = document.querySelector("ytd-watch-flexy #secondary-inner") ?? document.querySelector("ytd-watch-flexy #secondary");
     return col && (col as HTMLElement).offsetParent !== null ? { parent: col, before: col.firstChild } : null;
-  });
+  }, !onShorts); // Em Shorts não há coluna: flutuar é o esperado, não uma falha.
   if (ok) return;
   const token = state.navToken;
   const float = () => {
@@ -117,7 +120,7 @@ function placeVideoCard(card: HTMLElement, isShort: boolean): void {
     document.body.append(card);
   };
   // A coluna da direita costuma chegar depois: remount() encaixa o cartão quando ela aparecer.
-  if (isShort) float();
+  if (onShorts) float();
   else setTimeout(float, COLUMN_WAIT_MS);
 }
 
@@ -146,7 +149,9 @@ export async function renderWatchPanel(videoId: string) {
   const published = info?.publishDate ?? look?.publishedAt ?? null;
   const hours = published ? Math.max(1, (Date.now() - new Date(published).getTime()) / 3_600_000) : null;
   const vph = look?.vph ?? (views !== null && hours ? views / hours : null);
-  const isShort = look?.isShort ?? location.pathname.startsWith("/shorts/");
+  // A página decide onde as peças ficam; o tipo do vídeo decide com o que ele se compara.
+  const onShorts = location.pathname.startsWith("/shorts/");
+  const isShort = onShorts || Boolean(look?.isShort);
   // Short compara com a mediana de Shorts, que só vem na consulta do vídeo.
   const median = look?.channelMedian ?? (isShort ? null : (card?.medianViewsLong ?? null));
   let outlier = tracked && views !== null && median ? Math.round((views / median) * 100) / 100 : look?.outlier ?? null;
@@ -176,7 +181,7 @@ export async function renderWatchPanel(videoId: string) {
   const tier = tierOf(outlier);
 
   /* pílula ao lado do botão Inscrever-se */
-  if (!isShort) {
+  if (!onShorts) {
     const label = outlier !== null ? `${fmtX(outlier)}× o normal` : tracked ? "Na base" : blocked ? "Bloqueado" : "Fora da base";
     const ownerPill = pill(label, {
       brand: true,
@@ -191,65 +196,79 @@ export async function renderWatchPanel(videoId: string) {
     });
   }
 
-  /* atalho "Vídeos semelhantes" nos filtros da coluna da direita */
-  if (title && f.similarVideos && !isShort) {
-    const chip = h("a", { id: "grm-similar-chip", class: "grm-yt-chip", href: panelUrl(`/#/descoberta?aba=videos&q=${encodeURIComponent(Array.from(title).slice(0, 100).join(""))}`), target: "_blank" }, logo(14), "Vídeos semelhantes");
-    void waitFor("ytd-watch-flexy yt-chip-cloud-renderer #chips", token).then((chips) => {
-      if (chips) mount(chip, () => {
-        const c = document.querySelector("ytd-watch-flexy yt-chip-cloud-renderer #chips");
-        return c ? { parent: c, before: c.children[1] ?? null } : null;
-      });
-    });
-  }
-
   const malandro = title ? languageSearch(videoId, title) : null;
   // No vídeo comum fica ao lado de Inscrever-se (remount() encaixa se a área ainda não chegou); no Short, no cartão.
-  if (malandro && !isShort) mount(malandro, () => {
+  if (malandro && !onShorts) mount(malandro, () => {
     const owner = document.querySelector("ytd-watch-metadata #owner");
     return owner ? { parent: owner } : null;
   });
 
-  /* cartão da análise */
+  /* cartão da análise: três números, três ações e o resto em "Mais" */
   const root = h("section", { id: "grm-video", class: `grm-vcard${state.settings.panelCollapsed ? " grm-collapsed" : ""}` });
   root.setAttribute("aria-label", "Análise do vídeo no Garimpo");
   const head = h(
     "header",
     { class: "grm-vhead" },
-    logo(24, true),
-    h("span", { class: "grm-vtitle" }, h("b", {}, "Garimpo"), h("small", {}, isShort ? "análise do Short" : "análise do vídeo")),
+    logo(24),
+    h("span", { class: "grm-vtitle" }, h("b", {}, "Garimpo"), h("small", {}, tracked ? "Canal na base" : blocked ? "Canal bloqueado" : "Canal fora da base")),
     channelId && h("a", { class: "grm-ibtn", href: panelUrl(tracked ? `/#/canal/${channelId}` : `/#/comparar-canais?ids=${encodeURIComponent(channelId)}`), target: "_blank", title: tracked ? "Abrir canal no Garimpo" : "Comparar canal no Garimpo" }, icon("external", 16)),
     collapseButton(root),
   );
 
-  const stats = showStats
-    ? h(
-        "div",
-        { class: "grm-vstats" },
-        h("div", { class: `grm-vstat ${tier}`, title: outlier !== null ? "Views ÷ normal (mediana) do canal" : "Canal fora da base: sem o normal do canal" }, h("span", {}, "Outlier"), h("b", {}, outlier !== null ? `${fmtX(outlier)}×` : "—")),
-        h("div", { class: "grm-vstat", title: paceLabel(look) }, h("span", {}, look?.vph != null ? "Views/h" : "Views/h (média)"), h("b", {}, fmtC(vph))),
-        h("div", { class: "grm-vstat", title: "Views ÷ inscritos do canal" }, h("span", {}, "Views ÷ insc."), h("b", {}, vps !== null ? `${fmtX(vps)}×` : "—")),
-      )
-    : null;
+  const earnings = f.monetization ? videoEarnings(videoId, views, isShort, ch?.ok ? ch.data : null) : null;
+  const tile = (label: string, value: string, hint: string, tone = "") => h("div", { class: `grm-vstat ${tone}`, title: hint }, h("span", {}, label), h("b", {}, value));
+  const ratio = () => tile("Views ÷ insc.", vps !== null ? `${fmtX(vps)}×` : "—", "Views ÷ inscritos do canal");
+  // Sem o normal do canal não há outlier: mostra views ÷ inscritos, como nos selos das capas.
+  const noNormal = outlier === null && vps !== null;
+  const tiles = [
+    ...(showStats
+      ? [
+          noNormal ? ratio() : tile("Outlier", outlier !== null ? `${fmtX(outlier)}×` : "—", outlier !== null ? "Views ÷ normal (mediana) do canal" : "Canal fora da base: sem o normal do canal", tier),
+          tile(look?.vph != null ? "Views/h" : "Views/h (média)", fmtC(vph), paceLabel(look)),
+        ]
+      : []),
+    ...(earnings ? [tile("Ganhos (est.)", earnings.value, earnings.hint, "grm-wide")] : showStats && !noNormal ? [ratio()] : []),
+  ];
+  const stats = tiles.length ? h("div", { class: "grm-vstats" }, ...tiles) : null;
 
-  const thumb = h("img", { class: "grm-vthumb-img" });
-  thumb.src = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
-  thumb.alt = "";
-  const thumbRow = h(
-    "div",
-    { class: "grm-vthumb" },
-    thumb,
-    h(
-      "div",
-      { class: "grm-vthumb-side" },
-      h("b", {}, title || "Vídeo"),
-      h("a", { class: "grm-btn grm-primary grm-block", href: panelUrl(`/#/thumbs?video=${encodeURIComponent(videoId)}`), target: "_blank", title: "Ver miniaturas semelhantes no Garimpo" }, "Capas parecidas", icon("external", 14)),
-    ),
-  );
-
-  const toolButton = (iconName: IconName, label: string, opts: { href?: string; onclick?: () => void; disabled?: boolean; title?: string }) =>
+  const action = (iconName: IconName, label: string, opts: { href?: string; onclick?: () => void; disabled?: boolean; title?: string }, cls = "grm-vtool") =>
     opts.href
-      ? h("a", { class: "grm-vtool", href: opts.href, target: "_blank", title: opts.title ?? label }, icon(iconName, 16), h("span", {}, label))
-      : h("button", { class: "grm-vtool", type: "button", disabled: opts.disabled, title: opts.title ?? label, onclick: opts.onclick }, icon(iconName, 16), h("span", {}, label));
+      ? h("a", { class: cls, href: opts.href, target: "_blank", title: opts.title ?? label }, icon(iconName, 16), h("span", {}, label))
+      : h("button", { class: cls, type: "button", disabled: opts.disabled, title: opts.title ?? label, onclick: opts.onclick }, icon(iconName, 16), h("span", {}, label));
+
+  /* salvar: o formulário só é montado (e só consulta o servidor) quando aberto */
+  const saveBox = h("div", { class: "grm-vsave" });
+  saveBox.hidden = true;
+  const saveForm = () => [
+    libraryControl("video", videoId, {
+      title: title || videoId,
+      views,
+      durationSec: info?.lengthSeconds ?? look?.durationSec ?? null,
+      publishedAt: published && !Number.isNaN(Date.parse(published)) ? new Date(published).toISOString() : null,
+      thumbUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      outlier,
+      vph: look?.vph ?? null,
+      vphLifetime: look?.vphLifetime ?? (look?.vph == null ? vph : null),
+      ...(channelId ? { channelId } : {}),
+      ...(info?.author || look?.channelTitle ? { channelTitle: info?.author || look!.channelTitle! } : {}),
+      ...(info?.viewCount != null ? { metricsCollectedAt: new Date().toISOString() } : look?.collectedAt ? { metricsCollectedAt: look.collectedAt } : {}),
+    }),
+    ...(channelId ? [lazyDetails("Salvar também o canal", () => libraryControl("channel", channelId, { title: card?.title || info?.author || look?.channelTitle || channelId, channelId }))] : []),
+  ];
+  const saveButton = f.swipeFile ? action("bookmark", "Salvar", {
+    title: "Salvar nos Salvos do Garimpo",
+    onclick: () => {
+      if (!saveBox.childElementCount) saveBox.append(...saveForm());
+      saveBox.hidden = !saveBox.hidden;
+      saveButton!.setAttribute("aria-expanded", String(!saveBox.hidden));
+    },
+  }, "grm-vaction") : null;
+  saveButton?.setAttribute("aria-expanded", "false");
+  const mainActions = [
+    saveButton,
+    f.transcript ? action("text", "Transcrição", { disabled: !info?.tracks.length, title: info?.tracks.length ? "Ler e copiar a legenda" : "Vídeo sem legenda", onclick: () => info && void openTranscript(info) }, "grm-vaction") : null,
+    title && f.similarVideos ? action("search", "Parecidos", { title: "Buscar vídeos parecidos no Garimpo", href: panelUrl(`/#/descoberta?aba=videos&q=${encodeURIComponent(Array.from(title).slice(0, 100).join(""))}`) }, "grm-vaction") : null,
+  ].filter((el) => el !== null);
 
   const commentsOptions = {filter:f.commentFilter,analysis:f.commentAnalyzer,select:f.communityActions};
   const commentButton = f.commentFilter || f.commentAnalyzer || f.communityActions;
@@ -263,14 +282,13 @@ export async function renderWatchPanel(videoId: string) {
   const tools = h(
     "div",
     { class: "grm-vtools" },
-    f.transcript && toolButton("text", "Transcrição", { disabled: !info?.tracks.length, title: info?.tracks.length ? "Ler e copiar a legenda" : "Vídeo sem legenda", onclick: () => info && void openTranscript(info) }),
-    f.copyTitle && toolButton("copy", "Copiar título", { onclick: () => void copyText(title).then((ok) => toast(ok ? "Título copiado." : "Não deu para copiar.")) }),
-    f.saveThumbnail && toolButton("download", "Miniatura", { href: `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`, title: "Capa em tamanho real" }),
-    channelId && toolButton("columns", "Comparar", { href: panelUrl(`/#/comparar-canais?ids=${encodeURIComponent(channelId)}`) }),
-    title && f.similarVideos && toolButton("search", "Parecidos", { href: panelUrl(`/#/descoberta?aba=videos&q=${encodeURIComponent(Array.from(title).slice(0, 100).join(""))}`) }),
-    commentButton && !isShort && toolButton("text", "Comentários", {onclick:()=>openComments(f.commentFilter||f.communityActions?"filter":"analysis", commentsOptions)}),
-    f.videoCardShot && toolButton("download", "Cartão PNG", {onclick:()=>saveCard(false)}),
-    f.performanceShot && toolButton("chart", "Desempenho PNG", {onclick:()=>saveCard(true)}),
+    action("image", "Capas parecidas", { href: panelUrl(`/#/thumbs?video=${encodeURIComponent(videoId)}`), title: "Ver miniaturas semelhantes no Garimpo" }),
+    f.saveThumbnail && action("download", "Baixar miniatura", { href: `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`, title: "Capa em tamanho real" }),
+    f.copyTitle && action("copy", "Copiar título", { onclick: () => void copyText(title).then((ok) => toast(ok ? "Título copiado." : "Não deu para copiar.")) }),
+    channelId && action("columns", "Comparar canal", { href: panelUrl(`/#/comparar-canais?ids=${encodeURIComponent(channelId)}`) }),
+    commentButton && !onShorts && action("comment", "Comentários", {onclick:()=>openComments(f.commentFilter||f.communityActions?"filter":"analysis", commentsOptions)}),
+    f.videoCardShot && action("image", "Imagem (PNG)", {title:"Baixar uma imagem com o título e os números",onclick:()=>saveCard(false)}),
+    f.performanceShot && action("chart", "PNG sem nome", {title:"Baixar os números sem título nem canal",onclick:()=>saveCard(true)}),
   );
 
   const tagBox = h("div", { class: "grm-tags" });
@@ -278,46 +296,31 @@ export async function renderWatchPanel(videoId: string) {
 
   const more = h(
     "details",
-    { class: "grm-secondary" },
-    h("summary", {}, "Mais dados do vídeo"),
+    { class: "grm-vmore" },
+    h("summary", {}, h("span", {}, "Mais"), icon("chevronDown", 16)),
     h(
       "div",
-      { class: "grm-grid" },
-      stat("Views", fmtN(views), info?.viewCount != null ? "Número que a página aberta informa" : "Visualizações da última coleta disponível"),
-      stat("Normal do canal", fmtC(median), "Mediana de views dos vídeos recentes do canal"),
-      stat("Inscritos", fmtC(subs)),
-      stat("Publicado", published ? new Date(published).toLocaleDateString("pt-BR") : "—"),
+      { class: "grm-vmore-body" },
+      tools,
+      h(
+        "div",
+        { class: "grm-grid" },
+        stat("Views", fmtN(views), info?.viewCount != null ? "Número que a página aberta informa" : "Visualizações da última coleta disponível"),
+        stat("Normal do canal", fmtC(median), "Mediana de views dos vídeos recentes do canal"),
+        stat("Inscritos", fmtC(subs)),
+        stat("Views ÷ insc.", vps !== null ? `${fmtX(vps)}×` : "—", "Views ÷ inscritos do canal"),
+        stat("Publicado", published ? new Date(published).toLocaleDateString("pt-BR") : "—"),
+        stat("Áudio", look?.audioLanguage ?? "—", "Declarado pelo canal; não verificado por escuta"),
+      ),
+      h("div", { class: "grm-row" }, rarityTag(card?.rarity ?? look?.rarity ?? null), card?.nicheName ? h("span", { class: "grm-pill" }, card.nicheName) : null, h("span", { class: "grm-pill" }, faceLabel(card, ch?.ok ? ch.data.assessment : null))),
+      h("p", { class: "grm-note" }, `${metricSource(look)}. ${info?.viewCount != null ? "Views atualizadas pela página aberta. " : ""}${paceLabel(look)}.`),
+      tags.length ? h("details", { class: "grm-secondary" }, h("summary", {}, `Tags (${tags.length})`), tagBox, h("button", { class: "grm-link", type: "button", onclick: () => void copyText(tags.join(", ")).then(() => toast("Tags copiadas.")) }, "Copiar todas")) : null,
+      f.timelineTools ? timelineTools(videoId, onShorts) : null,
+      f.sponsorship && !onShorts ? sponsorshipEvidence() : null,
     ),
-    h("div", { class: "grm-row" }, rarityTag(card?.rarity ?? look?.rarity ?? null), card?.nicheName ? h("span", { class: "grm-pill" }, card.nicheName) : null, h("span", { class: "grm-pill" }, faceLabel(card, ch?.ok ? ch.data.assessment : null))),
-    h(
-      "p",
-      { class: "grm-note" },
-      `${metricSource(look)}. ${info?.viewCount != null ? "Views atualizadas pela página aberta. " : ""}${paceLabel(look)}. Áudio: ${look?.audioLanguage ?? "não informado"}${look?.audioLanguage ? " (declarado pelo canal; não verificado por escuta)" : ""}.`,
-    ),
-    tags.length ? h("div", { class: "grm-section" }, h("div", { class: "grm-label" }, `Tags (${tags.length})`, h("button", { class: "grm-link", onclick: () => void copyText(tags.join(", ")).then(() => toast("Tags copiadas.")) }, "copiar todas")), tagBox) : null,
   );
-
-  const save = f.swipeFile
-    ? h(
-        "details",
-        { class: "grm-secondary" },
-        h("summary", {}, "Salvar no arquivo de referência"),
-        libraryControl("video", videoId, {
-          title: title || videoId,
-          views,
-          durationSec: info?.lengthSeconds ?? look?.durationSec ?? null,
-          publishedAt: published && !Number.isNaN(Date.parse(published)) ? new Date(published).toISOString() : null,
-          thumbUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-          outlier,
-          vph: look?.vph ?? null,
-          vphLifetime: look?.vphLifetime ?? (look?.vph == null ? vph : null),
-          ...(channelId ? { channelId } : {}),
-          ...(info?.author || look?.channelTitle ? { channelTitle: info?.author || look!.channelTitle! } : {}),
-          ...(info?.viewCount != null ? { metricsCollectedAt: new Date().toISOString() } : look?.collectedAt ? { metricsCollectedAt: look.collectedAt } : {}),
-        }),
-        channelId ? h("details", { class: "grm-secondary" }, h("summary", {}, "Salvar também o canal"), libraryControl("channel", channelId, { title: card?.title || info?.author || look?.channelTitle || channelId, channelId })) : null,
-      )
-    : null;
+  more.open = moreOpen;
+  more.addEventListener("toggle", () => (moreOpen = more.open));
 
   const footer = state.serverDown
     ? serverDownNote()
@@ -334,18 +337,22 @@ export async function renderWatchPanel(videoId: string) {
       { class: "grm-vbody" },
       state.quotaExhausted ? h("p", { class: "grm-note" }, "Cota do YouTube atingida. Exibindo os dados disponíveis; salvar referências continua funcionando.") : null,
       stats,
-      f.monetization ? videoEarningsBlock(videoId, views, isShort, ch?.ok ? ch.data : null) : null,
-      thumbRow,
-      isShort ? malandro : null,
-      tools,
-      f.timelineTools ? timelineTools(videoId, isShort) : null,
-      f.sponsorship && !isShort ? sponsorshipEvidence() : null,
-      more,
-      save,
+      earnings?.line,
+      mainActions.length ? h("div", { class: "grm-vactions" }, ...mainActions) : null,
+      saveBox,
+      onShorts ? malandro : null,
       footer,
+      more,
     ),
   );
-  placeVideoCard(root, isShort);
+  placeVideoCard(root, onShorts);
+}
+
+/** Seção recolhida que só monta o conteúdo quando alguém abre. */
+function lazyDetails(label: string, build: () => Node) {
+  const box = h("details", { class: "grm-secondary" }, h("summary", {}, label));
+  box.addEventListener("toggle", () => { if (box.open && box.childElementCount === 1) box.append(build()); });
+  return box;
 }
 
 const stat = (label: string, value: string, hint?: string) => h("div", { class: "grm-stat", title: hint }, h("span", {}, label), h("b", {}, value));
@@ -437,7 +444,7 @@ async function openTranscript(info: PlayerInfo) {
     h(
       "div",
       { class: "grm-dialog" },
-      h("header", { class: "grm-dhead" }, logo(24, true), h("span", { class: "grm-vtitle" }, h("b", {}, "Transcrição"), h("small", {}, info.title)), h("button", { class: "grm-ibtn", type: "button", ariaLabel: "Fechar", onclick: () => modal.close() }, icon("x", 18))),
+      h("header", { class: "grm-dhead" }, logo(24), h("span", { class: "grm-vtitle" }, h("b", {}, "Transcrição"), h("small", {}, info.title)), h("button", { class: "grm-ibtn", type: "button", ariaLabel: "Fechar", onclick: () => modal.close() }, icon("x", 18))),
       h("div", { class: "grm-actions grm-dbar" }, select, times, copy, save),
       body,
     ),
@@ -448,11 +455,13 @@ async function openTranscript(info: PlayerInfo) {
 
 /* ------------------------------------------------------------ página do canal */
 
-/** Pílulas ao lado do botão Inscrever-se. */
-function channelActions(channelId: string, card: ChannelCard | null, folders: ExtChannelResponse["folders"], title: string, blocked = false) {
+/** Botões ao lado de Inscrever-se. Com o cartão rápido na tela, o que ele já mostra não se repete aqui. */
+function channelActions(channelId: string, card: ChannelCard | null, folders: ExtChannelResponse["folders"], title: string, quick: boolean, blocked = false) {
   const f = state.settings.features;
   const wrap = h("div", { id: "grm-ch-actions", class: "grm-ch-actions" });
-  if (card) {
+  if (quick) {
+    // Números, medição e bloqueio aparecem no cartão logo abaixo.
+  } else if (card) {
     const x = card.maxOutlier30d;
     wrap.append(
       pill(x !== null ? `Pico ${fmtX(x)}× em 30 d` : "Na base", {
@@ -495,10 +504,10 @@ function channelActions(channelId: string, card: ChannelCard | null, folders: Ex
       { class: "grm-mlist" },
       h("div", { class: "grm-mhead" }, logo(18), h("b", {}, "Ferramentas do canal")),
       saveItem,
-      card && menuItem("chart", "Abrir análise no Garimpo", { href: panelUrl(`/#/canal/${channelId}`) }),
-      f.similarChannels && menuItem("users", "Canais semelhantes", { onclick: () => openSimilarChannels(channelId, title, toolsBtn) }),
+      !quick && f.channelAnalyzer && card && menuItem("chart", "Abrir análise no Garimpo", { href: panelUrl(`/#/canal/${channelId}`) }),
+      !quick && f.similarChannels && menuItem("users", "Canais semelhantes", { onclick: () => openSimilarChannels(channelId, title, toolsBtn) }),
       menuItem("columns", "Comparar canal", { href: panelUrl(`/#/comparar-canais?ids=${encodeURIComponent(channelId)}`) }),
-      !card && !blocked && menuItem("pulse", "Medir este canal (≈3 unidades)", { onclick: () => void measure(channelId, () => void renderChannelPanel()) }),
+      menuItem("target", "Visão do nicho", { href: panelUrl(card?.nicheId ? `/#/nicho/canais/longo?niche=${card.nicheId}` : "/#/nicho") }),
       folders.length ? h("div", { class: "grm-msection" }, h("div", { class: "grm-label" }, "Pastas"), folderBox) : null,
       saveBox,
     );
@@ -508,8 +517,13 @@ function channelActions(channelId: string, card: ChannelCard | null, folders: Ex
   return wrap;
 }
 
+function similarButton(channelId: string, title: string) {
+  if (!state.settings.features.similarChannels) return null;
+  return h("button", { class: "grm-btn", type: "button", onclick: (event) => openSimilarChannels(channelId, title, event.currentTarget as HTMLButtonElement) }, icon("users", 15), "Canais semelhantes");
+}
+
 /** Cartão "Análise rápida do canal" abaixo do cabeçalho. */
-function quickCard(channelId: string, card: ChannelCard, assessment: ExtChannelResponse["assessment"], earnings?: ExtChannelResponse["earnings"]) {
+function quickCard(channelId: string, title: string, card: ChannelCard, assessment: ExtChannelResponse["assessment"], earnings?: ExtChannelResponse["earnings"]) {
   const root = h("section", { id: "grm-quick", class: `grm-quick${state.settings.panelCollapsed ? " grm-collapsed" : ""}` });
   root.setAttribute("aria-label", "Análise rápida do canal no Garimpo");
   const weekAvg = card.viewsGrowth30d !== null ? (card.viewsGrowth30d / 30) * 7 : null;
@@ -521,12 +535,11 @@ function quickCard(channelId: string, card: ChannelCard, assessment: ExtChannelR
     h(
       "header",
       { class: "grm-qhead" },
-      logo(20),
+      logo(22),
       h("b", {}, "Análise rápida do canal"),
-      h("span", { class: "grm-tag" }, "Garimpo"),
       h("span", { class: "grm-spacer" }),
-      h("a", { class: "grm-qlink", href: panelUrl(`/#/canal/${channelId}`), target: "_blank" }, "Relatório completo"),
-      h("a", { class: "grm-ibtn", href: panelUrl("/#/extensao"), target: "_blank", title: "Recursos da extensão" }, icon("gear", 16)),
+      similarButton(channelId, title),
+      h("a", { class: "grm-btn", href: panelUrl(`/#/canal/${channelId}`), target: "_blank" }, "Relatório completo", icon("external", 14)),
       collapseButton(root),
     ),
     h(
@@ -556,7 +569,7 @@ function quickCard(channelId: string, card: ChannelCard, assessment: ExtChannelR
 function quickEmpty(message: string, ...actions: (Node | null | false)[]) {
   const root = h("section", { id: "grm-quick", class: "grm-quick" });
   root.append(
-    h("header", { class: "grm-qhead" }, logo(20), h("b", {}, "Análise rápida do canal"), h("span", { class: "grm-tag" }, "Garimpo")),
+    h("header", { class: "grm-qhead" }, logo(22), h("b", {}, "Análise rápida do canal")),
     h("div", { class: "grm-qempty" }, h("p", {}, message), h("div", { class: "grm-actions" }, ...actions.filter((a): a is Node => Boolean(a)))),
   );
   return root;
@@ -566,26 +579,6 @@ function mountQuick(node: HTMLElement) {
   mount(node, () => {
     const header = document.querySelector("ytd-tabbed-page-header #page-header yt-page-header-renderer") ?? document.querySelector("yt-page-header-renderer");
     return header?.parentElement ? { parent: header.parentElement, before: header.nextSibling } : null;
-  });
-}
-
-/** Abas extras na barra Início · Vídeos · Shorts… */
-function channelTabs(channelId: string, card: ChannelCard | null, title: string) {
-  const f = state.settings.features;
-  const tab = (label: string, href: string) => h("a", { class: "grm-tab", href, target: "_blank" }, logo(16), h("span", {}, label));
-  const wrap = h(
-    "div",
-    { id: "grm-tabs", class: "grm-tabs" },
-    f.similarChannels && h("button", {
-      class: "grm-tab grm-tab-button", type: "button",
-      onclick: (event) => openSimilarChannels(channelId, title, event.currentTarget as HTMLButtonElement),
-    }, logo(16), h("span", {}, "Canais semelhantes")),
-    (f.channelAnalyzer || f.channelAnalytics) && tab("Análise", panelUrl(card ? `/#/canal/${channelId}` : `/#/comparar-canais?ids=${encodeURIComponent(channelId)}`)),
-    tab("Visão do nicho", panelUrl(card?.nicheId ? `/#/nicho/canais/longo?niche=${card.nicheId}` : "/#/nicho")),
-  );
-  mount(wrap, () => {
-    const tabs = document.querySelector("ytd-tabbed-page-header yt-tab-group-shape .tabGroupShapeTabs") ?? document.querySelector("ytd-tabbed-page-header #tabsContent");
-    return tabs ? { parent: tabs, before: null } : null;
   });
 }
 
@@ -612,12 +605,11 @@ export async function renderChannelPanel() {
     return;
   }
   const title = card?.title || document.querySelector("yt-page-header-renderer h1, ytd-c4-tabbed-header-renderer #channel-name, h1")?.textContent?.trim().slice(0, 500) || channelId;
-  const actions = channelActions(channelId, tracked ? card : null, folders, title, res.data.blocked);
+  const actions = channelActions(channelId, tracked ? card : null, folders, title, showQuick, res.data.blocked);
   mount(actions, () => {
     const row = document.querySelector("yt-page-header-renderer yt-flexible-actions-view-model");
     return row ? { parent: row, before: null } : null;
   });
-  channelTabs(channelId, tracked ? card : null, title);
 
   if (res.data.blocked) {
     if (showQuick) mountQuick(quickEmpty(BLOCKED_NOTE, h("a", { class: "grm-btn", href: panelUrl("/#/bloqueados"), target: "_blank" }, "Abrir Canais bloqueados")));
@@ -625,9 +617,9 @@ export async function renderChannelPanel() {
   }
   if (!tracked || !card) {
     const btn = h("button", { class: "grm-btn grm-primary", onclick: () => void measure(channelId, () => void renderChannelPanel()) }, icon("pulse", 15), "Medir este canal (≈3 unidades)");
-    if (showQuick) mountQuick(quickEmpty("Canal fora da sua base. Meça para ver views ganhas, inscritos, normal por vídeo e outliers — ou salve como referência sem gastar cota.", btn, h("a", { class: "grm-btn", href: panelUrl(`/#/comparar-canais?ids=${channelId}`), target: "_blank" }, "Abrir comparação")));
+    if (showQuick) mountQuick(quickEmpty("Canal fora da sua base. Meça para ver views ganhas, inscritos, normal por vídeo e outliers — ou salve como referência sem gastar cota.", btn, similarButton(channelId, title)));
     if (state.settings.autoMeasure) btn.click();
     return;
   }
-  if (showQuick) mountQuick(quickCard(channelId, card, res.data.assessment, res.data.earnings));
+  if (showQuick) mountQuick(quickCard(channelId, title, card, res.data.assessment, res.data.earnings));
 }

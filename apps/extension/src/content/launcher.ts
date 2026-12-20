@@ -49,7 +49,7 @@ function menu(): HTMLElement {
   return h(
     "div",
     { class: "grm-menu" },
-    h("header", { class: "grm-menu-head" }, logo(26, true), h("b", {}, "Garimpo"), h("button", { class: "grm-menu-x", type: "button", ariaLabel: "Fechar", onclick: closePopover }, icon("x", 16))),
+    h("header", { class: "grm-menu-head" }, logo(24), h("b", {}, "Garimpo"), h("button", { class: "grm-menu-x", type: "button", ariaLabel: "Fechar", onclick: closePopover }, icon("x", 16))),
     h(
       "div",
       { class: "grm-menu-body" },

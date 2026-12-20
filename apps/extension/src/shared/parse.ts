@@ -255,3 +255,14 @@ export function toCsv(header: string[], rows: (string | number | null | undefine
   };
   return String.fromCharCode(0xfeff) + [header, ...rows].map((r) => r.map(cell).join(";")).join("\r\n") + "\r\n";
 }
+
+/** Faixa em dólar curta o bastante para caber num cartão: "US$ 52–129 mil". As duas pontas usam a mesma unidade. */
+export function usdRange(min: number, max: number): string {
+  const [scale, unit] = max >= 999_500 ? [1e6, " mi"] : max >= 999.5 ? [1e3, " mil"] : [1, ""];
+  const text = (n: number) => {
+    const v = n / scale;
+    return v.toLocaleString("pt-BR", { maximumFractionDigits: v >= 10 ? 0 : unit && v >= 0.1 ? 1 : 2 });
+  };
+  const [a, b] = [text(min), text(max)];
+  return `US$ ${a === b ? a : `${a}–${b}`}${unit}`;
+}
