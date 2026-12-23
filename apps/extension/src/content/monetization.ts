@@ -11,7 +11,7 @@ import {
 } from "@minerador/core";
 import { fmtC, usdRange } from "../shared/parse";
 import { api, state } from "./state";
-import { h } from "./ui";
+import { h, spinner } from "./ui";
 
 /** Conferência vale por uma semana; depois a extensão confere de novo ao abrir o canal. */
 const RECHECK_MS = 7 * 86_400_000;
@@ -97,6 +97,8 @@ const usd = (n: number) => `US$ ${n.toLocaleString("pt-BR", { minimumFractionDig
 export function earningsBlock(channelId: string, initial: ChannelEarnings | null | undefined) {
   const root = h("div", { class: "grm-earn" });
   const token = state.navToken;
+  // Depois de uma conferência, o resultado entra com um pequeno salto.
+  let painted = false;
   const paint = (e: ChannelEarnings | null | undefined, busy: boolean, error?: string) => {
     const m = e?.monetization;
     const est = e?.estimate;
@@ -106,7 +108,9 @@ export function earningsBlock(channelId: string, initial: ChannelEarnings | null
       h(
         "div",
         { class: "grm-earn-row" },
-        h("span", { class: `grm-earn-status ${tone}`, title: m?.reasons.join("\n") ?? "" }, busy ? "Conferindo anúncios…" : m ? MONETIZATION_LABEL[m.status] : "Monetização sem sinal"),
+        busy
+          ? h("span", { class: "grm-earn-status grm-checking" }, spinner(), `Conferindo anúncios em ${VIDEOS_TO_CHECK} vídeos`)
+          : h("span", { class: `grm-earn-status ${tone}${painted ? " grm-pop-in" : ""}`, title: m?.reasons.join("\n") ?? "" }, m ? MONETIZATION_LABEL[m.status] : "Monetização sem sinal"),
         est
           ? h(
               "span",
@@ -126,8 +130,10 @@ export function earningsBlock(channelId: string, initial: ChannelEarnings | null
       const next = await checkMonetization(channelId);
       if (token !== state.navToken) return;
       if (next) initial = next;
+      painted = true;
       paint(initial, false, next ? undefined : "Não consegui gravar a conferência no Garimpo.");
     } catch (error) {
+      painted = true;
       if (token === state.navToken) paint(initial, false, error instanceof YouTubePaused ? error.message : "O YouTube não respondeu à conferência de anúncios agora.");
     }
   };
@@ -197,21 +203,26 @@ export function videoEarnings(videoId: string, views: number | null, isShort: bo
   const hint = known
     ? `${usd((views! / 1000) * low)} – ${usd((views! / 1000) * high)}: ${fmtC(views)} views × RPM ${usd(low)}–${usd(high)} (${isShort ? "Shorts" : "longos"}). Ganho acumulado desde a publicação; estimativa, não dado oficial.`
     : "Sem views ou RPM para estimar";
-  const ads = h("span", { class: "grm-earn-status" }, isShort ? "Anúncios de Shorts não aparecem na página" : "Conferindo anúncios…");
-  const line = h("div", { class: "grm-vearn" }, ads, h("small", {}, verdict === "likely" ? "Canal com monetização provável" : verdict === "unlikely" ? "Canal sem sinal de monetização: valor só se monetizado" : "Valor só se o canal for monetizado"));
+  const note = verdict === "likely" ? "Canal com monetização provável." : verdict === "unlikely" ? "Canal sem sinal de monetização: valor só se monetizado." : "Valor só se o canal for monetizado.";
+  // Selo de anúncios dentro do número de ganhos: gira enquanto a página sem login é conferida.
+  const ads = isShort
+    ? h("span", { class: "grm-earn-status", title: "Não confere em Shorts: o YouTube não mostra anúncios de Shorts na página do vídeo." }, "sem conferência")
+    : h("span", { class: "grm-earn-status grm-checking", title: "Conferindo se a página do vídeo traz anúncios" }, spinner(), "conferindo anúncios");
   if (!isShort) {
     const token = state.navToken;
     void anonymousPage(`https://www.youtube.com/watch?v=${videoId}`)
       .then((html) => {
         if (token !== state.navToken) return;
         const found = adsFromWatchHtml(html);
-        ads.textContent = found === null ? "Não deu para conferir anúncios" : found ? "Com anúncios" : "Sem anúncios";
-        ads.className = `grm-earn-status ${found ? "ok" : found === false ? "off" : ""}`;
+        ads.textContent = found === null ? "sem conferência" : found ? "com anúncios" : "sem anúncios";
+        ads.title = found === null ? "Não deu para conferir anúncios" : found ? "A página do vídeo traz anúncios" : "A página do vídeo não traz anúncios";
+        ads.className = `grm-earn-status grm-pop-in ${found ? "ok" : found === false ? "off" : ""}`;
       })
       .catch((error: unknown) => {
-        ads.textContent = "Não deu para conferir anúncios";
-        if (error instanceof YouTubePaused) ads.title = error.message;
+        ads.textContent = "sem conferência";
+        ads.className = "grm-earn-status";
+        ads.title = error instanceof YouTubePaused ? error.message : "Não deu para conferir anúncios";
       });
   }
-  return { value, hint, line };
+  return { value, hint: `${hint} ${note}`, ads };
 }

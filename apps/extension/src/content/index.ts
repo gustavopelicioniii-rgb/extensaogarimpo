@@ -27,19 +27,30 @@ export function renderBadge(c: FoundCard) {
   } else if (!marked) label?.remove();
   let badge = c.anchor.querySelector<HTMLElement>(":scope > .grm-badge");
   const content = state.settings.badges && v ? badgeContent(v) : null;
-  if (!content) {
+  // Enquanto o Garimpo responde, um selo cinza reserva o canto da capa (sem conexão, nada aparece).
+  const waiting = !v && state.settings.badges && !state.lookupError && (state.pending.has(c.id) || state.inflight.has(c.id));
+  if (!content && !waiting) {
     badge?.remove();
     return;
   }
-  const stamp = `${c.id}|${content.main}|${content.sub}`;
+  const stamp = content ? `${c.id}|${content.main}|${content.sub}` : `${c.id}|wait`;
   if (badge?.dataset.stamp === stamp) return;
   c.anchor.classList.add("grm-host");
+  const wasWaiting = badge?.dataset.stamp === `${c.id}|wait`;
   if (!badge) {
     badge = h("div", { class: "grm-badge" });
     c.anchor.append(badge);
   }
   badge.dataset.stamp = stamp;
-  badge.className = `grm-badge ${content.tier}`;
+  if (!content) {
+    badge.className = "grm-badge grm-sk";
+    badge.title = "Consultando o Garimpo…";
+    badge.setAttribute("aria-hidden", "true");
+    badge.replaceChildren();
+    return;
+  }
+  badge.removeAttribute("aria-hidden");
+  badge.className = `grm-badge ${content.tier}${wasWaiting ? " grm-pop-in" : ""}`;
   badge.title = content.title;
   badge.replaceChildren(h("b", {}, content.main), ...(content.sub ? [h("span", {}, content.sub)] : []));
 }

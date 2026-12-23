@@ -24,7 +24,8 @@ function links(base: string) {
 
 function status(text: string, ok?: boolean) {
   $("status").textContent = text;
-  $("dot").className = ok === undefined ? "dot" : ok ? "dot ok" : "dot bad";
+  // Sem resultado ainda: o ponto pulsa enquanto a conexão é conferida.
+  $("dot").className = ok === undefined ? "dot wait" : ok ? "dot ok" : "dot bad";
 }
 
 function syncNote(text: string, bad = false) {
@@ -83,11 +84,21 @@ function featureItem(item: ExtMenuItem, flags: ExtFeatureFlags): HTMLLIElement {
   return li;
 }
 
+/** Enquanto as escolhas são conferidas com o painel, as contagens esperam em cinza. */
+let syncing = true;
+
 function renderCounts(features: ExtFeatureFlags) {
   for (const group of EXT_MENU) {
     const el = document.querySelector(`[data-count="${group.id}"]`);
-    if (el) el.textContent = `${group.items.filter((item) => isOn(item, features)).length} de ${group.items.length}`;
+    if (!el) continue;
+    el.textContent = `${group.items.filter((item) => isOn(item, features)).length} de ${group.items.length}`;
+    el.classList.toggle("sk", syncing);
   }
+}
+
+function doneSyncing(features: ExtFeatureFlags) {
+  syncing = false;
+  renderCounts(features);
 }
 
 async function renderFeatures() {
@@ -216,11 +227,15 @@ async function main() {
   await renderFeatures();
   await renderHealth();
   $("healthReset").addEventListener("click", () => void clearHealth().then(renderHealth));
-  if (await checkServer()) {
-    if (await pullFeatures()) {
-      await renderFeatures();
-      syncNote("Recursos atualizados com o painel.");
+  try {
+    if (await checkServer()) {
+      if (await pullFeatures()) {
+        await renderFeatures();
+        syncNote("Recursos atualizados com o painel.");
+      }
     }
+  } finally {
+    doneSyncing((await loadSettings()).features);
   }
 }
 void main();

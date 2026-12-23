@@ -2,7 +2,7 @@ import { fmtC, fmtX, isSmallHit, outlierTier, parseCount, summarize, toCsv, type
 import { saveFeatures } from "../shared/sync";
 import { cardAgeFromDom, cardViewsFromDom, findCards, searchSummaryHost, setHideShorts, type FoundCard } from "./dom";
 import { state } from "./state";
-import { h, openModal, toast } from "./ui";
+import { busyButton, h, openModal, skeleton } from "./ui";
 import { retryLookups } from "./lookups";
 import {audioCode,metricSource} from "../shared/evidence";
 import {libraryControl} from "./library";
@@ -184,13 +184,21 @@ const cards = new Map<string, { stamp: string; node: HTMLElement }>();
 
 function cardFor(r: Row): HTMLElement {
   // A posição na página muda ao carregar mais vídeos e não aparece no cartão.
-  const stamp = JSON.stringify([{ ...r, order: 0 }, state.data.get(r.id)?.collectedAt]);
+  const stamp = JSON.stringify([{ ...r, order: 0 }, state.data.get(r.id)?.collectedAt, waitingFor(r.id)]);
   const known = cards.get(r.id);
   if (known && (known.stamp === stamp || saving(known.node))) return known.node;
   const node = card(r);
+  // Cartão novo na janela já aberta (ex.: "Carregar mais"): entra com animação, um depois do outro.
+  if (!known && cards.size) {
+    node.classList.add("grm-enter");
+    node.style.animationDelay = `${Math.min(entering++, 12) * 40}ms`;
+  }
   cards.set(r.id, { stamp, node });
   return node;
 }
+
+/** Quantos cartões novos já entraram nesta rodada (para escalonar a animação). */
+let entering = 0;
 
 const saving = (node: Element) => Boolean(node.querySelector(".grm-card-save")?.childElementCount);
 
@@ -238,13 +246,18 @@ function agoShort(iso: string): string {
   return `há ${Math.round(d / 365)} a`;
 }
 
+/** O Garimpo ainda está respondendo por este vídeo (sem conexão, não espera). */
+const waitingFor = (id: string) => !state.data.has(id) && !state.lookupError && (state.pending.has(id) || state.inflight.has(id));
+
 function card(r: Row) {
   const badge =
     r.outlier !== null
       ? h("span", { class: `grm-ox ${outlierTier(r.outlier)}`, title: "Quantas vezes passou do normal do canal" }, `${fmtX(r.outlier)}×`)
       : r.viewsPerSub !== null
         ? h("span", { class: "grm-ox vps", title: "Views ÷ inscritos (canal fora da sua base)" }, `${fmtX(r.viewsPerSub)}× insc.`)
-        : null;
+        : waitingFor(r.id)
+          ? skeleton("3.2em", "grm-ox")
+          : null;
   const thumb = h("img", { class: "grm-cthumb" });
   thumb.src = `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`;
   thumb.alt = "";
@@ -274,8 +287,10 @@ export function renderFilters() {
   if (!modal) return;
   const all = pageRows(findCards(document));
   lastShown = applyFilters(all, f, state.settings.hideShorts);
+  entering = 0;
   const count=modal.querySelector(".grm-fcount")!,countText=`${lastShown.length} de ${all.length} vídeos`;
-  if(count.textContent!==countText)count.replaceChildren(h("b", {}, String(lastShown.length)), ` de ${all.length} vídeos`);
+  // O número salta quando muda depois de aberto (mais vídeos ou filtro novo).
+  if(count.textContent!==countText)count.replaceChildren(h("b", { class: count.textContent ? "grm-pop-in" : "" }, String(lastShown.length)), ` de ${all.length} vídeos`);
   const grid=modal.querySelector<HTMLElement>(".grm-fgrid")!,stamp=JSON.stringify(lastShown);
   if(grid.dataset.stamp!==stamp){grid.dataset.stamp=stamp;
     const shown = keepOpenCards(grid, lastShown.map(cardFor));
@@ -374,15 +389,24 @@ function download() {
 }
 
 /** Rola a página do YouTube por baixo da janela para ele carregar mais vídeos. */
-async function loadMore() {
-  toast("Carregando mais vídeos…");
+async function loadMore(btn: HTMLButtonElement) {
+  if (btn.disabled) return;
+  // Barra fina correndo no topo da janela e botão ocupado, sem aviso que some.
+  const bar = document.querySelector("#grm-filters .grm-progress");
+  const work = busyButton(btn, "Carregando…");
+  bar?.classList.add("on");
   const before = window.scrollY;
-  for (let i = 0; i < 3; i++) {
-    window.scrollTo({ top: document.documentElement.scrollHeight });
-    await new Promise((r) => setTimeout(r, 900));
+  try {
+    for (let i = 0; i < 3; i++) {
+      window.scrollTo({ top: document.documentElement.scrollHeight });
+      await new Promise((r) => setTimeout(r, 900));
+    }
+  } finally {
+    window.scrollTo({ top: before });
+    bar?.classList.remove("on");
+    work.done();
+    renderFilters();
   }
-  window.scrollTo({ top: before });
-  renderFilters();
 }
 
 export function openFilters() {
@@ -495,10 +519,11 @@ export function openFilters() {
         h("span", { class: "grm-brand" }, logo(22), "Garimpo"),
         h("span", { class: "grm-ftitle" }, "Explorar vídeos da página"),
         h("span", { class: "grm-fcount" }),
-        h("button", { class: "grm-btn grm-primary", onclick: () => void loadMore() }, svgIcon("chevronDown", 15), "Carregar mais vídeos"),
+        h("button", { class: "grm-btn grm-primary", onclick: (e) => void loadMore(e.currentTarget as HTMLButtonElement) }, svgIcon("chevronDown", 15), "Carregar mais vídeos"),
         h("button", { class: "grm-btn", onclick: download }, svgIcon("download", 15), "Baixar planilha"),
         h("button", { class: "grm-icon", ariaLabel: "Fechar", onclick: closeFilters }, svgIcon("x", 18)),
       ),
+      h("div", { class: "grm-progress" }),
       h(
         "div",
         { class: "grm-fbody" },

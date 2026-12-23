@@ -9,6 +9,8 @@ export const state = {
   savedChannels: new Set<string>(),
   requested: new Set<string>(),
   pending: new Set<string>(),
+  /** Vídeos com consulta em andamento agora (o selo mostra que está esperando). */
+  inflight: new Set<string>(),
   /** Muda a cada navegação: tarefas assíncronas da página anterior se descartam. */
   navToken: 0,
   serverDown: false,
@@ -52,7 +54,10 @@ export async function lookupNow(ids: string[]): Promise<Map<string, ExtVideo>> {
 
 export async function lookupChunk(videoIds: string[]) {
   const base = state.settings.serverUrl;
-  const result = await api<ExtLookupResponse>("POST", "/api/ext/lookup", { videoIds, includeSavedChannels: state.settings.features.highlightChannels });
+  videoIds.forEach((id) => state.inflight.add(id));
+  const result = await api<ExtLookupResponse>("POST", "/api/ext/lookup", { videoIds, includeSavedChannels: state.settings.features.highlightChannels }).finally(() =>
+    videoIds.forEach((id) => state.inflight.delete(id)),
+  );
   state.lookupError = result.ok ? null : result.error;
   if (result.ok && base === state.settings.serverUrl) {
     const saved = new Set(result.data.savedChannelIds);

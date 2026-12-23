@@ -3,7 +3,7 @@ import type { CapturedCaption, CaptionTrack, PageChannel, PlayerInfo } from "../
 import { channelRefFromUrl, fmtC, fmtN, fmtX, formatCues, parseTranscript, type Cue } from "../shared/parse";
 import { saveSettings } from "../shared/settings";
 import { api, bridge, lookupNow, panelUrl, sleep, state } from "./state";
-import { copyText, h, openModal, toast } from "./ui";
+import { busyButton, copyText, countUp, h, openModal, skeleton, toast } from "./ui";
 import { libraryControl } from "./library";
 import { faceLabel, metricSource, paceLabel } from "../shared/evidence";
 import { icon, logo, type IconName } from "./icons";
@@ -64,50 +64,78 @@ function collapseButton(root: HTMLElement) {
   return btn;
 }
 
-/** Caixa de métrica: rótulo, período, valor e variação. */
-function metric(label: string, value: string, opts: { period?: string; delta?: { text: string; up: boolean } | null; hint?: string; sub?: string; tone?: string } = {}) {
+type Count = [number, (n: number) => string];
+
+/** Caixa de métrica: rótulo, período, valor e variação. `count`: o valor sobe até o final ao chegar. */
+function metric(label: string, value: string, opts: { period?: string; delta?: { text: string; up: boolean } | null; hint?: string; sub?: string; tone?: string; count?: Count | null } = {}) {
+  const b = h("b", {}, value);
+  if (opts.count) countUp(b, ...opts.count);
   return h(
     "div",
     { class: `grm-metric${opts.tone ? ` ${opts.tone}` : ""}`, title: opts.hint },
     h("div", { class: "grm-metric-top" }, h("span", {}, label), opts.period ? h("small", {}, opts.period) : null),
-    h("div", { class: "grm-metric-val" }, h("b", {}, value), opts.delta ? h("span", { class: `grm-delta ${opts.delta.up ? "up" : "down"}` }, opts.delta.text) : null, opts.sub ? h("small", {}, opts.sub) : null),
+    h("div", { class: "grm-metric-val" }, b, opts.delta ? h("span", { class: `grm-delta ${opts.delta.up ? "up" : "down"}` }, opts.delta.text) : null, opts.sub ? h("small", {}, opts.sub) : null),
   );
 }
 
 const pct = (n: number) => `${n >= 0 ? "+" : ""}${(Math.round(n * 1000) / 10).toLocaleString("pt-BR")}%`;
 
-/** Coleta completa de um canal fora da base (~3 unidades); espera ficar pronto. */
-async function measure(channelId: string, onDone: () => void) {
-  const res = await api<TaskApi>("POST", "/api/ext/channel/track", { channelId });
-  if (!res.ok) {
-    toast(res.error);
-    return;
-  }
-  toast("Medindo o canal… (tarefa no Garimpo)");
-  const token = state.navToken;
-  for (let i = 0; i < 25; i++) {
-    await sleep(3000);
-    if (token !== state.navToken) return;
-    const ch = await api<ExtChannelResponse>("GET", `/api/ext/channel?id=${channelId}`);
-    if (ch.ok && ch.data.tracked && ch.data.card?.lastRefreshedAt) {
-      toast("Canal medido.");
-      onDone();
+/** Vermelho de destaque só para outliers altos (o mesmo corte dos selos vermelhos). */
+const hot = (x: number | null) => (x !== null && x >= 10 ? " grm-hot" : "");
+
+/** Os cartões de espera ficam com a classe grm-loading: quem os substitui entra com animação. */
+const replacingSkeleton = (id: string) => Boolean(document.querySelector(`#${id}.grm-loading`));
+
+/**
+ * Coleta completa de um canal fora da base (~3 unidades); espera ficar pronto.
+ * Com `btn`, o próprio botão mostra que está medindo e há quanto tempo.
+ */
+async function measure(channelId: string, onDone: () => void, btn?: HTMLButtonElement) {
+  const work = btn ? busyButton(btn, "Medindo…") : null;
+  const started = Date.now();
+  const tick = work ? setInterval(() => (work.text.textContent = `Medindo… ${Math.round((Date.now() - started) / 1000)} s`), 1000) : undefined;
+  try {
+    const res = await api<TaskApi>("POST", "/api/ext/channel/track", { channelId });
+    if (!res.ok) {
+      toast(res.error);
       return;
     }
+    if (!work) toast("Medindo o canal… (tarefa no Garimpo)");
+    const token = state.navToken;
+    for (let i = 0; i < 25; i++) {
+      await sleep(3000);
+      if (token !== state.navToken) return;
+      const ch = await api<ExtChannelResponse>("GET", `/api/ext/channel?id=${channelId}`);
+      if (ch.ok && ch.data.tracked && ch.data.card?.lastRefreshedAt) {
+        toast("Canal medido.");
+        onDone();
+        return;
+      }
+    }
+    toast("A medição está demorando — veja as tarefas no painel do Garimpo.");
+  } finally {
+    clearInterval(tick);
+    work?.done();
   }
-  toast("A medição está demorando — veja as tarefas no painel do Garimpo.");
 }
 
 /* ------------------------------------------------------------ página do vídeo */
 
-/** "Mais" continua como a pessoa deixou enquanto ela troca de vídeo. */
-let moreOpen = false;
+type MoreTab = "tools" | "data" | "tags";
+/** A aba de "Mais" continua como a pessoa deixou enquanto ela troca de vídeo. */
+let moreTab: MoreTab | null = null;
 
 /** Quanto esperar pela coluna da direita antes de mostrar o cartão flutuando. */
 const COLUMN_WAIT_MS = 8000;
 
+/** O cartão mais recente (o de espera ou o definitivo): só ele pode passar a flutuar. */
+let currentVideoCard: HTMLElement | null = null;
+
 /** Onde o cartão do vídeo fica: topo da coluna da direita; nos Shorts, flutuando. */
 function placeVideoCard(card: HTMLElement, onShorts: boolean): void {
+  // Se o cartão de espera já flutuava (a coluna não chegou), o definitivo flutua no mesmo lugar.
+  const wasFloating = Boolean(document.querySelector("#grm-video.grm-float"));
+  currentVideoCard = card;
   const ok = mount(card, () => {
     const col = document.querySelector("ytd-watch-flexy #secondary-inner") ?? document.querySelector("ytd-watch-flexy #secondary");
     return col && (col as HTMLElement).offsetParent !== null ? { parent: col, before: col.firstChild } : null;
@@ -115,17 +143,45 @@ function placeVideoCard(card: HTMLElement, onShorts: boolean): void {
   if (ok) return;
   const token = state.navToken;
   const float = () => {
-    if (token !== state.navToken || card.isConnected) return;
+    if (token !== state.navToken || card.isConnected || currentVideoCard !== card) return;
     card.classList.add("grm-float");
     document.body.append(card);
   };
   // A coluna da direita costuma chegar depois: remount() encaixa o cartão quando ela aparecer.
-  if (onShorts) float();
+  if (onShorts || wasFloating) float();
   else setTimeout(float, COLUMN_WAIT_MS);
+}
+
+/** Cartão de espera: aparece na abertura com o espaço já reservado, para nada pular quando os números chegam. */
+function videoSkeleton(onShorts: boolean) {
+  const f = state.settings.features;
+  const root = h("section", { id: "grm-video", class: `grm-vcard grm-loading${state.settings.panelCollapsed ? " grm-collapsed" : ""}` });
+  root.setAttribute("aria-label", "Análise do vídeo no Garimpo");
+  root.setAttribute("aria-busy", "true");
+  const tile = (label: string, wide = false) =>
+    h("div", { class: `grm-vstat${wide ? " grm-wide" : ""}` }, h("span", {}, label), skeleton(wide ? "6.5em" : "3em", "grm-skval"), h("small", {}, skeleton(wide ? "6em" : "4.2em", "grm-skline")));
+  // As abas já aparecem (desligadas), para o cartão definitivo não empurrar a página.
+  const tabs = h("div", { class: "grm-vtabs" }, ...["Ferramentas", "Dados", "Tags"].map((t) => h("button", { class: "grm-vtab", type: "button", disabled: true }, t)));
+  const act = (name: IconName, label: string) => h("button", { class: "grm-vaction", type: "button", disabled: true }, icon(name, 16), h("span", {}, label));
+  const showStats = f.videoAnalytics || (onShorts && f.shortsAnalytics);
+  root.append(
+    h("header", { class: "grm-vhead" }, logo(24), h("span", { class: "grm-vtitle" }, h("b", {}, "Garimpo")), skeleton("7.5em", "grm-skchip"), collapseButton(root)),
+    h(
+      "div",
+      { class: "grm-vbody" },
+      showStats || f.monetization ? h("div", { class: "grm-vstats" }, showStats ? tile("Outlier") : null, showStats ? tile("Views/h") : null, f.monetization ? tile("Ganhos (est.)", true) : null) : null,
+      h("div", { class: "grm-vactions" }, f.swipeFile ? act("bookmark", "Salvar") : null, f.transcript ? act("text", "Transcrição") : null, f.similarVideos ? act("search", "Parecidos") : null),
+      tabs,
+    ),
+  );
+  return root;
 }
 
 export async function renderWatchPanel(videoId: string) {
   const token = state.navToken;
+  // A página decide onde as peças ficam; o tipo do vídeo decide com o que ele se compara.
+  const onShorts = location.pathname.startsWith("/shorts/");
+  placeVideoCard(videoSkeleton(onShorts), onShorts);
   let info: PlayerInfo | null = null;
   for (let i = 0; i < 12 && token === state.navToken; i++) {
     const p = await bridge<PlayerInfo>("player");
@@ -149,8 +205,6 @@ export async function renderWatchPanel(videoId: string) {
   const published = info?.publishDate ?? look?.publishedAt ?? null;
   const hours = published ? Math.max(1, (Date.now() - new Date(published).getTime()) / 3_600_000) : null;
   const vph = look?.vph ?? (views !== null && hours ? views / hours : null);
-  // A página decide onde as peças ficam; o tipo do vídeo decide com o que ele se compara.
-  const onShorts = location.pathname.startsWith("/shorts/");
   const isShort = onShorts || Boolean(look?.isShort);
   // Short compara com a mediana de Shorts, que só vem na consulta do vídeo.
   const median = look?.channelMedian ?? (isShort ? null : (card?.medianViewsLong ?? null));
@@ -203,31 +257,52 @@ export async function renderWatchPanel(videoId: string) {
     return owner ? { parent: owner } : null;
   });
 
-  /* cartão da análise: três números, três ações e o resto em "Mais" */
+  /* cartão da análise: três números, três ações e o resto em abas */
+  const entering = replacingSkeleton("grm-video");
   const root = h("section", { id: "grm-video", class: `grm-vcard${state.settings.panelCollapsed ? " grm-collapsed" : ""}` });
   root.setAttribute("aria-label", "Análise do vídeo no Garimpo");
+  const status = h(
+    "span",
+    { class: `grm-status ${tracked ? "ok" : blocked ? "off" : ""}${entering ? " grm-pop-in" : ""}`, title: tracked ? "O Garimpo já acompanha este canal" : blocked ? BLOCKED_NOTE : "Canal ainda não medido pelo Garimpo" },
+    tracked ? "Canal na base" : blocked ? "Bloqueado" : "Fora da base",
+  );
   const head = h(
     "header",
     { class: "grm-vhead" },
     logo(24),
-    h("span", { class: "grm-vtitle" }, h("b", {}, "Garimpo"), h("small", {}, tracked ? "Canal na base" : blocked ? "Canal bloqueado" : "Canal fora da base")),
+    h("span", { class: "grm-vtitle" }, h("b", {}, "Garimpo")),
+    status,
     channelId && h("a", { class: "grm-ibtn", href: panelUrl(tracked ? `/#/canal/${channelId}` : `/#/comparar-canais?ids=${encodeURIComponent(channelId)}`), target: "_blank", title: tracked ? "Abrir canal no Garimpo" : "Comparar canal no Garimpo" }, icon("external", 16)),
     collapseButton(root),
   );
 
   const earnings = f.monetization ? videoEarnings(videoId, views, isShort, ch?.ok ? ch.data : null) : null;
-  const tile = (label: string, value: string, hint: string, tone = "") => h("div", { class: `grm-vstat ${tone}`, title: hint }, h("span", {}, label), h("b", {}, value));
-  const ratio = () => tile("Views ÷ insc.", vps !== null ? `${fmtX(vps)}×` : "—", "Views ÷ inscritos do canal");
+  // Cada número traz uma linha de contexto; ao substituir o cartão de espera, entra subindo até o valor.
+  let order = 0;
+  const tile = (label: string, value: string, hint: string, opts: { tone?: string; note?: Node | string | null; count?: Count | null } = {}) => {
+    const b = h("b", {}, value);
+    if (entering && opts.count) countUp(b, ...opts.count);
+    const el = h("div", { class: `grm-vstat${opts.tone ? ` ${opts.tone}` : ""}${entering ? " grm-enter" : ""}`, title: hint }, h("span", {}, label), b, opts.note ? h("small", {}, opts.note) : null);
+    if (entering) el.style.animationDelay = `${order++ * 60}ms`;
+    return el;
+  };
+  const ratio = () => tile("Views ÷ insc.", vps !== null ? `${fmtX(vps)}×` : "—", "Views ÷ inscritos do canal", { note: subs !== null ? `${fmtC(subs)} inscritos` : null });
   // Sem o normal do canal não há outlier: mostra views ÷ inscritos, como nos selos das capas.
   const noNormal = outlier === null && vps !== null;
   const tiles = [
     ...(showStats
       ? [
-          noNormal ? ratio() : tile("Outlier", outlier !== null ? `${fmtX(outlier)}×` : "—", outlier !== null ? "Views ÷ normal (mediana) do canal" : "Canal fora da base: sem o normal do canal", tier),
-          tile(look?.vph != null ? "Views/h" : "Views/h (média)", fmtC(vph), paceLabel(look)),
+          noNormal
+            ? ratio()
+            : tile("Outlier", outlier !== null ? `${fmtX(outlier)}×` : "—", outlier !== null ? "Views ÷ normal (mediana) do canal" : "Canal fora da base: sem o normal do canal", {
+                tone: `${tier}${hot(outlier)}`,
+                note: median ? `normal ${fmtC(median)}` : "sem o normal do canal",
+                count: outlier !== null ? [outlier, (n) => `${fmtX(n)}×`] : null,
+              }),
+          tile("Views/h", fmtC(vph), paceLabel(look), { note: look?.vph != null ? "medidas" : "média desde a publicação", count: vph !== null ? [vph, fmtC] : null }),
         ]
       : []),
-    ...(earnings ? [tile("Ganhos (est.)", earnings.value, earnings.hint, "grm-wide")] : showStats && !noNormal ? [ratio()] : []),
+    ...(earnings ? [tile("Ganhos (est.)", earnings.value, earnings.hint, { tone: "grm-wide", note: earnings.ads })] : showStats && !noNormal ? [ratio()] : []),
   ];
   const stats = tiles.length ? h("div", { class: "grm-vstats" }, ...tiles) : null;
 
@@ -294,14 +369,12 @@ export async function renderWatchPanel(videoId: string) {
   const tagBox = h("div", { class: "grm-tags" });
   for (const t of tags.slice(0, 40)) tagBox.append(h("button", { class: "grm-chip", title: "Copiar", onclick: () => void copyText(t).then(() => toast(`Copiado: ${t}`)) }, t));
 
-  const more = h(
-    "details",
-    { class: "grm-vmore" },
-    h("summary", {}, h("span", {}, "Mais"), icon("chevronDown", 16)),
-    h(
+  /* "Mais" em três abas: clicar na aba aberta fecha */
+  const panels: Record<MoreTab, HTMLElement | null> = {
+    tools: h("div", { class: "grm-vpanel" }, tools, f.timelineTools ? timelineTools(videoId, onShorts) : null, f.sponsorship && !onShorts ? sponsorshipEvidence() : null),
+    data: h(
       "div",
-      { class: "grm-vmore-body" },
-      tools,
+      { class: "grm-vpanel" },
       h(
         "div",
         { class: "grm-grid" },
@@ -314,20 +387,59 @@ export async function renderWatchPanel(videoId: string) {
       ),
       h("div", { class: "grm-row" }, rarityTag(card?.rarity ?? look?.rarity ?? null), card?.nicheName ? h("span", { class: "grm-pill" }, card.nicheName) : null, h("span", { class: "grm-pill" }, faceLabel(card, ch?.ok ? ch.data.assessment : null))),
       h("p", { class: "grm-note" }, `${metricSource(look)}. ${info?.viewCount != null ? "Views atualizadas pela página aberta. " : ""}${paceLabel(look)}.`),
-      tags.length ? h("details", { class: "grm-secondary" }, h("summary", {}, `Tags (${tags.length})`), tagBox, h("button", { class: "grm-link", type: "button", onclick: () => void copyText(tags.join(", ")).then(() => toast("Tags copiadas.")) }, "Copiar todas")) : null,
-      f.timelineTools ? timelineTools(videoId, onShorts) : null,
-      f.sponsorship && !onShorts ? sponsorshipEvidence() : null,
     ),
-  );
-  more.open = moreOpen;
-  more.addEventListener("toggle", () => (moreOpen = more.open));
+    tags: tags.length ? h("div", { class: "grm-vpanel" }, tagBox, h("button", { class: "grm-link", type: "button", onclick: () => void copyText(tags.join(", ")).then(() => toast("Tags copiadas.")) }, "Copiar todas")) : null,
+  };
+  const tabLabel: Record<MoreTab, string> = { tools: "Ferramentas", data: "Dados", tags: `Tags (${tags.length})` };
+  const tabBar = h("div", { class: "grm-vtabs" });
+  tabBar.setAttribute("role", "tablist");
+  tabBar.setAttribute("aria-label", "Mais sobre o vídeo");
+  const tabButtons: HTMLButtonElement[] = [];
+  const showTab = (name: MoreTab | null, animate: boolean) => {
+    moreTab = name;
+    for (const b of tabButtons) {
+      const on = b.dataset.tab === name;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on || (!name && b === tabButtons[0]) ? 0 : -1;
+    }
+    for (const [key, panel] of Object.entries(panels) as [MoreTab, HTMLElement | null][]) {
+      if (!panel) continue;
+      panel.hidden = key !== name;
+      if (key === name && animate) {
+        panel.classList.remove("grm-enter");
+        void panel.offsetWidth;
+        panel.classList.add("grm-enter");
+      }
+    }
+  };
+  for (const [key, panel] of Object.entries(panels) as [MoreTab, HTMLElement | null][]) {
+    if (!panel) continue;
+    panel.id = `grm-vpanel-${key}`;
+    panel.setAttribute("role", "tabpanel");
+    const b = h("button", { class: "grm-vtab", type: "button", onclick: () => showTab(moreTab === key ? null : key, true) }, tabLabel[key]);
+    b.dataset.tab = key;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-controls", panel.id);
+    tabButtons.push(b);
+    tabBar.append(b);
+  }
+  // Setas trocam de aba, como em qualquer lista de abas.
+  tabBar.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = tabButtons.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    const next = tabButtons[(i + (e.key === "ArrowRight" ? 1 : tabButtons.length - 1)) % tabButtons.length]!;
+    next.focus();
+    showTab(next.dataset.tab as MoreTab, true);
+  });
+  showTab(moreTab && panels[moreTab] ? moreTab : null, false);
 
   const footer = state.serverDown
     ? serverDownNote()
     : blocked
       ? h("p", { class: "grm-note" }, BLOCKED_NOTE)
     : channelId && !tracked
-      ? h("button", { class: "grm-btn grm-block", onclick: () => void measure(channelId, () => void renderWatchPanel(videoId)) }, icon("pulse", 15), "Medir este canal (≈3 unidades)")
+      ? h("button", { class: "grm-btn grm-block", onclick: (e) => void measure(channelId, () => void renderWatchPanel(videoId), e.currentTarget as HTMLButtonElement) }, icon("pulse", 15), "Medir este canal (≈3 unidades)")
       : null;
 
   root.append(
@@ -337,12 +449,12 @@ export async function renderWatchPanel(videoId: string) {
       { class: "grm-vbody" },
       state.quotaExhausted ? h("p", { class: "grm-note" }, "Cota do YouTube atingida. Exibindo os dados disponíveis; salvar referências continua funcionando.") : null,
       stats,
-      earnings?.line,
       mainActions.length ? h("div", { class: "grm-vactions" }, ...mainActions) : null,
       saveBox,
       onShorts ? malandro : null,
       footer,
-      more,
+      tabBar,
+      ...Object.values(panels),
     ),
   );
   placeVideoCard(root, onShorts);
@@ -395,7 +507,10 @@ async function openTranscript(info: PlayerInfo) {
   let cues: Cue[] = [];
   let revision = 0;
   let sending = false;
-  const body = h("div", { class: "grm-transcript" }, "Carregando…");
+  // Linhas cinza no lugar do texto enquanto a legenda chega.
+  const waiting = () => h("div", { class: "grm-transcript-wait" }, ...["92%", "78%", "86%", "64%", "81%"].map((w) => skeleton(w, "grm-skline")));
+  const body = h("div", { class: "grm-transcript" }, waiting());
+  body.setAttribute("aria-busy", "true");
   const select = h("select", { class: "grm-select", ariaLabel: "Legenda" });
   tracks.forEach((t, i) => select.append(h("option", { value: String(i) }, `${t.name}${t.kind === "asr" ? " (automática)" : ""}`)));
   const copy = h("button", { class: "grm-btn grm-primary", type: "button", disabled: true, onclick: () => {
@@ -415,6 +530,10 @@ async function openTranscript(info: PlayerInfo) {
     copy.disabled = times.disabled = !cues.length;
     save.disabled = sending || !cues.length;
     const name = tracks[Number(select.value)]?.name;
+    body.removeAttribute("aria-busy");
+    body.classList.remove("grm-enter");
+    void body.offsetWidth;
+    body.classList.add("grm-enter");
     body.textContent = cues.length
       ? formatCues(cues, withTime)
       : `O YouTube só libera a legenda${name ? ` em ${name}` : ""} quando ela está ligada no player. Feche esta janela, ligue a legenda (CC)${tracks.length > 1 ? " no idioma que você quer" : ""}, espere aparecer uma fala e clique em Transcrição de novo.`;
@@ -423,7 +542,8 @@ async function openTranscript(info: PlayerInfo) {
     const current = ++revision;
     cues = [];
     copy.disabled = times.disabled = save.disabled = true;
-    body.textContent = "Carregando…";
+    body.setAttribute("aria-busy", "true");
+    body.replaceChildren(waiting());
     const captured = await capturedCues(info.videoId);
     if (current !== revision) return;
     // Na abertura, começa pela legenda que está ligada no player: é a que temos certeza de ler.
@@ -474,7 +594,7 @@ function channelActions(channelId: string, card: ChannelCard | null, folders: Ex
   } else if (blocked) {
     wrap.append(pill("Bloqueado", { brand: true, tone: "muted", href: panelUrl("/#/bloqueados"), title: BLOCKED_NOTE }));
   } else {
-    wrap.append(pill("Medir canal", { brand: true, tone: "primary", title: "Coleta completa do canal (≈3 unidades de cota)", onclick: () => void measure(channelId, () => void renderChannelPanel()) }));
+    wrap.append(pill("Medir canal", { brand: true, tone: "primary", title: "Coleta completa do canal (≈3 unidades de cota)", onclick: (e) => void measure(channelId, () => void renderChannelPanel(), e.currentTarget as HTMLButtonElement) }));
   }
   const toolsBtn = pill("Ferramentas do canal", { brand: true, trailing: "more" });
   toolsBtn.setAttribute("aria-haspopup", "dialog");
@@ -522,8 +642,34 @@ function similarButton(channelId: string, title: string) {
   return h("button", { class: "grm-btn", type: "button", onclick: (event) => openSimilarChannels(channelId, title, event.currentTarget as HTMLButtonElement) }, icon("users", 15), "Canais semelhantes");
 }
 
+/** "coletado hoje", "coletado ontem", "coletado há 5 dias". */
+export function collectedAgo(iso: string | null, now = new Date()): string {
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return "sem data de coleta";
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(at)) / 86_400_000);
+  return days <= 0 ? "coletado hoje" : days === 1 ? "coletado ontem" : `coletado há ${days} dias`;
+}
+
+/** Cartão de espera da análise rápida: mesma altura do definitivo, para a página não pular. */
+function quickSkeleton() {
+  const root = h("section", { id: "grm-quick", class: `grm-quick grm-loading${state.settings.panelCollapsed ? " grm-collapsed" : ""}` });
+  root.setAttribute("aria-label", "Análise rápida do canal no Garimpo");
+  root.setAttribute("aria-busy", "true");
+  const box = (label: string, period: string) =>
+    h("div", { class: "grm-metric" }, h("div", { class: "grm-metric-top" }, h("span", {}, label), h("small", {}, period)), h("div", { class: "grm-metric-val" }, skeleton("5.5em", "grm-skval")));
+  root.append(
+    h("header", { class: "grm-qhead" }, logo(22), h("b", {}, "Análise rápida do canal"), skeleton("10em", "grm-skchip"), h("span", { class: "grm-spacer" }), collapseButton(root)),
+    h("div", { class: "grm-qgrid" }, box("Views ganhas", "7 dias"), box("Inscritos", "30 dias"), box("Normal por vídeo", "longos"), box("Maior outlier", "30 dias"), box("Postagens", "30 dias")),
+  );
+  if (state.settings.features.monetization) root.append(h("div", { class: "grm-earn" }, h("div", { class: "grm-earn-row" }, skeleton("11em", "grm-skchip"), skeleton("8em", "grm-skval"))));
+  root.append(h("footer", { class: "grm-qfoot" }, skeleton("4.5em", "grm-skchip"), skeleton("5.5em", "grm-skchip"), skeleton("8em", "grm-skchip")));
+  return root;
+}
+
 /** Cartão "Análise rápida do canal" abaixo do cabeçalho. */
 function quickCard(channelId: string, title: string, card: ChannelCard, assessment: ExtChannelResponse["assessment"], earnings?: ExtChannelResponse["earnings"]) {
+  const entering = replacingSkeleton("grm-quick");
   const root = h("section", { id: "grm-quick", class: `grm-quick${state.settings.panelCollapsed ? " grm-collapsed" : ""}` });
   root.setAttribute("aria-label", "Análise rápida do canal no Garimpo");
   const weekAvg = card.viewsGrowth30d !== null ? (card.viewsGrowth30d / 30) * 7 : null;
@@ -537,6 +683,11 @@ function quickCard(channelId: string, title: string, card: ChannelCard, assessme
       { class: "grm-qhead" },
       logo(22),
       h("b", {}, "Análise rápida do canal"),
+      h(
+        "span",
+        { class: `grm-status ok${entering ? " grm-pop-in" : ""}`, title: `Coleta: ${card.lastRefreshedAt ? new Date(card.lastRefreshedAt).toLocaleString("pt-BR") : "data indisponível"}` },
+        `Na base · ${collectedAgo(card.lastRefreshedAt)}`,
+      ),
       h("span", { class: "grm-spacer" }),
       similarButton(channelId, title),
       h("a", { class: "grm-btn", href: panelUrl(`/#/canal/${channelId}`), target: "_blank" }, "Relatório completo", icon("external", 14)),
@@ -545,10 +696,15 @@ function quickCard(channelId: string, title: string, card: ChannelCard, assessme
     h(
       "div",
       { class: "grm-qgrid" },
-      metric("Views ganhas", card.viewsGrowth7d === null ? "—" : `${card.viewsGrowth7d >= 0 ? "+" : ""}${fmtN(card.viewsGrowth7d)}`, { period: "7 dias", delta: viewsDelta, hint: "Variação comparada à média semanal dos últimos 30 dias" }),
+      metric("Views ganhas", card.viewsGrowth7d === null ? "—" : `${card.viewsGrowth7d >= 0 ? "+" : ""}${fmtN(card.viewsGrowth7d)}`, {
+        period: "7 dias",
+        delta: viewsDelta,
+        hint: "Variação comparada à média semanal dos últimos 30 dias",
+        count: entering && card.viewsGrowth7d !== null && card.viewsGrowth7d > 0 ? [card.viewsGrowth7d, (n) => `+${fmtN(Math.round(n))}`] : null,
+      }),
       metric("Inscritos", card.subsHidden ? "ocultos" : fmtC(card.subs), { period: "30 dias", delta: subsDelta, hint: "Variação de inscritos nos últimos 30 dias" }),
       metric("Normal por vídeo", fmtC(card.medianViewsLong), { period: "longos", hint: "Mediana de views dos vídeos longos recentes", sub: card.medianViewsShort != null ? `Shorts: ${fmtC(card.medianViewsShort)}` : undefined }),
-      metric("Maior outlier", x === null ? "—" : `${fmtX(x)}×`, { period: "30 dias", tone: tierOf(x), hint: "Views do melhor vídeo ÷ normal do canal" }),
+      metric("Maior outlier", x === null ? "—" : `${fmtX(x)}×`, { period: "30 dias", tone: `${tierOf(x)}${hot(x)}`, hint: "Views do melhor vídeo ÷ normal do canal", count: entering && x !== null ? [x, (n) => `${fmtX(n)}×`] : null }),
       metric("Postagens", card.uploadsLast30d === null ? "—" : `${card.uploadsLast30d} vídeos`, { period: "30 dias", sub: card.ageDays === null ? undefined : `canal com ${Math.round(card.ageDays)} dias`, hint: card.ageSource === "first_video" ? "Idade contada desde o 1º vídeo" : "Idade contada desde a criação do canal" }),
     ),
     h(
@@ -558,9 +714,12 @@ function quickCard(channelId: string, title: string, card: ChannelCard, assessme
       card.nicheName ? h("span", { class: "grm-pill" }, card.nicheName) : null,
       card.subniche ? h("span", { class: "grm-pill" }, card.subniche) : null,
       h("span", { class: "grm-pill" }, faceLabel(card, assessment)),
-      h("span", { class: "grm-qnote" }, `Coleta: ${card.lastRefreshedAt ? new Date(card.lastRefreshedAt).toLocaleString("pt-BR") : "data indisponível"}`),
     ),
   );
+  if (entering) root.querySelectorAll<HTMLElement>(".grm-metric").forEach((m, i) => {
+    m.classList.add("grm-enter");
+    m.style.animationDelay = `${i * 50}ms`;
+  });
   if (state.settings.features.monetization) root.querySelector(".grm-qgrid")?.after(earningsBlock(channelId, earnings));
   return root;
 }
@@ -591,10 +750,15 @@ export async function renderChannelPanel() {
   const pageMatches = fromPage && (!ref || ("id" in ref ? ref.id === fromPage.id : fromPage.vanityUrl?.toLowerCase().endsWith(ref.handle.toLowerCase())));
   const query = pageMatches ? `id=${fromPage.id}` : ref ? ("id" in ref ? `id=${ref.id}` : `handle=${encodeURIComponent(ref.handle)}`) : null;
   if (!query) return;
-  const [res] = await Promise.all([api<ExtChannelResponse>("GET", `/api/ext/channel?${query}`), waitFor("yt-page-header-renderer yt-flexible-actions-view-model, ytd-tabbed-page-header", token)]);
+  const pending = api<ExtChannelResponse>("GET", `/api/ext/channel?${query}`);
+  const header = await waitFor("yt-page-header-renderer yt-flexible-actions-view-model, ytd-tabbed-page-header", token);
   if (token !== state.navToken) return;
   const f = state.settings.features;
   const showQuick = f.channelAnalytics || f.quickChannel;
+  // O cabeçalho chegou antes da resposta: reserva o espaço do cartão com blocos cinza.
+  if (showQuick && header) mountQuick(quickSkeleton());
+  const res = await pending;
+  if (token !== state.navToken) return;
   if (!res.ok) {
     if (showQuick) mountQuick(quickEmpty(state.serverDown ? "Sem conexão com o Garimpo. Confira o status no menu da extensão e atualize a página." : res.error));
     return;
@@ -616,7 +780,7 @@ export async function renderChannelPanel() {
     return;
   }
   if (!tracked || !card) {
-    const btn = h("button", { class: "grm-btn grm-primary", onclick: () => void measure(channelId, () => void renderChannelPanel()) }, icon("pulse", 15), "Medir este canal (≈3 unidades)");
+    const btn = h("button", { class: "grm-btn grm-primary", onclick: () => void measure(channelId, () => void renderChannelPanel(), btn) }, icon("pulse", 15), "Medir este canal (≈3 unidades)");
     if (showQuick) mountQuick(quickEmpty("Canal fora da sua base. Meça para ver views ganhas, inscritos, normal por vídeo e outliers — ou salve como referência sem gastar cota.", btn, similarButton(channelId, title)));
     if (state.settings.autoMeasure) btn.click();
     return;
