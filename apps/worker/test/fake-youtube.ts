@@ -108,7 +108,7 @@ export function fakeYouTube(state: FakeState) {
           .filter((v) => ids.includes(v.id))
           .map((v) => ({
             id: v.id,
-            snippet: { channelId: c.id, title: v.title, publishedAt: v.publishedAt, liveBroadcastContent: "none", tags: ["tag"], defaultAudioLanguage: v.audioLanguage, description: v.description, categoryId: v.categoryId },
+            snippet: { channelId: c.id, channelTitle: c.title, title: v.title, publishedAt: v.publishedAt, liveBroadcastContent: "none", tags: ["tag"], defaultAudioLanguage: v.audioLanguage, description: v.description, categoryId: v.categoryId },
             statistics: { viewCount: String(v.views), likeCount: String(v.likes ?? 0), commentCount: String(v.comments ?? 0) },
             contentDetails: { duration: v.duration },
             paidProductPlacementDetails: v.paidPlacement === undefined ? undefined : { hasPaidProductPlacement: v.paidPlacement },

@@ -96,6 +96,25 @@ export async function sweepYpp(db: Db, rules: Rules, now: Date, opts: { ids?: st
   return results;
 }
 
+/**
+ * Recalcula só quem mudou desde a última varredura (nunca calculado, coletado ou conferido depois), em blocos,
+ * até `deadline`. A varredura completa lê um ano de vídeos da base inteira e não cabe na função da nuvem.
+ */
+export async function sweepPendingYpp(db: Db, rules: Rules, clock: () => Date, opts: { deadline: number; batch?: number }): Promise<{ channels: number; finished: boolean }> {
+  const done = new Set<string>();
+  while (Date.now() < opts.deadline) {
+    const { rows } = await db.query<{ channel_id: string }>(
+      `select c.channel_id from channels c left join channel_ypp y using (channel_id) left join channel_monetization m using (channel_id)
+       where c.status = 'active' and (y.computed_at is null or y.computed_at < c.last_refreshed_at or y.computed_at < m.checked_at)
+       order by y.computed_at asc nulls first, c.channel_id limit $1`, [opts.batch ?? 200]);
+    const ids = rows.map((r) => r.channel_id).filter((id) => !done.has(id));
+    if (!ids.length) return { channels: done.size, finished: true };
+    await sweepYpp(db, rules, clock(), { ids });
+    for (const id of ids) done.add(id);
+  }
+  return { channels: done.size, finished: false };
+}
+
 export interface YppListItem extends YppRecord {
   channelId: string; title: string; handle: string | null; avatarUrl: string | null; nicheName: string | null; country: string | null;
 }

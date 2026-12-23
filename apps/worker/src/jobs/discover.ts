@@ -14,8 +14,10 @@ import {
   markQueryRun,
   markSectionsChecked,
   markSimilarSearched,
+  recentlyRejectedIds,
   type CandidateRow,
   type QueryRow,
+  type RejectionMemory,
   type SimilarSource,
 } from "../db/discovery-repo";
 import type { VideoSearchParams, YouTubeClient } from "../youtube/client";
@@ -43,6 +45,8 @@ export interface DiscoverOptions {
   search?: ChannelSearch;
   /** Nichos recusados mesmo passando nos filtros (só vale com `search`). */
   exclude?: readonly BlockedNiche[];
+  /** Não reavalia quem a mesma rotina recusou há pouco (cada avaliação gasta cerca de 2 unidades). */
+  rejectionMemory?: RejectionMemory;
   pilot?: { day: string; language: string; topic: string };
 }
 
@@ -58,6 +62,8 @@ export interface DiscoverResult {
   known: number;
   rejected: number;
   skipped: number;
+  /** Pulados sem gastar cota: recusados há pouco pela mesma rotina. */
+  recentlyRejected: number;
   unitsUsed: number;
   searchCallsUsed: number;
   quotaExhausted: boolean;
@@ -112,6 +118,13 @@ async function evaluateChannels(
     rows.push({ channel_id: id, channel_title: null, channel_subs: null, channel_created_at: null, ...videoFields(id), decision: "rejected", reason: "canal bloqueado (removido da base a seu pedido)", score: null });
   }
   channelIds = channelIds.filter((id) => !banned.has(id));
+  if (opts.rejectionMemory) {
+    // Não grava de novo: repetir a recusa renovaria o prazo e o canal nunca voltaria a ser avaliado.
+    const refused = await recentlyRejectedIds(db, channelIds, opts.rejectionMemory, now);
+    result.recentlyRejected += refused.size;
+    result.channelsSeen += refused.size;
+    channelIds = channelIds.filter((id) => !refused.has(id));
+  }
   const known = await knownChannelIds(db, channelIds);
   const toEvaluate = opts.search ? channelIds : channelIds.filter((id) => !known.has(id));
   for (const id of opts.search ? [] : known) {
@@ -241,6 +254,7 @@ async function withRun(
     known: 0,
     rejected: 0,
     skipped: 0,
+    recentlyRejected: 0,
     unitsUsed: 0,
     searchCallsUsed: 0,
     quotaExhausted: false,

@@ -2,7 +2,7 @@ import { DEFAULT_RULES } from "@minerador/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openMemoryDb, type Db } from "../src/db/client";
 import { migrate } from "../src/db/migrate";
-import { getYpp, listYpp, sweepYpp } from "../src/jobs/ypp";
+import { getYpp, listYpp, sweepPendingYpp, sweepYpp } from "../src/jobs/ypp";
 
 const NOW = new Date("2026-12-03T12:00:00Z");
 const ago = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
@@ -51,5 +51,19 @@ describe("varredura de monetização", () => {
     await sweepYpp(db, { ...DEFAULT_RULES }, NOW);
     expect((await getYpp(db, "UCaaaaaaaaaaaaaaaaaaaaaa"))?.subs).toBe(500);
     expect(await getYpp(db, "UCcccccccccccccccccccccc")).toBeNull();
+  });
+
+  it("a varredura de pendentes calcula em blocos e só volta a quem foi coletado depois", async () => {
+    const rules = { ...DEFAULT_RULES }, clock = () => NOW, deadline = () => Date.now() + 60_000;
+    expect(await sweepPendingYpp(db, rules, clock, { deadline: deadline(), batch: 1 })).toEqual({ channels: 2, finished: true });
+    expect(await sweepPendingYpp(db, rules, clock, { deadline: deadline() })).toEqual({ channels: 0, finished: true });
+    await db.query("update channels set last_refreshed_at = $1 where channel_id = 'UCbbbbbbbbbbbbbbbbbbbbbb'", [new Date(NOW.getTime() + 1000).toISOString()]);
+    const later = () => new Date(NOW.getTime() + 2000);
+    expect(await sweepPendingYpp(db, rules, later, { deadline: deadline() })).toEqual({ channels: 1, finished: true });
+  });
+
+  it("a varredura de pendentes para no prazo", async () => {
+    expect(await sweepPendingYpp(db, { ...DEFAULT_RULES }, () => NOW, { deadline: Date.now() - 1 })).toEqual({ channels: 0, finished: false });
+    expect(await getYpp(db, "UCaaaaaaaaaaaaaaaaaaaaaa")).toBeNull();
   });
 });

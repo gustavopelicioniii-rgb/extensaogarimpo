@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { matchesRadarPreferences, type RadarPreferences } from "@minerador/core";
+import { ALWAYS_BLOCKED_NICHES, blockedNicheReason, matchesRadarPreferences, type RadarPreferences } from "@minerador/core";
 import { z } from "zod";
 export const RadarPreferencesSchema = z.object({ topic:z.string().trim().max(100), languages:z.array(z.string().regex(/^[a-z]{2,3}$/)).min(1).max(4), format:z.enum(["all","long","shorts"]), maxSubs:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable() });
 import { DAY_MS, type RadarFeed, type RadarSettings, type Rules } from "@minerador/core";
@@ -132,11 +132,13 @@ async function collect(ctx: RefreshContext, limit: number, now: Date, preference
   const since = new Date(now.getTime() - WINDOW_DAYS * DAY_MS);
   const seeds = new Map<string, VideoRow>();
   const groups: string[][] = [];
+  const titles = new Map<string, string>();
   const markets = preferences ? preferences.languages.map(language=>({language,region:({pt:"BR",en:"US",de:"DE",ru:"RU",es:"ES",fr:"FR"} as Record<string,string>)[language] ?? "US"})) : MARKETS;
   for (const { region, language } of markets) {
     const popular = preferences?.topic ? [] : await ctx.yt.popularVideos(region);
     const results = await ctx.yt.searchVideoPage({ q: preferences?.topic ?? "", regionCode: region, relevanceLanguage: language, publishedAfter: since, order: "viewCount" });
     const videos = [...popular, ...await ctx.yt.videosByIds(results.hits.map((hit) => hit.videoId))];
+    for (const { snippet } of videos) if (snippet?.channelId && snippet.channelTitle) titles.set(snippet.channelId, snippet.channelTitle);
     const recent = videos.map((video) => toVideoRow(video, ctx.rules)).filter((row): row is VideoRow =>
       row !== null && (!preferences || preferences.format === "all" || row.is_short === (preferences.format === "shorts")) && row.live_status === null && Date.parse(row.published_at) >= since.getTime()
       && Date.parse(row.published_at) <= now.getTime());
@@ -152,12 +154,19 @@ async function collect(ctx: RefreshContext, limit: number, now: Date, preference
     [since.toISOString(), now.toISOString(), limit, JSON.stringify(preferences?.languages ?? ["pt","en"])]);
   const pool = [...new Set([...candidates, ...tracked.map((row) => row.channel_id)])];
   const known = await channelCardsByIds(ctx.db, pool, ctx.rules);
+  // Emissoras e notícias saem antes de ocupar vaga ou gastar cota; as que o nome não denuncia são
+  // barradas em refreshChannels, com os inscritos e a categoria dos vídeos em mãos.
+  const allowed = pool.filter((id) => !blockedNicheReason({
+    channelTitle: known.get(id)?.title ?? titles.get(id) ?? "",
+    subs: known.get(id)?.subs ?? null,
+    videos: [...seeds.values()].filter((video) => video.channel_id === id),
+  }, ALWAYS_BLOCKED_NICHES));
   const ids = [
-    ...pool.filter((id) => known.get(id)?.isFaceless === true),
-    ...pool.filter((id) => known.get(id)?.isFaceless == null),
+    ...allowed.filter((id) => known.get(id)?.isFaceless === true),
+    ...allowed.filter((id) => known.get(id)?.isFaceless == null),
   ].slice(0, limit);
   const rules: Rules = { ...ctx.rules, maxVideosPerChannel: Math.min(20, ctx.rules.maxVideosPerChannel) };
-  const refreshed = await refreshChannels({ ...ctx, rules, clock: () => now }, ids, { discoveredVia: "radar" });
+  const refreshed = await refreshChannels({ ...ctx, rules, clock: () => now }, ids, { discoveredVia: "radar", requireVideos: true, excludeNiches: ALWAYS_BLOCKED_NICHES });
   if (refreshed.quotaExhausted) throw new QuotaExceededError("Cota insuficiente para concluir a varredura.");
   const cards = await channelCardsByIds(ctx.db, ids, rules);
   const { rows: measured } = await ctx.db.query<{ video_id: string }>(

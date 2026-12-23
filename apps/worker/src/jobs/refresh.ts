@@ -1,5 +1,5 @@
 import { blockedChannelIds } from "../db/blocked-channels";
-import type { Rules } from "@minerador/core";
+import { blockedNicheReason, type BlockedNiche, type Rules } from "@minerador/core";
 import type { Db } from "../db/client";
 import {
   getChannelStates,
@@ -32,6 +32,8 @@ export interface RefreshOptions {
   fullVideoList?: boolean;
   /** Preserve a fila quando a coleta de um canal novo falhar antes de obter seus vídeos. */
   requireVideos?: boolean;
+  /** Nichos que não entram na base (só canais novos e junto com `requireVideos`, que lê os vídeos antes de gravar). */
+  excludeNiches?: readonly BlockedNiche[];
 }
 
 export interface RefreshResult {
@@ -115,12 +117,23 @@ export async function refreshChannels(
 
       const videos = await yt.videosByIds(videoIds);
       const known = new Set(rows.map((r) => r.channel_id));
-      const videoRows = videos
+      let videoRows = videos
         .map((v) => toVideoRow(v, rules))
         .filter((v): v is VideoRow => v !== null && known.has(v.channel_id));
       if (opts.requireVideos) {
         const withVideos = new Set(videoRows.map(video => video.channel_id));
         rows = rows.filter(row => withVideos.has(row.channel_id));
+        if (opts.excludeNiches?.length) {
+          rows = rows.filter((row) => {
+            if (before.has(row.channel_id)) return true;
+            const reason = blockedNicheReason({ channelTitle: row.title, subs: row.subs_hidden ? null : row.subs,
+              videos: videoRows.filter((video) => video.channel_id === row.channel_id) }, opts.excludeNiches!);
+            if (reason) log(`${row.title}: fora da base, ${reason}.`);
+            return !reason;
+          });
+          const kept = new Set(rows.map((row) => row.channel_id));
+          videoRows = videoRows.filter((video) => kept.has(video.channel_id));
+        }
         await upsertChannels(db, rows, now, opts.discoveredVia ?? "manual");
       }
       await upsertVideos(db, videoRows, now, rules.videoSnapshotMaxVideoAgeDays);

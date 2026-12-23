@@ -63,7 +63,7 @@ import {
   type VideoFilter,
 } from "../db/panel-repo";
 import { listNicheRpm, loadChannelEarnings, setNicheRpm } from "../db/earnings-repo";
-import { getYpp, listYpp, sweepYpp } from "../jobs/ypp";
+import { getYpp, listYpp, sweepPendingYpp, sweepYpp } from "../jobs/ypp";
 import { similarThumbs } from "../jobs/thumbs";
 import { getRuleOverrides, getRules, listDueChannels, resetRule, setRule } from "../db/repo";
 import type { Llm } from "../ai/llm";
@@ -205,7 +205,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   /**
-   * Cron diário da base: atualiza os canais vencidos em blocos até ~4 min (limite da função na Vercel),
+   * Cron diário da base: atualiza os canais vencidos em blocos por ~3 min (a função da Vercel para em 5 min),
    * para que cada canal ganhe a foto do dia e as métricas de 7/30 dias fiquem medidas.
    */
   app.get("/api/cron/refresh", async (c) => {
@@ -218,7 +218,7 @@ export function createApp(deps: AppDeps): Hono {
     const youtube = await deps.youtube?.();
     if (!youtube) return c.json({ error: "Chave do YouTube indisponível." }, 503);
     const started = Date.now();
-    const budgetMs = Math.min(Math.max(Number(c.req.query("budgetMs")) || 240_000, 5_000), 270_000);
+    const budgetMs = Math.min(Math.max(Number(c.req.query("budgetMs")) || 180_000, 5_000), 210_000);
     const ids = await listDueChannels(db, clock(), youtube.rules.refreshIntervalHours, 2_000);
     let refreshed = 0, videos = 0, quotaExhausted = false, done = 0;
     for (let i = 0; i < ids.length && Date.now() - started < budgetMs; i += 25) {
@@ -230,8 +230,9 @@ export function createApp(deps: AppDeps): Hono {
       if (r.quotaExhausted) { quotaExhausted = true; break; }
     }
     const alerts = await runAlerts(db, await getRules(db), clock()).catch((error: Error) => ({ error: error.message }));
-    // Com os números do dia atualizados, refaz a varredura de monetização (só leitura da base, sem cota).
-    const monetization = await sweepYpp(db, await getRules(db), clock()).then(r => ({ channels: r.length })).catch((error: Error) => ({ error: error.message }));
+    // Com os números do dia atualizados, recalcula a monetização de quem mudou (sem cota). O que não couber
+    // até 4 min fica para a próxima rodada, começando por quem nunca foi calculado.
+    const monetization = await sweepPendingYpp(db, await getRules(db), clock, { deadline: started + 240_000 }).catch((error: Error) => ({ error: error.message }));
     return c.json({ due: ids.length, attempted: done, refreshed, videos, quotaExhausted, ms: Date.now() - started, alerts, monetization });
   });
 

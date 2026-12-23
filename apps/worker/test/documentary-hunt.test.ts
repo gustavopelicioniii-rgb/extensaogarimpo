@@ -74,6 +74,34 @@ describe("caça diária de documentários", () => {
     expect(rows.map((x) => x.reason)).toEqual(["canal de música (nome do canal)", "canal de react (títulos dos vídeos)"]);
   });
 
+  describe("memória de recusas", () => {
+    const refuse = async (channel: string, language: string, reason: string, daysAgo: number) => {
+      const { rows } = await db.query<{ id: number }>("insert into discovery_runs (kind, source, dry_run, started_at) values ('search', $1, false, $2) returning id",
+        [`${HUNT_SOURCE} · ${language} · outro tema`, iso(daysAgo * D)]);
+      await db.query("insert into discovery_candidates (run_id, channel_id, decision, reason) values ($1, $2, 'rejected', $3)", [rows[0]!.id, channel, reason]);
+    };
+    const hunt = async () => huntDocumentaries(await context(), { maxSearches: 1, classify: false });
+
+    it("não reavalia nem gasta cota com quem foi recusado há pouco no mesmo idioma", async () => {
+      await refuse(id("a"), "en", "0 de 2 vídeos atingiram o mínimo", 3);
+      await refuse(id("o"), "en", "canal com 5000 dias, fora da faixa", 3);
+      const r = await hunt();
+      expect(r).toMatchObject({ added: [], rejected: 0, recentlyRejected: 2 });
+      expect(fake.calls.playlistItems ?? 0).toBe(0);
+    });
+
+    it("reavalia depois de 7 dias ou quando a recusa foi em outro idioma", async () => {
+      await refuse(id("a"), "en", "0 de 2 vídeos atingiram o mínimo", 8);
+      await refuse(id("a"), "it", "idioma de áudio en diferente de it", 1);
+      expect((await hunt()).added).toEqual([id("a")]);
+    });
+
+    it("a recusa por nicho vale para qualquer idioma", async () => {
+      await refuse(id("a"), "it", "canal de música (nome do canal)", 1);
+      expect(await hunt()).toMatchObject({ added: [], recentlyRejected: 1 });
+    });
+  });
+
   it("rodar de novo no mesmo dia continua do próximo termo", async () => {
     await huntDocumentaries(await context(), { maxSearches: 1, classify: false });
     const again = await huntDocumentaries(await context(), { maxSearches: 1, classify: false });

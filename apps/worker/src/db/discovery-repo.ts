@@ -291,6 +291,33 @@ export async function knownChannelIds(db: Db, ids: string[]): Promise<Set<string
   return new Set(rows.map((r) => r.channel_id));
 }
 
+export interface RejectionMemory {
+  /** Por quantos dias a recusa vale. */
+  days: number;
+  /** Início da origem de todas as execuções da mesma rotina (filtros iguais), ex.: "Caça documentários · ". */
+  family: string;
+  /** Início da origem das execuções com o mesmo idioma, ex.: "Caça documentários · pt · ". */
+  scope: string;
+}
+
+/**
+ * Canais recusados há pouco pela mesma rotina. A recusa por idioma ou views só vale para o mesmo idioma;
+ * a recusa por nicho (react, música, filmes, dramas, emissoras) vale para qualquer um.
+ */
+export async function recentlyRejectedIds(db: Db, ids: string[], memory: RejectionMemory, now: Date): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const { rows } = await db.query<{ channel_id: string }>(
+    `select distinct dc.channel_id
+     from discovery_candidates dc join discovery_runs r on r.id = dc.run_id
+     where dc.channel_id in (select jsonb_array_elements_text($1::jsonb))
+       and dc.decision = 'rejected' and not r.dry_run
+       and r.started_at >= $2::timestamptz and starts_with(r.source, $3)
+       and (starts_with(r.source, $4) or dc.reason ~ '^(canal de |emissora |veículo )')`,
+    [json(ids), new Date(now.getTime() - memory.days * 86_400_000).toISOString(), memory.family, memory.scope],
+  );
+  return new Set(rows.map((r) => r.channel_id));
+}
+
 /** Canais da base cujas seções de destaque ainda não foram lidas (ou foram há muito tempo). */
 export async function channelsForRelated(db: Db, olderThan: Date, limit: number): Promise<{ channel_id: string; title: string; niche_id: number | null }[]> {
   const { rows } = await db.query<{ channel_id: string; title: string; niche_id: number | null }>(

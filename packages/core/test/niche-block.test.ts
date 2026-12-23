@@ -57,6 +57,10 @@ describe("emissoras e notícias", () => {
     for (const name of ["CazéTV", "ge tv", "g1", "CNN", "CNN Brasil", "HISTORY", "The Daily Show", "SWR Aktuell", "Rede Globo", "Jovem Pan News", "SBT", "Record TV"])
       expect(blockedNicheReason({ channelTitle: name, videos: vids(3) }, ["tv"]), name).toMatch(/emissora/);
   });
+  it("reconhece a emissora com sufixo numerado (CNN-News18)", () => {
+    for (const name of ["CNN-News18", "News18", "News18 Brasil"]) expect(blockedNicheReason({ channelTitle: name, videos: [] }, ["tv"]), name).toMatch(/emissora/);
+    expect(blockedNicheReason({ channelTitle: "Discovery 18", videos: vids(3) }, ["tv"])).toBeNull();
+  });
   it("recusa canais de notícias pela categoria com nome de notícia ou tamanho de veículo", () => {
     expect(blockedNicheReason({ channelTitle: "A2Z News", videos: vids(10, "25") }, ["tv"])).toMatch(/notícias/);
     expect(blockedNicheReason({ channelTitle: "Aaj Ki Report", videos: vids(10, "25") }, ["tv"])).toMatch(/notícias/);

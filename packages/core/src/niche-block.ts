@@ -108,10 +108,10 @@ const TV_BRANDS = [
   "univision", "televisa", "tv azteca", "rtp", "sic", "tvi", "rai", "zdf", "ard", "swr", "rt", "dw", "euronews", "al jazeera",
   "caz[eé] ?tv", "history", "history channel", "discovery", "discovery channel", "national geographic", "nat geo",
   "the tonight show starring jimmy fallon", "the daily show", "the late show with stephen colbert", "jimmy kimmel live",
-  "late night with seth meyers", "dtv bharat", "aaj tak", "ndtv", "zee news", "abp news",
+  "late night with seth meyers", "news18", "dtv bharat", "aaj tak", "ndtv", "zee news", "abp news",
 ].join("|");
 const TV_NAME = new RegExp(
-  `^(?:${TV_BRANDS})(?:[\\s\\-–·|]+(?:tv|news|sports?|esportes?|brasil|oficial|official|jornalismo|aktuell))*$`,
+  `^(?:${TV_BRANDS})(?:[\\s\\-–·|]+(?:tv|news\\d*|sports?|esportes?|brasil|oficial|official|jornalismo|aktuell))*$`,
   "iu",
 );
 /** Palavra de emissora no meio do nome ("Rede Record", "TV Globo Internacional"). */

@@ -135,12 +135,19 @@ export function toVideoCard(r: Row): VideoCard {
 
 /* ------------------------------------------------------------------ visão geral */
 
+/**
+ * Total de vídeos: na base grande, contar um por um levava 12 s a cada abertura do Resumo. A partir de
+ * 50 mil vale a estimativa que o Postgres mantém na limpeza automática (diferença medida abaixo de 1%).
+ */
+const VIDEO_TOTAL_SQL = `(select case when reltuples >= 50000 then reltuples::bigint else (select count(*) from videos) end
+  from pg_class where oid = 'videos'::regclass)`;
+
 export async function overviewCounts(db: Db) {
   const { rows } = await db.query<Row>(
     `select (select count(*) from channels where status = 'active')::int as channels,
             (select count(*) from channels where status = 'active' and is_faceless)::int as faceless,
             (select count(*) from channels where status = 'gone')::int as gone,
-            (select count(*) from videos)::int as videos,
+            ${VIDEO_TOTAL_SQL}::int as videos,
             (select count(*) from niches)::int as niches,
             (select max(last_refreshed_at) from channels) as last_refresh_at`,
   );

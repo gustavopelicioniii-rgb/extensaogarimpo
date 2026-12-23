@@ -20,6 +20,8 @@ export const HUNT_SEARCH_RESERVE = 5;
 /** Unidades gerais deixadas para a atualização diária da nuvem (6h UTC) e para o uso do painel. */
 export const HUNT_GENERAL_RESERVE = 1500;
 const MAX_NEW_PER_SEARCH = 10;
+/** Quem a caça recusou só é reavaliado depois deste prazo: antes disso, a resposta quase nunca muda. */
+export const HUNT_REJECTION_DAYS = 7;
 /** Termos no plano do dia: com a busca grátis, a caça passa bem das ~90 buscas da cota. */
 const PLAN_SIZE = 400;
 /** Vídeos lidos por busca grátis (a mesma página de 50 da API). */
@@ -56,6 +58,8 @@ export interface HuntResult {
   skippedDone: number;
   added: string[];
   rejected: number;
+  /** Pulados sem gastar cota por terem sido recusados há pouco. */
+  recentlyRejected: number;
   failures: number;
   unitsUsed: number;
   searchCallsUsed: number;
@@ -133,6 +137,7 @@ async function doneToday(db: Db, now: Date, day: string): Promise<Set<string>> {
   return new Set(rows.filter((r) => quotaDay(new Date(r.started_at)) === day).map((r) => r.source));
 }
 
+const rejectionMemory = (scope: string) => ({ days: HUNT_REJECTION_DAYS, family: `${HUNT_SOURCE} · `, scope: `${HUNT_SOURCE} · ${scope} · ` });
 const sourceOf = (q: HuntQuery) => `${HUNT_SOURCE} · ${q.language} · ${q.query}`;
 
 export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions = {}): Promise<HuntResult> {
@@ -142,7 +147,7 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
   const status = await ctx.quota.status();
   const before = ctx.quota.consumed();
   const result: HuntResult = {
-    day: status.day, planned: 0, searches: 0, skippedDone: 0, added: [], rejected: 0, failures: 0,
+    day: status.day, planned: 0, searches: 0, skippedDone: 0, added: [], rejected: 0, recentlyRejected: 0, failures: 0,
     unitsUsed: 0, searchCallsUsed: 0, classified: 0, stoppedBy: "plano concluído", relatedChecked: 0, refreshed: 0,
     freeSearches: 0, freeAdded: 0, freeStoppedBy: "desligada",
   };
@@ -179,10 +184,11 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
           ...(q.seedId ? { excludeChannelId: q.seedId, foundBy: q.seedId } : {}),
           params: { q: q.query, pages: 1, relevanceLanguage: q.language, regionCode: HUNT_REGION[q.language], order: "relevance", publishedAfter: new Date(now.getTime() - 90 * DAY_MS) },
         },
-        { search: huntFilters(q.language, q.query), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE },
+        { search: huntFilters(q.language, q.query), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE, rejectionMemory: rejectionMemory(q.language) },
       );
       result.added.push(...r.added);
       result.rejected += r.rejected;
+      result.recentlyRejected += r.recentlyRejected;
       log(`${tag}: ${r.videosSeen} vídeos, ${r.channelsSeen} canais, ${r.added.length} ${r.added.length === 1 ? "novo" : "novos"} na base.`);
       for (const c of await channelNames(ctx.db, r.added)) log(`  + ${c}`);
       if (r.quotaExhausted) {
@@ -201,7 +207,7 @@ export async function huntDocumentaries(ctx: DiscoverContext, opts: HuntOptions 
   }
 
   const afterSearches = ctx.quota.consumed();
-  log(`Buscas encerradas (${result.stoppedBy}): ${result.searches} termos, ${result.added.length} canais novos, ${result.rejected} fora dos filtros, ${(afterSearches.general - before.general).toLocaleString("pt-BR")} unidades e ${afterSearches.search - before.search} buscas gastas.`);
+  log(`Buscas encerradas (${result.stoppedBy}): ${result.searches} termos, ${result.added.length} canais novos, ${result.rejected} fora dos filtros, ${result.recentlyRejected} pulados por recusa recente, ${(afterSearches.general - before.general).toLocaleString("pt-BR")} unidades e ${afterSearches.search - before.search} buscas gastas.`);
 
   // Etapa 1b: os termos que a cota de buscas não alcançou seguem pela busca grátis (yt-dlp). A API só confere
   // os vídeos e canais achados (~2 unidades por canal), até a reserva da cota geral.
@@ -258,11 +264,12 @@ async function freeSearchPhase(ctx: DiscoverContext, queue: HuntQuery[], opts: H
           params: { q: q.query, pages: 1, relevanceLanguage: q.language, regionCode: HUNT_REGION[q.language], order: "relevance", publishedAfter: new Date(now.getTime() - 90 * DAY_MS) },
           freeSearch: { run, max: FREE_SEARCH_RESULTS },
         },
-        { search: huntFilters(q.language, q.query), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE },
+        { search: huntFilters(q.language, q.query), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE, rejectionMemory: rejectionMemory(q.language) },
       );
       failuresInRow = 0;
       result.added.push(...r.added);
       result.rejected += r.rejected;
+      result.recentlyRejected += r.recentlyRejected;
       log(`${tag}: ${r.videosSeen} vídeos, ${r.channelsSeen} canais, ${r.added.length} ${r.added.length === 1 ? "novo" : "novos"} na base.`);
       for (const c of await channelNames(ctx.db, r.added)) log(`  + ${c}`);
       if (r.quotaExhausted) {
@@ -307,10 +314,11 @@ async function phaseTwo(ctx: DiscoverContext, now: Date, result: HuntResult, log
     );
     if (!rows.length) break;
     try {
-      const r = await discoverRelatedFrom(ctx, rows, { search: huntFilters("", ""), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE }, `${HUNT_SOURCE} · destacados · ${rows.length} canais`);
+      const r = await discoverRelatedFrom(ctx, rows, { search: huntFilters("", ""), maxNew: MAX_NEW_PER_SEARCH, exclude: HUNT_EXCLUDE, rejectionMemory: rejectionMemory("destacados") }, `${HUNT_SOURCE} · destacados · ${rows.length} canais`);
       result.relatedChecked += rows.length;
       result.added.push(...r.added);
       result.rejected += r.rejected;
+      result.recentlyRejected += r.recentlyRejected;
       log(`Destacados por ${rows.length} documentários: ${r.channelsSeen} canais, ${r.added.length} ${r.added.length === 1 ? "novo" : "novos"} na base.`);
       for (const c of await channelNames(ctx.db, r.added)) log(`  + ${c}`);
       if (r.quotaExhausted) return;
