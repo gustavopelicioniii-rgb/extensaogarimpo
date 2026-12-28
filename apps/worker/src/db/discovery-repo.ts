@@ -1,7 +1,7 @@
 import type { Db } from "./client";
 import { catalogNiche, NICHE_CATALOG } from "@minerador/core";
 
-const json = (value: unknown) => JSON.stringify(value);
+import { json } from "./json";
 
 /* ------------------------------------------------------------------ nichos */
 

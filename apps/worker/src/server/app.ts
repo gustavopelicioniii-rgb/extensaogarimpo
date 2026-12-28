@@ -65,11 +65,11 @@ import {
 import { listNicheRpm, loadChannelEarnings, setNicheRpm } from "../db/earnings-repo";
 import { getYpp, listYpp, sweepPendingYpp, sweepYpp } from "../jobs/ypp";
 import { similarThumbs } from "../jobs/thumbs";
-import { getRuleOverrides, getRules, listDueChannels, resetRule, setRule } from "../db/repo";
+import { getRuleOverrides, getRules, resetRule, setRule } from "../db/repo";
+import { scheduledRefresh } from "../jobs/scheduled-refresh";
 import type { Llm } from "../ai/llm";
 import { configuredAi } from "../ai/context";
 import { interpretSearch } from "../jobs/search-intent";
-import { refreshChannels } from "../jobs/refresh";
 import { deliveryChannels, deliveryConfig, listAlerts, markAlertsSeen, runAlerts, sendTestAlert } from "../jobs/alerts";
 import { findSimilarChannels } from "../jobs/similar";
 import { QuotaManager } from "../youtube/quota";
@@ -219,21 +219,12 @@ export function createApp(deps: AppDeps): Hono {
     if (!youtube) return c.json({ error: "Chave do YouTube indisponível." }, 503);
     const started = Date.now();
     const budgetMs = Math.min(Math.max(Number(c.req.query("budgetMs")) || 180_000, 5_000), 210_000);
-    const ids = await listDueChannels(db, clock(), youtube.rules.refreshIntervalHours, 2_000);
-    let refreshed = 0, videos = 0, quotaExhausted = false, done = 0;
-    for (let i = 0; i < ids.length && Date.now() - started < budgetMs; i += 25) {
-      const chunk = ids.slice(i, i + 25);
-      const r = await refreshChannels({ ...youtube, clock }, chunk);
-      refreshed += r.refreshed;
-      videos += r.videos;
-      done += chunk.length;
-      if (r.quotaExhausted) { quotaExhausted = true; break; }
-    }
+    const collected = await scheduledRefresh({ ...youtube, clock }, started + budgetMs);
     const alerts = await runAlerts(db, await getRules(db), clock()).catch((error: Error) => ({ error: error.message }));
     // Com os números do dia atualizados, recalcula a monetização de quem mudou (sem cota). O que não couber
     // até 4 min fica para a próxima rodada, começando por quem nunca foi calculado.
     const monetization = await sweepPendingYpp(db, await getRules(db), clock, { deadline: started + 240_000 }).catch((error: Error) => ({ error: error.message }));
-    return c.json({ due: ids.length, attempted: done, refreshed, videos, quotaExhausted, ms: Date.now() - started, alerts, monetization });
+    return c.json({ ...collected, ms: Date.now() - started, alerts, monetization });
   });
 
   app.use("*", async (c, next) => {

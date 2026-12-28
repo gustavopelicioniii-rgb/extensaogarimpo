@@ -12,7 +12,7 @@ import type { Db } from "./client";
 
 // Escritas em lote usam um único parâmetro JSON + jsonb_to_recordset: 1 comando por lote,
 // atômico, e sem depender de como cada driver serializa arrays.
-const json = (value: unknown) => JSON.stringify(value);
+import { json } from "./json";
 
 /* ------------------------------------------------------------------ regras */
 
@@ -146,17 +146,18 @@ export async function getRecentVideoIds(db: Db, channelId: string, limit: number
 
 /**
  * Canais vencidos: nunca atualizados, ou cujo último refresh + intervalo próprio
- * (fila de prioridade, ver refreshIntervalFor) já passou. Os mais atrasados primeiro.
+ * (fila de prioridade, ver refreshIntervalFor) já passou. Vem primeiro quem mais estourou o próprio intervalo
+ * (atraso relativo): com a fila maior que a cota, quem se destaca continua sendo lido com mais frequência.
  */
 export async function listDueChannels(db: Db, now: Date, defaultIntervalHours: number, limit: number): Promise<string[]> {
   const { rows } = await db.query<{ channel_id: string }>(
     `select channel_id from (
        select channel_id, max_outlier_30d,
-              last_refreshed_at + make_interval(secs => coalesce(refresh_interval_hours, $2) * 3600) as due_at
+              extract(epoch from $1::timestamptz - last_refreshed_at) / (greatest(coalesce(refresh_interval_hours, $2), 1) * 3600) as lateness
        from channels where status = 'active'
      ) c
-     where due_at is null or due_at <= $1::timestamptz
-     order by due_at asc nulls first, max_outlier_30d desc nulls last
+     where lateness is null or lateness >= 1
+     order by lateness desc nulls first, max_outlier_30d desc nulls last
      limit $3`,
     [now.toISOString(), defaultIntervalHours, limit],
   );
@@ -192,21 +193,30 @@ export interface VideoRow {
   comments: number | null;
 }
 
+/** O vídeo ganha uma medição nesta coleta? (só os recentes e com views visíveis) */
+export function takesSnapshot(row: VideoRow, at: Date, maxVideoAgeDays: number): boolean {
+  return row.views !== null && new Date(row.published_at).getTime() >= at.getTime() - maxVideoAgeDays * 86_400_000;
+}
+
 export async function upsertVideos(
   db: Db,
   rows: VideoRow[],
   refreshedAt: Date,
   snapshotMaxVideoAgeDays: number,
+  /** Métricas já calculadas destes vídeos: vão na mesma gravação, para não regravar cada linha (e seus índices) depois. */
+  metrics?: ReadonlyMap<string, VideoMetricsRow>,
 ): Promise<void> {
   if (!rows.length) return;
+  const withMetrics = metrics !== undefined && rows.every((r) => metrics.has(r.video_id));
   await db.query(
     `insert into videos (video_id, channel_id, title, description, published_at, duration_sec, is_short,
                          live_status, thumb_url, tags, category_id, default_audio_language, paid_product_placement,
-                         views, likes, comments, last_refreshed_at)
+                         views, likes, comments, last_refreshed_at${withMetrics ? ", outlier, vph, vph_lifetime, metrics_updated_at" : ""})
      select x.video_id, x.channel_id, x.title, x.description, x.published_at, x.duration_sec, x.is_short,
             x.live_status, x.thumb_url, coalesce(x.tags, '[]'::jsonb), x.category_id, x.default_audio_language, x.paid_product_placement,
-            x.views, x.likes, x.comments, $2::timestamptz
+            x.views, x.likes, x.comments, $2::timestamptz${withMetrics ? ", x.outlier, x.vph, x.vph_lifetime, $2::timestamptz" : ""}
      from jsonb_to_recordset($1::jsonb) as x(
+       outlier double precision, vph double precision, vph_lifetime double precision,
        video_id text, channel_id text, title text, description text, published_at timestamptz,
        duration_sec integer, is_short boolean, live_status text, thumb_url text, tags jsonb,
        category_id text, default_audio_language text, paid_product_placement boolean, views bigint, likes bigint, comments bigint)
@@ -217,13 +227,13 @@ export async function upsertVideos(
        default_audio_language = excluded.default_audio_language,
        paid_product_placement = coalesce(excluded.paid_product_placement, videos.paid_product_placement),
        views = excluded.views,
-       likes = excluded.likes, comments = excluded.comments, last_refreshed_at = excluded.last_refreshed_at`,
-    [json(rows), refreshedAt.toISOString()],
+       likes = excluded.likes, comments = excluded.comments, last_refreshed_at = excluded.last_refreshed_at${withMetrics
+         ? ", outlier = excluded.outlier, vph = excluded.vph, vph_lifetime = excluded.vph_lifetime, metrics_updated_at = excluded.metrics_updated_at" : ""}`,
+    [json(withMetrics ? rows.map((r) => ({ ...r, ...metrics.get(r.video_id)! })) : rows), refreshedAt.toISOString()],
   );
 
-  const minPublished = refreshedAt.getTime() - snapshotMaxVideoAgeDays * 86_400_000;
   const snaps = rows
-    .filter((r) => r.views !== null && new Date(r.published_at).getTime() >= minPublished)
+    .filter((r) => takesSnapshot(r, refreshedAt, snapshotMaxVideoAgeDays))
     .map((r) => ({ video_id: r.video_id, views: r.views, likes: r.likes, comments: r.comments }));
   if (!snaps.length) return;
   await db.query(
@@ -254,64 +264,81 @@ export interface ChannelMetricsSource {
   channelSnapshots: ChannelSnapshot[];
 }
 
-export async function loadChannelMetricsSource(
+/** Dados para as métricas de vários canais, lidos em conjunto. Canal fora da base não aparece no resultado. */
+export async function loadChannelMetricsSources(
   db: Db,
-  channelId: string,
+  channelIds: readonly string[],
   now: Date,
   vphLookbackHours: number,
-): Promise<ChannelMetricsSource | null> {
-  const ch = await db.query<{ video_count: number | null; created_at_yt: Date | null }>(
-    "select video_count, created_at_yt from channels where channel_id = $1",
-    [channelId],
+): Promise<Map<string, ChannelMetricsSource>> {
+  const sources = new Map<string, ChannelMetricsSource>();
+  if (!channelIds.length) return sources;
+  const ids = json(channelIds);
+  const ch = await db.query<{ channel_id: string; video_count: number | null; created_at_yt: Date | null }>(
+    "select channel_id, video_count, created_at_yt from channels where channel_id in (select jsonb_array_elements_text($1::jsonb))",
+    [ids],
   );
-  const channel = ch.rows[0];
-  if (!channel) return null;
+  for (const c of ch.rows) {
+    sources.set(c.channel_id, {
+      videoCount: c.video_count === null ? null : Number(c.video_count),
+      createdAt: c.created_at_yt ? new Date(c.created_at_yt) : null,
+      videos: [], videoSnapshots: new Map(), channelSnapshots: [],
+    });
+  }
 
   const vids = await db.query<{
+    channel_id: string;
     video_id: string;
     published_at: Date;
     views: number | null;
     duration_sec: number | null;
     live_status: string | null;
-  }>("select video_id, published_at, views, duration_sec, live_status from videos where channel_id = $1", [channelId]);
-
-  const snapSince = new Date(now.getTime() - (vphLookbackHours + 1) * 3_600_000);
-  const vs = await db.query<{ video_id: string; taken_at: Date; views: number | null }>(
-    `select s.video_id, s.taken_at, s.views from video_snapshots s
-     join videos v on v.video_id = s.video_id
-     where v.channel_id = $1 and s.taken_at >= $2::timestamptz and s.views is not null`,
-    [channelId, snapSince.toISOString()],
-  );
-  const videoSnapshots = new Map<string, ViewSnapshot[]>();
-  for (const s of vs.rows) {
-    const list = videoSnapshots.get(s.video_id) ?? [];
-    list.push({ takenAt: new Date(s.taken_at), views: Number(s.views) });
-    videoSnapshots.set(s.video_id, list);
-  }
-
-  const cs = await db.query<{ taken_at: Date; subs: number | null; total_views: number | null }>(
-    `select taken_at, subs, total_views from channel_snapshots
-     where channel_id = $1 and taken_at >= $2::timestamptz order by taken_at`,
-    [channelId, new Date(now.getTime() - 32 * 86_400_000).toISOString()],
-  );
-
-  return {
-    videoCount: channel.video_count === null ? null : Number(channel.video_count),
-    createdAt: channel.created_at_yt ? new Date(channel.created_at_yt) : null,
-    videos: vids.rows.map((v) => ({
+  }>(`select v.channel_id, v.video_id, v.published_at, v.views, v.duration_sec, v.live_status
+        from jsonb_array_elements_text($1::jsonb) as i(id) join videos v on v.channel_id = i.id`, [ids]);
+  for (const v of vids.rows) {
+    sources.get(v.channel_id)?.videos.push({
       videoId: v.video_id,
       publishedAt: new Date(v.published_at),
       views: v.views === null ? null : Number(v.views),
       durationSec: v.duration_sec,
       liveStatus: v.live_status,
-    })),
-    videoSnapshots,
-    channelSnapshots: cs.rows.map((s) => ({
+    });
+  }
+
+  const snapSince = new Date(now.getTime() - (vphLookbackHours + 1) * 3_600_000);
+  const vs = await db.query<{ channel_id: string; video_id: string; taken_at: Date; views: number | null }>(
+    `select v.channel_id, s.video_id, s.taken_at, s.views
+     from jsonb_array_elements_text($1::jsonb) as i(id)
+     join videos v on v.channel_id = i.id
+     join video_snapshots s on s.video_id = v.video_id
+     where s.taken_at >= $2::timestamptz and s.views is not null`,
+    [ids, snapSince.toISOString()],
+  );
+  for (const s of vs.rows) {
+    const source = sources.get(s.channel_id);
+    if (source) addSnapshot(source, s.video_id, { takenAt: new Date(s.taken_at), views: Number(s.views) });
+  }
+
+  const cs = await db.query<{ channel_id: string; taken_at: Date; subs: number | null; total_views: number | null }>(
+    `select channel_id, taken_at, subs, total_views from channel_snapshots
+     where channel_id in (select jsonb_array_elements_text($1::jsonb)) and taken_at >= $2::timestamptz order by taken_at`,
+    [ids, new Date(now.getTime() - 32 * 86_400_000).toISOString()],
+  );
+
+  for (const s of cs.rows) {
+    sources.get(s.channel_id)?.channelSnapshots.push({
       takenAt: new Date(s.taken_at),
       subs: s.subs === null ? null : Number(s.subs),
       totalViews: s.total_views === null ? null : Number(s.total_views),
-    })),
-  };
+    });
+  }
+  return sources;
+}
+
+export function addSnapshot(source: ChannelMetricsSource, videoId: string, snapshot: ViewSnapshot): void {
+  const list = source.videoSnapshots.get(videoId);
+  if (list) list.push(snapshot);
+  else source.videoSnapshots.set(videoId, [snapshot]);
 }
 
 export interface VideoMetricsRow {
@@ -336,7 +363,12 @@ export async function saveMetrics(
               vph_lifetime = x.vph_lifetime, metrics_updated_at = $2::timestamptz
        from jsonb_to_recordset($1::jsonb) as x(video_id text, is_short boolean, outlier double precision,
                                                vph double precision, vph_lifetime double precision)
-       where v.video_id = x.video_id`,
+       where v.video_id = x.video_id
+         -- Regravar uma linha mexe em todos os índices: só entra quem mudou (a média desde a publicação, a partir de 1%).
+         and (v.metrics_updated_at is null or v.is_short is distinct from x.is_short
+              or v.outlier is distinct from x.outlier or v.vph is distinct from x.vph
+              or (v.vph_lifetime is null) <> (x.vph_lifetime is null)
+              or abs(v.vph_lifetime - x.vph_lifetime) > 0.01 * abs(v.vph_lifetime))`,
       [json(videos), at.toISOString()],
     );
   }

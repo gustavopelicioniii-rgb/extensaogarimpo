@@ -3,7 +3,7 @@ import type { Db } from "./client";
 import { audioMetadataAssessment, recordChannelAssessments, saveManualAssessment,
   type AssessmentEvidence, type AudioMetadataVideo } from "./assessment-repo";
 
-const json = (value: unknown) => JSON.stringify(value);
+import { json } from "./json";
 
 /* ------------------------------------------------------------------ uso e custo */
 

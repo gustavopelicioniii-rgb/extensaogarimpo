@@ -9,13 +9,16 @@ import {
   markVideosListed,
   pruneVideoSnapshots,
   upsertChannels,
-  upsertVideos,
   type VideoRow,
 } from "../db/repo";
 import { BATCH_SIZE, chunk, type YouTubeClient } from "../youtube/client";
 import { toChannelRow, toVideoRow } from "../youtube/mappers";
 import { QuotaExceededError } from "../youtube/quota";
-import { recalcChannel } from "./recalc";
+import { mapLimit } from "../parallel";
+import { saveCollected } from "./recalc";
+
+/** Leituras simultâneas no YouTube. */
+const PARALLEL_READS = 8;
 
 export interface RefreshContext {
   db: Db;
@@ -32,6 +35,8 @@ export interface RefreshOptions {
   fullVideoList?: boolean;
   /** Preserve a fila quando a coleta de um canal novo falhar antes de obter seus vídeos. */
   requireVideos?: boolean;
+  /** Não apaga medições antigas no fim: quem chama em vários blocos limpa uma vez só. */
+  skipPrune?: boolean;
   /** Nichos que não entram na base (só canais novos e junto com `requireVideos`, que lê os vídeos antes de gravar). */
   excludeNiches?: readonly BlockedNiche[];
 }
@@ -91,10 +96,9 @@ export async function refreshChannels(
       if (!opts.requireVideos) await upsertChannels(db, rows, now, opts.discoveredVia ?? "manual");
 
       // Decide de onde vêm os IDs de vídeo de cada canal.
-      const videoIds: string[] = [];
       const listed: string[] = [];
       const recheckMs = rules.playlistRecheckDays * 86_400_000;
-      for (const row of rows) {
+      const videoIds = (await mapLimit(rows, PARALLEL_READS, async (row): Promise<string[]> => {
         const prev = before.get(row.channel_id);
         const expected = Math.min(row.video_count ?? 0, rules.maxVideosPerChannel);
         const unchanged =
@@ -107,15 +111,18 @@ export async function refreshChannels(
           now.getTime() - new Date(prev.videos_listed_at).getTime() < recheckMs;
 
         if (unchanged) {
-          videoIds.push(...(await getRecentVideoIds(db, row.channel_id, rules.maxVideosPerChannel)));
           result.playlistsSkipped++;
-        } else if (row.uploads_playlist_id && (row.video_count ?? 1) > 0) {
-          videoIds.push(...(await yt.playlistVideoIds(row.uploads_playlist_id, rules.maxVideosPerChannel)));
-          listed.push(row.channel_id);
+          return getRecentVideoIds(db, row.channel_id, rules.maxVideosPerChannel);
         }
-      }
+        if (row.uploads_playlist_id && (row.video_count ?? 1) > 0) {
+          const ids = await yt.playlistVideoIds(row.uploads_playlist_id, rules.maxVideosPerChannel);
+          listed.push(row.channel_id);
+          return ids;
+        }
+        return [];
+      })).flat();
 
-      const videos = await yt.videosByIds(videoIds);
+      const videos = (await mapLimit(chunk([...new Set(videoIds)]), PARALLEL_READS, (part) => yt.videosByIds(part))).flat();
       const known = new Set(rows.map((r) => r.channel_id));
       let videoRows = videos
         .map((v) => toVideoRow(v, rules))
@@ -136,10 +143,8 @@ export async function refreshChannels(
         }
         await upsertChannels(db, rows, now, opts.discoveredVia ?? "manual");
       }
-      await upsertVideos(db, videoRows, now, rules.videoSnapshotMaxVideoAgeDays);
+      await saveCollected(db, rows.map((r) => r.channel_id), videoRows, rules, now);
       await markVideosListed(db, listed, now);
-
-      for (const row of rows) await recalcChannel(db, row.channel_id, rules, now);
       await markRefreshed(db, rows.map((r) => r.channel_id), now);
       result.refreshed += rows.length;
       result.videos += videoRows.length;
@@ -151,7 +156,11 @@ export async function refreshChannels(
     log(`Parado por cota: ${error.message}`);
   }
 
-  const retention = new Date(clock().getTime() - rules.videoSnapshotRetentionDays * 86_400_000);
-  await pruneVideoSnapshots(db, retention);
+  if (!opts.skipPrune) await pruneOldSnapshots(db, rules, clock());
   return result;
+}
+
+/** Apaga as medições de vídeo fora do prazo de retenção. */
+export async function pruneOldSnapshots(db: Db, rules: Rules, now: Date): Promise<void> {
+  await pruneVideoSnapshots(db, new Date(now.getTime() - rules.videoSnapshotRetentionDays * 86_400_000));
 }

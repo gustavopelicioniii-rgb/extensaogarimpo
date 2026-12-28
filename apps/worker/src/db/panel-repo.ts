@@ -158,8 +158,29 @@ export async function overviewCounts(db: Db) {
   };
 }
 
-/** TOP do dia: candidatos dos últimos 30 dias, pontuados por topScore; canais "com rosto" ficam de fora. */
+/** Janelas do TOP, em dias: a seguinte só completa o que faltou na anterior. */
+const TOP_WINDOWS = [3, 7, 30];
+
+/**
+ * TOP do dia: os destaques publicados nos últimos 3 dias, um por canal, completados com mais antigos só se faltar.
+ * A janela curta é o que faz a lista girar: a nota de todos cai no mesmo ritmo, então numa janela longa a ordem congela.
+ */
 export async function topOfDay(db: Db, now: Date, limit: number): Promise<VideoCard[]> {
+  const picked: VideoCard[] = [];
+  const channels = new Set<string>();
+  for (const days of TOP_WINDOWS) {
+    for (const card of await topCandidates(db, now, days)) {
+      if (picked.length >= limit) return picked;
+      if (channels.has(card.channelId)) continue;
+      channels.add(card.channelId);
+      picked.push(card);
+    }
+  }
+  return picked;
+}
+
+/** Candidatos de uma janela, pontuados por topScore; canais "com rosto" ficam de fora. */
+async function topCandidates(db: Db, now: Date, days: number): Promise<VideoCard[]> {
   // Escolhe os 300 pelo índice enxuto (videos_pub_slim_idx) e só abre a linha inteira dos escolhidos.
   const { rows } = await db.query<Row>(
     `with picked as materialized (
@@ -169,15 +190,14 @@ export async function topOfDay(db: Db, now: Date, limit: number): Promise<VideoC
        order by v.outlier desc limit 300)
      ${VIDEO_SELECT} where v.video_id in (select video_id from picked)
      order by v.outlier desc`,
-    [new Date(now.getTime() - 30 * 86_400_000).toISOString()],
+    [new Date(now.getTime() - days * 86_400_000).toISOString()],
   );
   return rows
     .map((r) => {
       const card = toVideoCard(r);
       return { ...card, score: topScore(card.outlier ?? 0, new Date(card.publishedAt), card.subs, now) };
     })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .sort((a, b) => b.score - a.score);
 }
 
 /* ------------------------------------------------------------------ vídeos */
