@@ -1,6 +1,6 @@
 import type { ChannelCard } from "@minerador/core";
 import { useEffect, useState } from "react";
-import { PageHead, useMeta } from "../App";
+import { useMeta } from "../App";
 import { ChannelTable, Empty, ErrorBox, Loading, useTasks } from "../components";
 import { fmt, qs, useApi, useQueryState, type Route } from "../lib";
 import { LANGUAGES } from "../nx/seeds";
@@ -36,16 +36,6 @@ export function ChannelsPage({ route }: { route: Route }) {
 
   return (
     <div>
-      <PageHead
-        eyebrow="Base de canais"
-        title="Canais"
-        lede="Compare os canais da sua base e encontre os que estão crescendo."
-        actions={
-          <a className="btn" href={`/api/channels.csv${qs(params)}`} download>
-            Exportar CSV
-          </a>
-        }
-      />
       <div className="filters">
         <select className="select" value={f.get("sort")} onChange={(e) => f.set({ sort: e.target.value })} aria-label="Ordenar canais">
           {[["outlier", "Maior outlier"], ["growth", "Crescimento"], ["subs", "Inscritos"], ["age", "Mais novos"], ["added", "Adicionados"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -100,7 +90,7 @@ export function ChannelsPage({ route }: { route: Route }) {
         </div></details>
       </div>
       {error && <ErrorBox error={error} />}
-      {loading && !data && <Loading />}
+      {loading && !data && <Loading kind="rows" n={8} />}
       {data && data.items.length === 0 && (
         <Empty title="Nenhum canal com esses filtros">
           <p>
@@ -110,9 +100,10 @@ export function ChannelsPage({ route }: { route: Route }) {
       )}
       {data && data.items.length > 0 && (
         <>
-          <p className="muted" style={{ marginTop: 0 }}>
-            {fmt(data.items.length)} canais{data.items.length >= 300 ? " (mostrando os 300 primeiros)" : ""}
-          </p>
+          <div className="nx-results">
+            <p className="nx-results-count"><b className="num">{fmt(data.items.length)}</b> {data.items.length === 1 ? "canal" : "canais"}{data.items.length >= 300 ? " (os 300 primeiros)" : ""}</p>
+            <a className="btn sm" href={`/api/channels.csv${qs(params)}`} download>Exportar CSV</a>
+          </div>
           <ChannelTable items={data.items} />
         </>
       )}

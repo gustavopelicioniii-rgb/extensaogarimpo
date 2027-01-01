@@ -1,50 +1,66 @@
-import { titleToQuery, type RadarFeed, type RadarSettings } from "@minerador/core";
+import { titleToQuery, type RadarFeed, type RadarSettings, type VideoCard } from "@minerador/core";
 import { DEFAULT_RADAR_PREFERENCES, recommendationReasons } from "@minerador/core";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMeta } from "./App";
-import { Avatar, Empty, ErrorBox, Loading, useTasks, VideoTile } from "./components";
-import { api, fmtC, fmtDateTime, href, useApi } from "./lib";
+import { Avatar, Empty, ErrorBox, Loading, useTasks, VideoGrid, VideoTile } from "./components";
+import { Icon } from "./Icon";
+import { api, fmt, fmtC, fmtDateTime, href, qs, useApi } from "./lib";
 
-export function Radar({ compact = false }: { compact?: boolean }) {
-  const [choice,setFormat]=useState<string|null>(null);
+/** Uma linha que diz por que o radar está vazio, com o caminho para mudar. */
+export function RadarNotice({ data, children }: { data: RadarFeed; children?: ReactNode }) {
+  const topic = data.settings.preferences?.topic?.trim();
+  return <p className="nx-notice" role="note">
+    <Icon name="info" />
+    <span>
+      {data.running ? "Varredura em andamento." : !data.completedAt ? "O radar ainda não fez a primeira varredura." : <>
+        O radar {topic ? <>segue só o tema <b>{topic}</b> e</> : null} não trouxe nada na varredura de {fmtDateTime(data.completedAt)}.</>}
+      {" "}{children}
+    </span>
+    <a href={href("/configuracoes", { secao: "radar" })}>{topic ? "Mudar o tema" : "Configurar"}</a>
+  </p>;
+}
+
+/** Em alta: o que o radar achou para modelar. Sem achados, os outliers da semana na base. */
+export function Radar({ lead }: { lead?: ReactNode }) {
+  const [choice, setFormat] = useState<string | null>(null);
   const { version } = useTasks();
   const { data, error, reload } = useApi<RadarFeed>(`/api/radar?v=${version}`);
-  const format=choice??(data?.settings.preferences?.format==="shorts"?"shorts":"long");
+  const format = choice ?? (data?.settings.preferences?.format === "shorts" ? "shorts" : "long");
+  const found = data?.videos.filter((v) => v.isShort === (format === "shorts")) ?? [];
+  const base = useApi<{ items: VideoCard[]; total: number }>(data && !found.length
+    ? `/api/videos${qs({ days: 7, sort: "outlier", shorts: format === "shorts" ? "only" : "exclude", minOutlier: 2, limit: 24, v: version })}` : null);
   useEffect(() => {
     const timer = setInterval(reload, data?.running ? 5000 : 60_000);
     return () => clearInterval(timer);
   }, [data?.running, reload]);
-  return <section className="section panel pad radar" id="radar" aria-labelledby="radar-heading">
-    <div className="section-head">
-      <div>
-        <h2 id="radar-heading">Recomendações para modelagem</h2>
-        {data?.completedAt && <p className="muted">{data.scanned} canais analisados · {fmtDateTime(data.completedAt)}</p>}
-      </div>
-      <a className="btn" href={compact ? href("/videos", { aba: "radar" }) : href("/configuracoes", { secao: "alertas" })}>
-        {compact ? "Ver recomendações" : "Configurar varredura"}
-      </a>
+  return <section className="radar" id="radar" aria-label="Vídeos para modelar">
+    <div className="vbar">
+      {lead}
+      <div className="seg" role="group" aria-label="Formato">{([["long", "Vídeos longos"], ["shorts", "Shorts"]] as const).map(([id, label]) => <button key={id} className={format === id ? "on" : ""} aria-pressed={format === id} onClick={() => setFormat(id)}>{label}</button>)}</div>
+      {found.length > 0 && data?.completedAt && <p className="nx-results-count">{fmt(data.scanned)} canais analisados · {fmtDateTime(data.completedAt)}</p>}
     </div>
-    {error ? <ErrorBox error={error} /> : !data ? <Loading h={100} /> : <>
-      {data.running && <p role="status">Varredura em andamento…</p>}
-      {data.error && !compact && <ErrorBox error={data.error} />}
-      <div className="seg" role="group" aria-label="Formato das recomendações">{([["long","Vídeos longos"],["shorts","Shorts"]] as const).map(([id,label])=><button key={id} className={format===id?"on":""} aria-pressed={format===id} onClick={()=>setFormat(id)}>{label}</button>)}</div>
-      {!data.videos.some(v=>v.isShort===(format==="shorts"))&&<p>Nenhuma referência neste formato. Troque a aba ou ajuste seu radar.</p>}
-      {data.videos.length ? <>
-        {!compact && <p className="muted">Referências da última coleta, filtradas pelas preferências salvas. A separação entre longos e Shorts é estimada pela duração.</p>}
-        <div className="grid radar-videos">{data.videos.filter(v=>v.isShort===(format==="shorts")).slice(0, compact ? 5 : undefined).map((video) => <div key={video.videoId}>
-          <VideoTile v={video} showPace /><details className="recommendation-reasons"><summary>Por que este vídeo?</summary><ul>{recommendationReasons(video).map(reason=><li key={reason}>{reason}</li>)}</ul></details>
-          <span className="pill">{video.isFaceless === true ? "Sem rosto" : "Formato a verificar"}</span>
-          {!compact && <a className="radar-model" href={href("/moldes", { video: video.videoId })}>Modelar título</a>}
+    {error ? <ErrorBox error={error} /> : !data ? <Loading kind="videos" n={8} /> : <>
+      {data.error && <ErrorBox error={data.error} />}
+      {found.length ? <>
+        <div className="vt-grid">{found.map((video) => <div key={video.videoId} className="radar-item">
+          <VideoTile v={video} showPace />
+          <details className="recommendation-reasons"><summary>Por que este vídeo?</summary><ul>{recommendationReasons(video).map((reason) => <li key={reason}>{reason}</li>)}</ul></details>
         </div>)}</div>
-        {!compact && <div className="section">
-          <h3>Canais para estudar</h3>
-          <div className="radar-channels">{data.channels.filter(({video})=>video.isShort===(format==="shorts")).map(({ channel, video }) => <article className="panel pad" key={channel.channelId}>
+        <div className="section">
+          <h2 className="nx-h2">Canais para estudar</h2>
+          <div className="radar-channels">{data.channels.filter(({ video }) => video.isShort === (format === "shorts")).map(({ channel, video }) => <article className="panel pad" key={channel.channelId}>
             <a className="chan" href={href(`/canal/${channel.channelId}`)}><Avatar src={channel.avatarUrl} /><strong>{channel.title}</strong></a>
             <p className="muted">{channel.subs === null ? "Inscritos indisponíveis" : `${fmtC(channel.subs)} inscritos`}</p>
             <a href={href("/descoberta", { q: titleToQuery(video.title) || video.title.slice(0, 200) })}>Buscar canais parecidos</a>
           </article>)}</div>
-        </div>}
-      </> : <Empty title={data.completedAt ? "Nenhuma referência encontrada nesta varredura" : "Aguardando a primeira varredura"} />}
+        </div>
+      </> : <>
+        <RadarNotice data={data}>Abaixo, os outliers dos últimos 7 dias da sua base.</RadarNotice>
+        {base.error ? <ErrorBox error={base.error} /> : !base.data ? <Loading kind="videos" n={8} /> : base.data.items.length ? <>
+          <VideoGrid items={base.data.items} showPace />
+          {base.data.total > base.data.items.length && <p className="nx-more"><a className="nx-btn" href={href("/videos", { aba: "base", days: 7, shorts: format === "shorts" ? "only" : null, minOutlier: 2 })}>Ver os {fmt(base.data.total)} vídeos</a></p>}
+        </> : <Empty title="Nenhum outlier nos últimos 7 dias"><p>Atualize a base ou amplie o período em Todos da base.</p></Empty>}
+      </>}
     </>}
   </section>;
 }

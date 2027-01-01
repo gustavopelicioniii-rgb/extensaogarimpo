@@ -88,7 +88,7 @@ function Page() {
       <VideosPage
         key={p}
         route={route}
-        preset={{ saved: true, eyebrow: "A minha base", title: "Meus outliers", lede: "Os vídeos que mais passaram do normal nos canais que você salvou nas pastas." }}
+        preset={{ saved: true }}
       />
     );
   if (p === "/sem-rosto")
@@ -96,7 +96,7 @@ function Page() {
       <VideosPage
         key={p}
         route={route}
-        preset={{ faceless: true, eyebrow: "Caçar", title: "Outliers sem rosto", lede: "Vídeos de canais sem rosto que passaram muito do normal do próprio canal." }}
+        preset={{ faceless: true }}
       />
     );
   if (p === "/nichos") return <NichesPage />;
@@ -139,12 +139,13 @@ export function App() {
   );
 }
 
-export function PageHead({ eyebrow, title, lede, actions }: { eyebrow: string; title: ReactNode; lede?: ReactNode; actions?: ReactNode }) {
+/** Topo do conteúdo. O nome da tela já vem da seção: título só quando ele acrescenta algo (nome da pasta, texto buscado). */
+export function PageHead({ eyebrow, title, lede, actions }: { eyebrow?: string; title?: ReactNode; lede?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="page-head">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
-        <h1>{title}</h1>
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+        {title && <h1>{title}</h1>}
         {lede && <p className="lede">{lede}</p>}
       </div>
       {actions && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{actions}</div>}

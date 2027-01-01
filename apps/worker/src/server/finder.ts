@@ -162,6 +162,28 @@ export async function finderNiches(db: Db, since: Date | null, limit: number): P
   }));
 }
 
+/** Capas dos decks: a melhor de cada um dos 3 canais que mais estouraram no nicho. Uma consulta para a tela toda (uma por cartão travava o banco). */
+export async function nicheCovers(db: Db, addedSince: Date | null, publishedSince: Date): Promise<Record<number, string[]>> {
+  const covers: Record<number, string[]> = {};
+  const { rows } = await db.query<{ niche_id: number; thumb_url: string }>(
+    `with ranked as (
+       select c.channel_id, c.niche_id, c.max_outlier_30d,
+              row_number() over (partition by c.niche_id order by c.max_outlier_30d desc nulls last, c.channel_id) as pos
+       from channels c
+       where c.status = 'active' and c.niche_id is not null and ($1::timestamptz is null or c.added_at >= $1::timestamptz)
+     )
+     select r.niche_id, best.thumb_url from ranked r cross join lateral (
+       select v.thumb_url from videos v
+       where v.channel_id = r.channel_id and not v.is_short and v.thumb_url is not null and v.published_at >= $2::timestamptz
+       order by v.outlier desc nulls last, v.video_id limit 1
+     ) best
+     where r.pos <= 3 order by r.niche_id, r.pos`,
+    [addedSince?.toISOString() ?? null, publishedSince.toISOString()],
+  );
+  for (const r of rows) (covers[Number(r.niche_id)] ??= []).push(r.thumb_url);
+  return covers;
+}
+
 export function registerFinderRoutes(app: Hono, deps: { db: Db; clock: () => Date }) {
   const { db, clock } = deps;
   const rowsOf = async (ids: string[]) => {
@@ -237,6 +259,11 @@ export function registerFinderRoutes(app: Hono, deps: { db: Db; clock: () => Dat
   app.get("/api/finder/niches", async (c) => {
     const { since } = periodSince(c.req.query("period"));
     return c.json({ items: await finderNiches(db, since, int(c, "limit", 60, 200)) });
+  });
+
+  app.get("/api/finder/niche-covers", async (c) => {
+    const { since } = periodSince(c.req.query("period"));
+    return c.json({ covers: await nicheCovers(db, since, new Date(clock().getTime() - 365 * DAY)) });
   });
 
   app.get("/api/finder/channels/:id/videos", async (c) => {

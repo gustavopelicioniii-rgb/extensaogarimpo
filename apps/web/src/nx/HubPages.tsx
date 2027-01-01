@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ErrorBox, hideBroken } from "../components";
 import { Icon } from "../Icon";
 import { api, href, useApi } from "../lib";
-import { Banner, fmtShort, NxHead, Switch } from "./ui";
+import { Banner, fmtShort, Switch } from "./ui";
 
 /* ------------------------------------------------------------ extensão: visão geral */
 
@@ -121,7 +121,6 @@ export function ThumbTester() {
   const grid = [...others.slice(0, 4), mine, ...others.slice(4)];
   return (
     <>
-      <NxHead title="Testador de Miniaturas e Títulos" sub="Veja sua capa e seu título no meio dos vídeos em alta da sua base, como numa página inicial do YouTube." />
       <div className="nx-card nx-card-pad" style={{ display: "grid", gap: 12, marginBottom: 18 }}>
         <div className="nx-fields" style={{ gap: "0 18px" }}>
           <label className="nx-field"><span>Título</span><input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -167,7 +166,6 @@ const FREE_TOOLS = [
 export function FreeTools() {
   return (
     <>
-      <NxHead title="Ferramentas gratuitas" sub="Tudo aqui usa só a sua base ou o seu computador: não gasta cota da API do YouTube. Análise e comparação de canais ficam em Canais." />
       <div className="nx-grid-3">
         {FREE_TOOLS.map((t) => (
           <a key={t.path} className="nx-product" href={href(t.path)} style={{ gridTemplateRows: "auto 1fr auto", color: "var(--nx-fg)" }}>

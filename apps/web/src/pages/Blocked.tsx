@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { PageHead } from "../App";
 import { ErrorBox, Loading } from "../components";
 import { api, useApi } from "../lib";
 
@@ -30,11 +29,6 @@ export function BlockedPage() {
   };
   return (
     <div>
-      <PageHead
-        eyebrow="Minha base"
-        title="Canais bloqueados"
-        lede="Canais que você tirou da base. Nenhuma descoberta traz eles de volta. Emissoras de TV e canais de notícias também são recusados automaticamente, mesmo sem estar nesta lista."
-      />
       {(error || failure) && <ErrorBox error={error || failure} />}
       {!data && !error && <Loading />}
       {data && !data.items.length && <div className="panel pad section"><h2>Nenhum canal bloqueado</h2><p>Para bloquear, use o comando <code>npm run worker -- block UC… --reason "motivo"</code>.</p></div>}

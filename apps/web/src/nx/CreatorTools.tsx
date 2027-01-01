@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { findDisclosures, formatTimestamp, readTimestamp, suggestAdBreaks } from "@minerador/core";
 import { href, type Route } from "../lib";
-import { NxHead } from "./ui";
 import { compressThumbnail } from "./thumb-compress";
 import { moneyCents, readStudioReport } from "./studio-report";
 import "./creator-tools.css";
@@ -24,7 +23,6 @@ export function CreatorTools({route}: {route: Route}) {
   const current = SECTIONS.find(([id]) => id === page) ?? SECTIONS[0];
   const videos = /^[\w-]{11}$/.test(route.params.get("video") ?? "") ? route.params.get("video")! : "";
   return <>
-    <NxHead title={current[1]} />
     <nav className="creator-tabs" aria-label="Ferramentas da extensão">
       {SECTIONS.map(([id, title]) => <a key={id} className="nx-btn sm" aria-current={current[0] === id ? "page" : undefined} href={href("/extensao/recursos", {f:id,video:videos})}>{title}</a>)}
     </nav>

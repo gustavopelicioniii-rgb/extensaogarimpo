@@ -1,36 +1,13 @@
 import { opportunity, type VideoCard } from "@minerador/core";
 import { useEffect, useRef } from "react";
-import { Assay, Avatar } from "../components";
+import { Avatar, VideoTile } from "../components";
 import { SaveButton } from "../Bookmarks";
 import { Icon } from "../Icon";
 import { fmtC, fmtAgo, fmtDur, href, ytVideo, fmt } from "../lib";
 
-export function ResultCard({video:v,onOpen,mode="video",selected,onSelect}:{selected?:boolean;onSelect?:(v:VideoCard)=>void;video:VideoCard;onOpen:(v:VideoCard)=>void;mode?:"video"|"short"|"thumb"}){
- const pace=v.vph??v.vphLifetime;
- return <article className={`research-card research-card-${mode}`}>
-  {onSelect&&<label className="research-pick"><input type="checkbox" aria-label={`Selecionar vídeo ${v.title}`} checked={!!selected} onChange={()=>onSelect(v)}/></label>}
-  <button className="research-cover" onClick={()=>onOpen(v)} aria-label={`Ver detalhes: ${v.title}`}>
-   {v.thumbUrl?<img src={v.thumbUrl} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span className="research-no-cover"><Icon name="image"/>Sem miniatura</span>}
-   <span className="research-duration">{fmtDur(v.durationSec)}</span>
-  </button>
-  <div className="research-card-content">
-   <div className="research-card-signals"><Assay value={v.outlier}/>{pace!=null&&<span className="research-pace" title={v.vph==null?"Média por hora desde a publicação":"Ritmo medido entre coletas"}>{fmtC(pace)} views/h{v.vph==null?" · média":""}</span>}
-   <details className="research-card-menu"><summary aria-label={`Ações: ${v.title}`}><span aria-hidden="true">⋯</span></summary><div>
-    <button onClick={()=>onOpen(v)}><Icon name="play"/>Detalhes do vídeo</button>
-    <a href={href("/moldes",{video:v.videoId,titulo:v.title})}><Icon name="file"/>Modelar título</a>
-    <a href={href("/thumbs",{video:v.videoId})}><Icon name="image"/>Modelar miniatura</a>
-    <a href={href("/referencias",{video:v.videoId})}><Icon name="search"/>Encontrar referências por texto</a>
-    <a href={href("/descoberta",{aba:"miniaturas",q:v.nicheName||v.title.split(" ").slice(0,4).join(" ")})}><Icon name="image"/>Encontrar miniaturas do tema</a>
-    <a href={ytVideo(v.videoId)} target="_blank" rel="noreferrer"><Icon name="arrow"/>Abrir no YouTube</a>
-    <SaveButton kind="video" id={v.videoId} data={{title:v.title,channelId:v.channelId,channelTitle:v.channelTitle,thumbUrl:v.thumbUrl,views:v.views,durationSec:v.durationSec,publishedAt:v.publishedAt,vph:v.vph,vphLifetime:v.vphLifetime,outlier:v.outlier}}/>
-    <SaveButton kind="channel" id={v.channelId} data={{title:v.channelTitle}}/>
-   </div></details></div>
-   <button className="research-title" onClick={()=>onOpen(v)}>{v.title}</button>
-   <a className="research-channel-line" href={href("/analise",{q:v.channelId})}>{v.channelTitle}{v.subs!=null&&` · ${fmtC(v.subs)} inscritos`}</a>
-   <div className="research-card-meta">{fmtC(v.views)} visualizações · {fmtAgo(v.publishedAt)}</div>
-   <details className="research-why"><summary>{opportunity(v).label} · por quê?</summary><ul>{opportunity(v).reasons.map(reason=><li key={reason}>{reason}</li>)}</ul></details>
-  </div>
- </article>;
+/** O cartão da pesquisa é o mesmo do painel, abrindo os detalhes sem sair da tela. */
+export function ResultCard({video,...rest}:{selected?:boolean;onSelect?:(v:VideoCard)=>void;video:VideoCard;onOpen:(v:VideoCard)=>void;mode?:"video"|"short"|"thumb"}){
+ return <VideoTile v={video} showPace {...rest}/>;
 }
 
 export function VideoDetails({video:v,onClose}:{video:VideoCard;onClose:()=>void}){
@@ -42,7 +19,7 @@ export function VideoDetails({video:v,onClose}:{video:VideoCard;onClose:()=>void
    <div className="research-detail-top"><iframe title={`Prévia: ${v.title}`} src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.videoId)}`} allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>
     <dl className="research-detail-metrics"><div><dt>Outlier</dt><dd>{v.outlier==null?"Não calculado":`${fmtC(v.outlier)}×`}</dd></div><div><dt>Visualizações</dt><dd>{fmt(v.views)}</dd></div><div><dt>{v.vph==null?"Views/h · média histórica":"Views/h · ritmo medido"}</dt><dd>{fmtC(metric)}</dd></div><div><dt>Duração</dt><dd>{fmtDur(v.durationSec)}</dd></div></dl>
    </div>
-   <details className="research-why"><summary>Por que estudar esta referência?</summary><ul>{opportunity(v).reasons.map(reason=><li key={reason}>{reason}</li>)}</ul><p>A ordenação combina ritmo, idade, amostra e data da coleta. Não prevê viralização ou receita.</p></details>
+   <details className="research-why"><summary>{opportunity(v).label} · por que estudar esta referência?</summary><ul>{opportunity(v).reasons.map(reason=><li key={reason}>{reason}</li>)}</ul><p>A ordenação combina ritmo, idade, amostra e data da coleta. Não prevê viralização ou receita.</p></details>
    <p className="research-data-note">Última coleta: {v.collectedAt?new Date(v.collectedAt).toLocaleString("pt-BR"):"data indisponível"}.</p><h3>{v.title}</h3><p className="muted">{fmt(v.views)} visualizações · {fmtAgo(v.publishedAt)}</p>
    <a className="chan" href={href("/analise",{q:v.channelId})}><Avatar src={v.channelAvatarUrl}/><strong>{v.channelTitle}</strong><span className="muted">{v.subs==null?"Inscritos não disponíveis":`${fmtC(v.subs)} inscritos`}</span></a>
    <div className="research-save-row"><SaveButton kind="video" id={v.videoId} data={{title:v.title,channelId:v.channelId,channelTitle:v.channelTitle,thumbUrl:v.thumbUrl,views:v.views,durationSec:v.durationSec,publishedAt:v.publishedAt,vph:v.vph,vphLifetime:v.vphLifetime,outlier:v.outlier}}/><SaveButton kind="channel" id={v.channelId} data={{title:v.channelTitle}}/></div>

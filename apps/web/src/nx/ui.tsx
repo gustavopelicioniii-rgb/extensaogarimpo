@@ -1,7 +1,7 @@
 import type { ChannelRowApi, VideoCard } from "@minerador/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { useBookmarks } from "../Bookmarks";
-import { hideBroken } from "../components";
+import { hideBroken, Loading } from "../components";
 import { Icon, type IconName } from "../Icon";
 import { api, fmt, fmtAgo, fmtDur, href, useApi, ytChannel, ytVideo } from "../lib";
 import { ageLabel } from "./channel-list";
@@ -36,11 +36,12 @@ export function Meter({ value }: { value: number | null }) {
 
 /* ------------------------------------------------------------ peças */
 
-export function NxHead({ title, sub, actions }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
+/** Topo do conteúdo. Dentro de uma seção, só leva título quando ele diz algo que a aba não diz. */
+export function NxHead({ title, sub, actions }: { title?: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="nx-page-head">
       <div>
-        <h1 className="nx-h1">{title}</h1>
+        {title && <h1 className="nx-h1">{title}</h1>}
         {sub && <p className="nx-sub-line">{sub}</p>}
       </div>
       {actions && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{actions}</div>}
@@ -278,7 +279,7 @@ export function ChannelCard({ row, picked, onSeen, seen, badge, onDismiss }: { r
               { value: ageLabel(row.ageDays), label: "postando", title: row.ageSource === "first_video" ? "Desde o 1º vídeo" : "Desde a criação do canal" },
               { value: fmtShort(avg), label: "média por vídeo" },
               ...(row.pace === null || row.pace === undefined ? [] : [{ value: fmtShort(row.pace), label: "views/dia", title: "Ritmo do canal: views totais ÷ dias de vida" }]),
-              ...(row.maxOutlier30d === null ? [] : [{ value: <>{fmtTimes(row.maxOutlier30d)} <Meter value={row.maxOutlier30d} /></>, label: "valor atípico", title: "Maior outlier dos últimos 30 dias" }]),
+              ...(row.maxOutlier30d === null ? [] : [{ value: <>{fmtTimes(row.maxOutlier30d)} <Meter value={row.maxOutlier30d} /></>, label: "outlier", title: "Maior outlier dos últimos 30 dias: quantas vezes o vídeo passou do normal do canal" }]),
             ]}
           />
         </div>
@@ -329,5 +330,5 @@ export function ChannelCard({ row, picked, onSeen, seen, badge, onDismiss }: { r
 }
 
 export function Skeletons({ n = 3 }: { n?: number }) {
-  return <>{Array.from({ length: n }, (_, i) => <div key={i} className="nx-skeleton" aria-hidden="true" />)}</>;
+  return <Loading kind="channels" n={n} />;
 }

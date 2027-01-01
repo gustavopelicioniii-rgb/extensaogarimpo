@@ -1,10 +1,9 @@
 import type { ChannelRowApi, SavedResponse, VideoCard } from "@minerador/core";
 import { useState } from "react";
 import { useMeta } from "../App";
-import { Empty, ErrorBox, hideBroken } from "../components";
+import { Empty, ErrorBox, hideBroken, Loading } from "../components";
 import { Icon } from "../Icon";
 import { fmt, href, useApi } from "../lib";
-import { readPreferences } from "../preferences";
 import { Banner, ChannelCard, fmtShort, fmtTimes, Meter, NxHead, Skeletons, VideoThumb } from "./ui";
 
 interface FinderNiche {
@@ -51,7 +50,6 @@ export function NicheOverview() {
   const [term, setTerm] = useState("");
   const { data, error, loading, reload } = useApi<FinderOverview>(`/api/finder/overview?outliers=${outliers}&niches=${niches === "90d" ? "tudo" : niches}`, { recoverOnReturn: true });
   const { data: top, error: topError, reload: reloadTop } = useApi<{ items: VideoCard[] }>("/api/videos?days=30&sort=outlier&limit=10&faceless=1", { recoverOnReturn: true });
-  const name = readPreferences().name.trim().split(/\s+/)[0];
   return (
     <>
       <Banner
@@ -81,8 +79,7 @@ export function NicheOverview() {
       </form>
 
       <NxHead
-        title={`Bem-vindo(a)${name ? ` ${name}` : ""}!`}
-        sub={data ? <>Total de canais analisados: <b className="num">{fmt(data.totalChannels)}</b>{data.added24h ? <span className="nx-pill-up">+ {fmt(data.added24h)}</span> : null}</> : loading ? "Carregando…" : undefined}
+        sub={data ? <>Canais analisados: <b className="num">{fmt(data.totalChannels)}</b>{data.added24h ? <span className="nx-pill-up">+ {fmt(data.added24h)}</span> : null}</> : loading ? "Carregando…" : undefined}
       />
       {error && <ErrorBox error={error} onRetry={reload} />}
 
@@ -119,8 +116,8 @@ export function NicheOverview() {
                 <img className="nx-thumb-sq" src={n.lead?.avatarUrl ?? ""} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} />
                 <div className="nx-list-main"><b>{n.name}</b><small>{n.channels} {n.channels === 1 ? "canal" : "canais"}{n.lead ? ` · ${n.lead.title}` : ""}</small></div>
                 <div className="nx-mini-stats">
-                  <span>Visualizações médias</span><b>{fmtShort(n.avgViews)}</b><span>Vídeos</span><b>{fmt(n.videos)}</b>
-                  <span>Dias desde o início</span><b>{fmt(n.avgAgeDays)}</b><span>Atípico</span><b>{fmtTimes(n.maxOutlier)}</b>
+                  <span>Média por vídeo</span><b>{fmtShort(n.avgViews)}</b><span>Vídeos</span><b>{fmt(n.videos)}</b>
+                  <span>Dias de canal</span><b>{fmt(n.avgAgeDays)}</b><span>Outlier</span><b>{fmtTimes(n.maxOutlier)}</b>
                 </div>
               </a>
             ))}
@@ -146,12 +143,10 @@ export function NicheOverview() {
 
 /* ------------------------------------------------------------ niche decks */
 
-function DeckCovers({ niche }: { niche: FinderNiche }) {
-  const { data } = useApi<{ items: VideoCard[] }>(`/api/videos?niche=${niche.id}&days=365&sort=outlier&limit=3&shorts=include`);
-  const covers = data?.items.filter((v) => v.thumbUrl) ?? [];
+function DeckCovers({ niche, covers }: { niche: FinderNiche; covers?: string[] }) {
   return (
     <div className="nx-deck-covers">
-      {covers.map((v) => <img key={v.videoId} src={v.thumbUrl!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} />)}
+      {covers?.map((src) => <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} />)}
       {niche.maxOutlier !== null && <span className="nx-badge">{fmtTimes(niche.maxOutlier)}</span>}
     </div>
   );
@@ -160,21 +155,21 @@ function DeckCovers({ niche }: { niche: FinderNiche }) {
 export function NicheDecks() {
   const [period, setPeriod] = useState<Period | "tudo">("tudo");
   const { data, error } = useApi<{ items: FinderNiche[] }>(`/api/finder/niches?period=${period}&limit=60`);
+  const { data: covers } = useApi<{ covers: Record<number, string[]> }>(`/api/finder/niche-covers?period=${period}`);
   return (
     <>
-      <NxHead title="Niche Decks" sub="Cada nicho da sua base em um cartão: capas que mais renderam, canal líder e números do grupo." />
       <div className="nx-seg" style={{ marginBottom: 16 }} role="group" aria-label="Período">
         {(["tudo", "90d", "30d", "7d"] as const).map((p) => (
           <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}>{p === "tudo" ? "Toda a base" : `Entraram em ${p.replace("d", " dias")}`}</button>
         ))}
       </div>
       {error && <ErrorBox error={error} />}
-      {!data && !error && <Skeletons />}
+      {!data && !error && <Loading kind="videos" n={8} />}
       {data && !data.items.length && <Empty title="Nenhum nicho ainda">Classifique os canais (Configurações → IA) ou defina o nicho na Análise de Canal.</Empty>}
       <div className="nx-grid-4">
         {data?.items.map((n) => (
           <article key={n.id} className="nx-deck">
-            <DeckCovers niche={n} />
+            <DeckCovers niche={n} covers={covers?.covers[n.id]} />
             <div className="nx-deck-body">
               <div className="nx-deck-who">
                 {n.lead?.avatarUrl && <img src={n.lead.avatarUrl} alt="" referrerPolicy="no-referrer" onError={hideBroken} />}
@@ -191,7 +186,7 @@ export function NicheDecks() {
               <div><span>Inscritos do líder</span><b>{fmtShort(n.lead?.subs)}</b></div>
             </div>
             <div className="nx-deck-foot">
-              <a href={href("/videos", { niche: n.id })}>Pré-visualizar vídeos <Icon name="eye" /></a>
+              <a href={href("/videos", { niche: n.id })}><Icon name="eye" /> Ver vídeos</a>
               <a href={href("/nicho/canais/longo", { niche: n.id })}>Ver nicho <Icon name="arrow" /></a>
             </div>
           </article>
@@ -210,8 +205,7 @@ export function ChannelTracker() {
   return (
     <>
       <NxHead
-        title="Rastreador de Canal"
-        sub="Os canais que você acompanha, com as métricas da última coleta e os vídeos em destaque."
+        sub={data ? `${fmt(data.rows.length)} ${data.rows.length === 1 ? "canal acompanhado" : "canais acompanhados"}` : undefined}
         actions={<a className="nx-btn" href={href("/pastas")}><Icon name="folder" /> Organizar pastas</a>}
       />
       <div className="nx-seg" style={{ marginBottom: 16, flexWrap: "wrap" }} role="group" aria-label="Pasta">

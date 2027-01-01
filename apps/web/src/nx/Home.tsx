@@ -1,9 +1,10 @@
-import type { AddedDay, Overview, VideoCard } from "@minerador/core";
+import type { AddedDay, Overview } from "@minerador/core";
 import { useMeta } from "../App";
-import { Avatar, ErrorBox, hideBroken, MonetizationPill, useTasks } from "../components";
-import { Icon } from "../Icon";
-import { ago, fmt, fmtDur, fmtDateTime, href, useApi, ytVideo } from "../lib";
+import { Avatar, ErrorBox, Loading, MonetizationPill, useTasks, VideoGrid } from "../components";
+import { Icon, type IconName } from "../Icon";
+import { ago, fmt, fmtDateTime, href, useApi } from "../lib";
 import { readPreferences } from "../preferences";
+import { GlobalSearch } from "./Shell";
 import { fmtShort, fmtTimes } from "./ui";
 
 interface AlertItem { id: number; kind: "outlier" | "weekly"; title: string; body: string; url: string | null; createdAt: string; seenAt: string | null }
@@ -21,21 +22,16 @@ function greeting(now = new Date()): string {
   return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 }
 
-function OutlierTile({ v }: { v: VideoCard }) {
-  return (
-    <a className="nx-home-video" href={ytVideo(v.videoId)} target="_blank" rel="noreferrer">
-      <div className="nx-home-cover">
-        {v.thumbUrl && <img src={v.thumbUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} />}
-        {v.outlier != null && <span className={outlierBadgeClass(v.outlier)}>{fmtTimes(v.outlier)}</span>}
-        {v.durationSec ? <span className="nx-home-dur">{fmtDur(v.durationSec)}</span> : null}
-      </div>
-      <b>{v.title}</b>
-      <small>{v.channelTitle} · <strong>{fmtShort(v.views)}</strong> views · {ago(v.publishedAt)}</small>
-    </a>
-  );
-}
+/** Atalhos logo abaixo da busca. */
+const QUICK_LINKS: { label: string; icon: IconName; path: string; params?: Record<string, string> }[] = [
+  { label: "Outliers da semana", icon: "trend", path: "/videos", params: { aba: "base", days: "7" } },
+  { label: "Canais em alta", icon: "bolt", path: "/nicho/canais/longo", params: { preset: "em-alta" } },
+  { label: "Canais sem rosto", icon: "eyeOff", path: "/nicho/canais/longo", params: { preset: "sem-rosto" } },
+  { label: "Nichos", icon: "target", path: "/nichos" },
+  { label: "Relatório do dia", icon: "calendar", path: "/hoje" },
+];
 
-/** Início: o que mudou na base, outliers do dia, canais novos e alertas. */
+/** Início: busca no centro, outliers logo abaixo, depois o que mudou na base. */
 export function Home() {
   const { meta } = useMeta();
   const { version } = useTasks();
@@ -51,19 +47,23 @@ export function Home() {
   const usedPct = quota && quota.limit ? Math.min(100, Math.round((quota.used / quota.limit) * 100)) : 0;
   return (
     <div className="nx-home">
-      <header className="nx-home-head">
-        <div>
-          <h1 className="nx-section-title">{greeting()}{name ? `, ${name}` : ""}</h1>
-          <p className="nx-sub-line">O que mudou na sua base{data?.lastRefreshAt ? ` · última atualização ${ago(data.lastRefreshAt)}` : ""}.</p>
-        </div>
-        <div className="nx-home-actions">
-          <a className="nx-btn ghost" href={href("/hoje")}><Icon name="calendar" /> Relatório do dia</a>
-          <a className="nx-btn" href={href("/analise")}><Icon name="plus" /> Analisar canal</a>
-          <a className="nx-btn primary" href={href("/descoberta", { aba: "canais" })}><Icon name="search" /> Descobrir canais</a>
-        </div>
+      <header className="nx-hero">
+        <h1 className="nx-section-title">{greeting()}{name ? `, ${name}` : ""}</h1>
+        <p className="nx-sub-line">O que você quer garimpar hoje?</p>
+        <GlobalSearch hero />
+        <nav className="nx-hero-links" aria-label="Atalhos">
+          {QUICK_LINKS.map((l) => <a key={l.label} className="nx-chip" href={href(l.path, l.params)}><Icon name={l.icon} /> {l.label}</a>)}
+        </nav>
       </header>
 
       {overview.error && <ErrorBox error={overview.error} onRetry={overview.reload} />}
+
+      <section>
+        <div className="nx-home-sec"><h2 className="nx-h2">Outliers de hoje{" "}{data?.lastRefreshAt ? <small>atualizado {ago(data.lastRefreshAt)}</small> : null}</h2><a className="nx-link" href={href("/videos", { aba: "base" })}>Ver todos <Icon name="arrow" /></a></div>
+        {!data && !overview.error ? <Loading kind="videos" n={8} />
+          : data?.top.length ? <VideoGrid items={data.top.slice(0, 8)} />
+          : data && <p className="nx-note">Rode uma atualização da base para ver os destaques do dia.</p>}
+      </section>
 
       <div className="nx-kpis">
         <a className="nx-kpi" href={href("/entraram", { days: 1 })} title="Ver os canais que entraram na base">
@@ -91,15 +91,6 @@ export function Home() {
           <span>{alerts.data?.items[0] ? `último ${ago(alerts.data.items[0].createdAt)}` : "nenhum ainda"}</span>
         </a>
       </div>
-
-      <section>
-        <div className="nx-home-sec"><h2 className="nx-h2">Outliers de hoje</h2><a className="nx-link" href={href("/videos")}>Ver todos em Descobrir <Icon name="arrow" /></a></div>
-        {data && !data.top.length ? (
-          <p className="nx-note">Rode uma atualização da base para ver os destaques do dia.</p>
-        ) : (
-          <div className="nx-home-videos">{(data?.top ?? []).slice(0, 4).map((v) => <OutlierTile key={v.videoId} v={v} />)}</div>
-        )}
-      </section>
 
       {today.length > 0 && (
         <section>

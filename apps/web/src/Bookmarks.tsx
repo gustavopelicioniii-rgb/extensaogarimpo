@@ -2,7 +2,6 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { api, href, useApi } from "./lib";
 import { BookmarkMetrics, type BookmarkMetricData } from "./BookmarkMetrics";
 import { Icon } from "./Icon";
-import { PageHead } from "./App";
 type Data = BookmarkMetricData & { title: string; collection?: string; channelId?: string; channelTitle?: string; thumbUrl?: string | null };
 type Bookmark = { kind: "video" | "channel"; id: string; data: Data };
 const Context = createContext<{items:Bookmark[];loading:boolean;error:string|null;reload:()=>void}>({items:[],loading:true,error:null,reload:()=>{}});
@@ -11,16 +10,17 @@ export function BookmarksProvider({children}:{children:ReactNode}) {
  return <Context.Provider value={{items:data?.items??[],loading:!data&&!error,error,reload}}>{children}</Context.Provider>;
 }
 export const useBookmarks = () => useContext(Context);
-export function SaveButton({kind,id,data}:Bookmark) {
+export function SaveButton({kind,id,data,icon}:Bookmark&{icon?:boolean}) {
  const state=useContext(Context), exists=state.items.some(item=>item.kind===kind&&item.id===id);
  const [busy,setBusy]=useState(false), [error,setError]=useState("");
- return <span className="bookmark-action"><button type="button" className={`btn sm${exists?" bookmark-saved":""}`} disabled={busy||state.loading} aria-pressed={exists} onClick={async()=>{
+ const label=busy?"Salvando…":exists?(kind==="video"?"Vídeo salvo":"Canal salvo"):(kind==="video"?"Salvar vídeo":"Salvar canal");
+ return <span className="bookmark-action"><button type="button" className={icon?"vt-icon":`btn sm${exists?" bookmark-saved":""}`} aria-label={icon?label:undefined} title={icon?label:undefined} disabled={busy||state.loading} aria-pressed={exists} onClick={async()=>{
  setBusy(true);setError("");try{await api(`/api/bookmarks/${kind}/${encodeURIComponent(id)}`,{method:exists?"DELETE":"PUT",...(exists?{}:{body:data})});state.reload();}catch(e){setError((e as Error).message);}finally{setBusy(false);}
- }}><Icon name="bookmark"/>{busy?"Salvando…":exists?(kind==="video"?"Vídeo salvo":"Canal salvo"):(kind==="video"?"Salvar vídeo":"Salvar canal")}</button>{(error||state.error)&&<small role="alert">{error||state.error}</small>}</span>;
+ }}><Icon name="bookmark"/>{!icon&&label}</button>{(error||state.error)&&<small role="alert">{error||state.error}</small>}</span>;
 }
 export function BookmarksPage() {
  const {items,loading,error,reload}=useContext(Context);const [filter,setFilter]=useState("all");const [collection,setCollection]=useState("");const [failure,setFailure]=useState("");const visible=items.filter(item=>(filter==="all"||item.kind===filter)&&(!collection||item.data.collection===collection));
- return <div><PageHead eyebrow="Minha base · Salvos" title="Favoritos" lede="Vídeos e canais guardados para explorar e modelar depois."/>
+ return <div>
  <div className="seg" role="group" aria-label="Tipo de favorito">{([["all","Todos"],["video","Vídeos"],["channel","Canais"]] as const).map(([id,label])=><button key={id} className={filter===id?"on":""} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</button>)}</div>
  <label className="collection-filter">Coleção<select className="select" value={collection} onChange={e=>setCollection(e.target.value)}><option value="">Todas as coleções</option>{[...new Set(items.map(i=>i.data.collection).filter(Boolean))].map(name=><option key={name} value={name}>{name}</option>)}</select></label>
 {(error||failure)&&<p role="alert">{error||failure}</p>}{loading&&<p role="status">Carregando favoritos…</p>}{!loading&&!error&&!visible.length&&<div className="panel pad section"><h2>Nenhum favorito ainda</h2><p>Use Salvar vídeo ou Salvar canal nos resultados.</p><a className="btn primary" href={href("/descoberta")}>Descobrir vídeos</a></div>}

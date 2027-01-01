@@ -89,4 +89,13 @@ describe("Localizador de Nicho (listas de canais)", () => {
     const niches = await get<{ items: { name: string }[] }>("/api/finder/niches?period=7d");
     expect(niches.items.map((n) => n.name)).toEqual(["História"]);
   });
+
+  it("traz as capas dos decks em um pedido só, por nicho", async () => {
+    await db.query("update videos set thumb_url = 'https://i.ytimg.com/' || video_id where video_id in ($1, $2)", [video(2), video(3)]);
+    const covers = async (query = "") => (await get<{ covers: Record<string, string[]> }>(`/api/finder/niche-covers${query}`)).covers;
+    // Do canal que mais estourou, a capa do vídeo com maior outlier entre os que têm capa.
+    expect(await covers()).toEqual({ 1: [`https://i.ytimg.com/${video(3)}`] });
+    expect(await covers("?period=24h")).toEqual({ 1: [`https://i.ytimg.com/${video(3)}`] });
+    expect(await covers("?period=99x")).toEqual(await covers());
+  });
 });

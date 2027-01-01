@@ -127,8 +127,6 @@ h2 { font-size: 20px; line-height: 1.3; letter-spacing: -.025em; font-weight: 60
 .section-head { border-bottom: 0; margin-bottom: 16px; }
 .grid { gap: 26px 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
 .thumb { border-radius: 9px; }
-.vcard { gap: 9px; }
-.vcard h3 { font-size: 14px; line-height: 1.45; }
 .video-produce { font-size: 11px; gap: 6px 12px; color: var(--ink-3); }
 .video-produce a { text-decoration-color: var(--line-strong); }
 .vmeta, .chan { font-size: 12px; }
@@ -138,29 +136,14 @@ td { padding-block: 16px; }
 details > summary { cursor: pointer; color: var(--ink-2); }
 details > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-.home-hero { min-height: 0; padding: 10px 0 28px; background: transparent; overflow: visible; border-radius: 0; color: var(--ink); }
-.home-hero::before { display: none; }
-.home-hero .hero-copy { padding: 0; width: 100%; max-width: 700px; }
-.home-hero .hero-copy h1 { font-size: clamp(30px, 3vw, 42px); max-width: 22ch; color: var(--ink); }
-.home-hero .hero-copy h1 em, .home-hero .hero-copy .eyebrow { color: var(--gold); }
-.home-hero .hero-copy p { color: var(--ink-3); max-width: 56ch; font-size: 14px; }
-.hero-actions { gap: 10px; }
-.home-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.home-metric { padding: 20px; background: var(--panel); border-color: var(--line); box-shadow: none; }
-.home-metric .metric-icon { display: none; }
-.home-metric dd { font: 600 28px/1.4 var(--sans); letter-spacing: -.04em; }
-.home-shelf .section-head h2 { font-size: 20px; }
-.home-shelf { margin-top: 32px; }
-.home-video-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .collection-grid { gap: 14px; }
 .collection-card { min-height: 125px; border: 0; }
 .collection-card, .collection-card:hover, .collection-card-copy strong, .collection-card-copy > span { color: #ffffff; }
 .home-more { padding: 20px 22px; margin-top: 32px; }
 .home-more > summary { font-weight: 600; }
-.home-more > .home-shelf { margin-top: 26px; }
-.config-header, .analysis-heading, .explore-heading { padding: 0 0 24px; }
-.config-header h1, .analysis-heading h1, .explore-heading h1 { font-size: clamp(27px, 2.6vw, 36px); }
-.config-header h1 > .icon, .analysis-heading > .icon, .explore-heading > .icon { display: none; }
+.analysis-heading, .explore-heading { padding: 0 0 24px; }
+.analysis-heading h1, .explore-heading h1 { font-size: clamp(27px, 2.6vw, 36px); }
+.analysis-heading > .icon, .explore-heading > .icon { display: none; }
 .config-tabs, .analysis-tabs { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; gap: 18px; box-shadow: none; margin-bottom: 26px; }
 .config-tabs a, .analysis-tabs a { background: transparent; border: 0; border-radius: 0; border-bottom: 2px solid transparent; color: var(--ink-3); flex-grow: 0; min-height: 44px; padding: 8px 4px 13px; font-size: 12px; font-weight: 500; }
 .config-tabs a .icon, .analysis-tabs a .icon { display: none; }
@@ -236,7 +219,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-
 @media (max-width: 1100px) {
   :root { --side: 210px; }
   .shell .main, .shell-config .main { padding-inline: 24px; }
-  .home-video-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
   .shell, .shell-config { grid-template-columns: minmax(0, 1fr); }
@@ -251,11 +233,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-
   .shell .main, .shell-config .main { padding: 24px 20px 60px; }
   .app-bar, .shell-config .app-bar { margin-bottom: 24px; padding-bottom: 16px; }
   .app-bar form, .shell-config .app-bar form { width: 100%; }
-  .home-video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
-  .home-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .home-metric { padding: 14px; }
-  .home-metric dd { font-size: 24px; }
-  .home-metric div > span { display: none; }
   .channel-search > form, .search-results { padding: 22px; }
   .search-chips { padding-inline: 22px; }
   .area-tabs { gap: 22px; margin-bottom: 24px; }
@@ -265,10 +242,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-
 @media (max-width: 440px) {
   .shell .main, .shell-config .main { padding-inline: 16px; }
   .side .nav.is-open { grid-template-columns: 1fr; }
-  .home-metrics { grid-template-columns: 1fr; }
-  .home-metric { display: block; padding: 14px 18px; }
-  .home-metric > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
-  .home-metric dt { font-size: 12px; }
   .channel-search > form, .search-results { padding: 20px; }
   .search-footer { align-items: stretch; gap: 16px; }
   .search-footer > .btn { width: 100%; }

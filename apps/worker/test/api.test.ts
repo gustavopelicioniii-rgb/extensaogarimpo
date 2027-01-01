@@ -371,6 +371,9 @@ describe("API do painel", () => {
     expect(body.topVideos[0]!.title).toBe("7 casas assombradas que ninguém quis comprar");
     expect(body.recentVideos[0]!.isShort).toBe(true);
     expect(body.similar[0]!.channelId).toBe(id("b"));
+    // A tela do canal dispensa os parecidos (cálculo pesado); o resto vem igual.
+    const light = (await get<ChannelDetail>(`/api/channels/${id("a")}?similar=0`)).body;
+    expect(light).toEqual({ ...body, similar: [] });
     expect((await get(`/api/channels/UCnaoexiste`)).status).toBe(404);
 
     await send("POST", `/api/channels/${id("a")}/faceless`, { value: true });

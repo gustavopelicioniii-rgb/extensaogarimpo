@@ -1,7 +1,8 @@
 import type { ChannelCard, ChannelSearch, Rarity, TaskApi, TaskKind, VideoCard } from "@minerador/core";
 import { SaveButton } from "./Bookmarks";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, fmt, fmtAgo, fmtC, fmtDur, fmtOutlier, fmtSigned, href, ytVideo } from "./lib";
+import { Icon } from "./Icon";
+import { ago, api, fmt, fmtC, fmtDateTime, fmtDur, fmtOutlier, fmtSigned, href, ytVideo } from "./lib";
 
 /* ------------------------------------------------------------ selos */
 
@@ -53,56 +54,114 @@ export function Avatar({ src, lg }: { src: string | null; lg?: boolean }) {
 
 /* ------------------------------------------------------------ vídeos */
 
-export function VideoTile({ v, hideChannel, compact, showPace, pacePerDay, rank, referenceOnly }: { v: VideoCard; referenceOnly?: boolean; hideChannel?: boolean; compact?: boolean; showPace?: boolean; pacePerDay?: boolean; rank?: number }) {
-  const vph = v.vph ?? v.vphLifetime;
+/** Menu "⋯" do cartão: fecha ao escolher algo, ao clicar fora ou com Esc. */
+function CardMenu({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      box.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
   return (
-    <article className={`vcard${compact ? " compact" : ""}`}>
-      <a className="thumb" href={ytVideo(v.videoId)} target="_blank" rel="noreferrer" aria-label={`Assistir: ${v.title}`}>
-        <img src={v.thumbUrl ?? ""} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} />
-        {rank !== undefined && <span className="video-rank" aria-label={`Posição ${rank} no ranking`}>{rank}</span>}
-        {v.isShort && <span className="pill gold short">Short</span>}
-        <span className="dur">{fmtDur(v.durationSec)}</span>
-      </a>
-      <a href={ytVideo(v.videoId)} target="_blank" rel="noreferrer">
-        <h3 title={v.title}>{v.title}</h3>
-      </a>
-      <div className="vmeta">
-        <span>
-          <span className="num">{fmtC(v.views)}</span> views
-        </span>
-        <span>{fmtAgo(v.publishedAt)}</span>
-        {showPace && vph !== null && <span className="video-pace" title={v.vph === null ? "Média desde a publicação" : "Ritmo entre as últimas medições"}>
-          <span className="num">{fmtC(vph * (pacePerDay ? 24 : 1))}</span> views/{pacePerDay ? "dia" : "h"}{v.vph === null ? " · média" : ""}
-        </span>}
-        <Assay
-          value={v.outlier}
-          title={`Passou ${v.outlier === null ? "" : fmtOutlier(v.outlier)}× do normal do canal · ${fmtC(vph)} views/h${v.vph === null ? " (média desde a publicação)" : ""}`}
-        />
+    <div className="vt-menu" ref={box}>
+      <button type="button" className="vt-icon" aria-expanded={open} aria-label={label} title="Mais ações" onClick={() => setOpen(!open)}><span aria-hidden="true">⋯</span></button>
+      {open && <div className="vt-menu-list" onClick={(e) => (e.target as Element).closest("a, [data-close]") && setOpen(false)}>{children}</div>}
+    </div>
+  );
+}
+
+const languageName = (code: string) => new Intl.DisplayNames("pt-BR", { type: "language" }).of(code);
+
+export interface VideoTileProps {
+  v: VideoCard;
+  hideChannel?: boolean;
+  compact?: boolean;
+  /** Mostra o ritmo (views por hora ou por dia). */
+  showPace?: boolean;
+  pacePerDay?: boolean;
+  rank?: number;
+  /** Vídeo só de referência: sem os atalhos de modelagem. */
+  referenceOnly?: boolean;
+  mode?: "video" | "short" | "thumb";
+  /** Abre os detalhes no painel em vez do YouTube. */
+  onOpen?: (v: VideoCard) => void;
+  selected?: boolean;
+  onSelect?: (v: VideoCard) => void;
+}
+
+/** Cartão de vídeo do painel: capa, outlier ao lado do título, canal e "views × normal do canal". */
+export function VideoTile({ v, hideChannel, compact, showPace, pacePerDay, rank, referenceOnly, mode = "video", onOpen, selected, onSelect }: VideoTileProps) {
+  const vph = v.vph ?? v.vphLifetime;
+  const channel = v.externalChannel && !onOpen ? `https://www.youtube.com/channel/${v.channelId}` : onOpen ? href("/analise", { q: v.channelId }) : href(`/canal/${v.channelId}`);
+  const outside = channel.startsWith("https:") ? { target: "_blank", rel: "noreferrer" } : {};
+  const cover = <>
+    {v.thumbUrl && <img src={v.thumbUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} />}
+    {rank !== undefined && <span className="vt-rank" aria-label={`Posição ${rank} no ranking`}>{rank}</span>}
+    <span className="vt-dur">{v.isShort && mode !== "short" ? "Short · " : ""}{fmtDur(v.durationSec)}</span>
+  </>;
+  const heading = <span className="vt-clamp"><Assay value={v.outlier} title={v.outlier === null ? undefined : `${fmtOutlier(v.outlier)}× o normal do canal`} />{v.title}</span>;
+  const extra = [
+    showPace && vph !== null && `${fmtC(vph * (pacePerDay ? 24 : 1))} views/${pacePerDay ? "dia" : "h"}${v.vph === null ? " em média" : ""}`,
+    !onOpen && v.audioLanguage !== undefined && (v.audioLanguage ? `áudio em ${languageName(v.audioLanguage)}` : "idioma não identificado"),
+  ].filter(Boolean);
+  return (
+    <article className={`vt vt-${mode}${compact ? " compact" : ""}${selected ? " selected" : ""}`}>
+      <div className="vt-top">
+        {onOpen
+          ? <button type="button" className="vt-cover" onClick={() => onOpen(v)} aria-label={`Ver detalhes: ${v.title}`}>{cover}</button>
+          : <a className="vt-cover" href={ytVideo(v.videoId)} target="_blank" rel="noreferrer" aria-label={`Assistir: ${v.title}`}>{cover}</a>}
+        {onSelect && <label className="vt-pick"><input type="checkbox" aria-label={`Selecionar vídeo ${v.title}`} checked={!!selected} onChange={() => onSelect(v)} /></label>}
+        <div className="vt-actions">
+          <SaveButton icon kind="video" id={v.videoId} data={{ title: v.title, channelId: v.channelId, channelTitle: v.channelTitle, thumbUrl: v.thumbUrl, views: v.views, durationSec: v.durationSec, publishedAt: v.publishedAt, vph: v.vph, vphLifetime: v.vphLifetime, outlier: v.outlier }} />
+          <CardMenu label={`Ações: ${v.title}`}>
+            {onOpen && <button type="button" data-close onClick={() => onOpen(v)}><Icon name="info" />Detalhes do vídeo</button>}
+            {!referenceOnly && <>
+              <a href={href("/moldes", { video: v.videoId, titulo: v.title })}><Icon name="text" />Modelar título</a>
+              <a href={href("/thumbs", { video: v.videoId })}><Icon name="image" />Modelar miniatura</a>
+              <a href={href("/capas-parecidas", { video: v.videoId })}><Icon name="layers" />Capas parecidas</a>
+              <a href={href("/referencias", { video: v.videoId })}><Icon name="search" />Vídeos parecidos</a>
+              <a href={href("/transcricao", { video: v.videoId })}><Icon name="file" />Transcrição</a>
+            </>}
+            <a href={ytVideo(v.videoId)} target="_blank" rel="noreferrer"><Icon name="external" />Abrir no YouTube</a>
+            <SaveButton kind="channel" id={v.channelId} data={{ title: v.channelTitle }} />
+          </CardMenu>
+        </div>
       </div>
+      <h3 className="vt-title" title={v.title}>
+        {onOpen ? <button type="button" onClick={() => onOpen(v)}>{heading}</button> : <a href={ytVideo(v.videoId)} target="_blank" rel="noreferrer">{heading}</a>}
+      </h3>
       {!hideChannel && (
-        <a className="chan" href={v.externalChannel ? `https://www.youtube.com/channel/${v.channelId}` : href(`/canal/${v.channelId}`)} target={v.externalChannel ? "_blank" : undefined} rel={v.externalChannel ? "noreferrer" : undefined}>
+        <a className="vt-chan" href={channel} {...outside}>
           <Avatar src={v.channelAvatarUrl} />
-          <span>{v.channelTitle}</span>
-          <span className="muted num">{fmtC(v.subs)}</span>
+          <span className="vt-chan-name">{v.channelTitle}</span>
+          {v.subs !== null && <span className="vt-chan-subs">{fmtC(v.subs)} inscritos</span>}
         </a>
       )}
-      {v.audioLanguage !== undefined && <div className="vmeta">{v.audioLanguage ? `Áudio em ${new Intl.DisplayNames("pt-BR", { type: "language" }).of(v.audioLanguage)}` : "Idioma não identificado"}</div>}
-      <div className="video-produce">
-        <SaveButton kind="video" id={v.videoId} data={{title:v.title,channelId:v.channelId,channelTitle:v.channelTitle,thumbUrl:v.thumbUrl,views:v.views,durationSec:v.durationSec,publishedAt:v.publishedAt,vph:v.vph,vphLifetime:v.vphLifetime,outlier:v.outlier}}/>
-        <SaveButton kind="channel" id={v.channelId} data={{title:v.channelTitle}}/>
+      <div className="vt-nums">
+        <span><b className="num">{fmtC(v.views)}</b> views{v.baselineViews ? <span className="vt-normal" title={`Metade dos vídeos do canal passa de ${fmtC(Math.round(v.baselineViews))} views e metade não`}> · normal {fmtC(Math.round(v.baselineViews))}</span> : null}</span>
+        <time dateTime={v.publishedAt} title={fmtDateTime(v.publishedAt)}>{ago(v.publishedAt)}</time>
       </div>
-      {!referenceOnly && <details className="video-model-actions"><summary>Modelar este vídeo</summary><div className="video-produce">
-        <a href={href("/thumbs", { video: v.videoId })}>Modelar thumb</a>
-        <a href={href("/capas-parecidas", { video: v.videoId })}>Capas parecidas</a>
-        <a href={href("/transcricao", { video: v.videoId })}>Transcrição</a>
-      </div></details>}
+      {extra.length > 0 && <p className="vt-extra" title={v.vph === null ? "Média desde a publicação" : "Ritmo entre as últimas medições"}>{extra.join(" · ")}</p>}
     </article>
   );
 }
 
 export function VideoGrid({ items, hideChannel, showPace }: { items: VideoCard[]; hideChannel?: boolean; showPace?: boolean }) {
   return (
-    <div className="grid reveal">
+    <div className="vt-grid">
       {items.map((v) => (
         <VideoTile key={v.videoId} v={v} hideChannel={hideChannel} showPace={showPace} />
       ))}
@@ -185,8 +244,25 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-export function Loading({ h = 220 }: { h?: number }) {
-  return <div className="skeleton" style={{ height: h }} aria-busy="true" aria-label="Carregando" />;
+/** Espera com o formato do que vem: vídeos em grade, canais em cartão, linhas de lista ou um bloco. */
+export function Loading({ h = 220, kind = "block", n = 4 }: { h?: number; kind?: "block" | "videos" | "channels" | "rows"; n?: number }) {
+  if (kind === "block") return <div className="skeleton" style={{ height: h }} aria-busy="true" aria-label="Carregando" />;
+  return (
+    <div className={`sk sk-${kind}`} role="status" aria-busy="true" aria-label="Carregando">
+      {Array.from({ length: n }, (_, i) =>
+        kind === "videos" ? (
+          <div key={i} className="sk-video"><i className="sk-cover" /><i className="sk-line" /><i className="sk-line short" /></div>
+        ) : kind === "rows" ? (
+          <i key={i} className="sk-row" />
+        ) : (
+          <div key={i} className="gx-card sk-channel">
+            <div className="sk-channel-top"><i className="sk-avatar" /><div><i className="sk-line title" /><i className="sk-line" /></div></div>
+            <div className="sk-covers"><i className="sk-cover" /><i className="sk-cover" /><i className="sk-cover" /><i className="sk-cover" /></div>
+          </div>
+        ),
+      )}
+    </div>
+  );
 }
 
 export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => void }) {

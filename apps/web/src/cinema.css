@@ -22,30 +22,6 @@ main:focus { outline: none; }
 .app-bar input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: none; background: transparent; }
 .app-bar input::placeholder { color: var(--ink-3); }
 .app-bar .btn { min-height: 36px; }
-
-.home-hero { position: relative; isolation: isolate; min-height: clamp(265px, 21vw, 345px); display: flex; align-items: center; overflow: hidden; border-radius: var(--radius); background: radial-gradient(ellipse at 88% 50%, #3a0a0e, #0c0b0c 64%); }
-.home-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(90deg, #09090a 0%, #09090a 20%, rgba(9,9,10,.93) 34%, transparent 70%), linear-gradient(0deg, #09090a, transparent 23%), url("./assets/garimpo-cinema.webp"); background-position: center, center, right center; background-repeat: no-repeat; background-size: cover, cover, 82% auto; }
-.hero-copy { padding: 22px clamp(14px, 3vw, 50px); max-width: 680px; }
-.hero-copy .eyebrow { font: 600 13px/1.35 var(--sans); letter-spacing: .11em; }
-.hero-copy h1 { max-width: 10em; font-size: clamp(43px, 4.65vw, 72px); line-height: .99; letter-spacing: -.035em; text-wrap: balance; }
-.hero-copy h1 em { color: var(--gold); font-style: normal; }
-.hero-copy p { max-width: 42ch; color: var(--ink-2); font-size: clamp(14px, 1.4vw, 18px); margin: 13px 0 20px; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 9px; }
-.hero-actions .btn { height: 42px; padding-inline: 15px; }
-.hero-actions .icon { width: 17px; height: 17px; }
-.home-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 0 0; gap: 12px; }
-.home-metric { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 12px 14px; background: linear-gradient(165deg, #19191d, #111114); border: 1px solid var(--line); border-radius: var(--radius); }
-.metric-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; color: var(--gold); background: var(--gold-soft); border-radius: 10px; }
-.home-metric dt { color: var(--ink-2); font-size: 12px; }
-.home-metric dd { color: var(--ink); font: 700 clamp(24px, 2.5vw, 35px)/1.13 var(--display); margin: 2px 0; }
-.home-metric div > span { display: block; font-size: 11px; color: var(--ink-3); }
-
-.home-shelf { margin-top: 26px; }
-.home-shelf .section-head { align-items: center; border: 0; padding: 0; margin: 0 0 12px; }
-.home-shelf .section-head h2 { font-size: clamp(23px, 2.25vw, 33px); }
-.home-shelf .section-head p { margin: 4px 0 0; color: var(--ink-3); font-size: 13px; }
-.shelf-link { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13px; }
-.shelf-link .icon { width: 16px; height: 16px; }
 .collection-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 11px; }
 .collection-card { position: relative; isolation: isolate; min-height: 114px; display: flex; align-items: end; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: radial-gradient(ellipse at top right, #421219, #19171a 75%); }
 .collection-card:hover { border-color: var(--gold); color: var(--ink); }
@@ -54,12 +30,6 @@ main:focus { outline: none; }
 .collection-card-copy { display: grid; gap: 3px; padding: 10px 13px; }
 .collection-card-copy strong { font: 700 20px/1.15 var(--display); }
 .collection-card-copy > span { color: #f1bdc1; font-size: 12px; }
-.home-video-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 12px; }
-.home-video-grid .vcard { align-content: start; gap: 6px; }
-.home-video-grid .chan > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.video-rank { position: absolute; left: 6px; bottom: 5px; min-width: 29px; padding: 1px 5px; text-align: center; color: #fff; background: #101012; border-radius: 4px; font: 700 21px/1.2 var(--display); }
-.home-channel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; }
-.home-channel-grid > a { display: grid; gap: 7px; overflow-wrap: anywhere; }
 .home-maintenance summary { cursor: pointer; }
 .home .video-highlights { margin-top: 26px; }
 
@@ -92,10 +62,6 @@ main:focus { outline: none; }
   }
 }
 .side { background: color-mix(in srgb, var(--panel) 82%, var(--bg)); }
-.home-metric { background: linear-gradient(165deg, var(--panel-2), var(--panel)); }
-.home-hero { color: #f6f4f5; }
-.home-hero .hero-copy p { color: #cbc8cd; }
-.home-hero .hero-copy .eyebrow, .home-hero .hero-copy h1 em { color: #ff575e; }
 .shell-config .main { position: relative; isolation: isolate; padding-inline: clamp(14px, 1.3vw, 26px); }
 .shell-config .main::before {
   content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 154px; pointer-events: none;
@@ -109,10 +75,6 @@ main:focus { outline: none; }
 .config-top-links a { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
 .config-top-links .config-account { background: var(--panel-2); border: 1px solid var(--line-strong); }
 .settings-page { max-width: none; }
-.config-header { padding: 0 8px 15px; }
-.config-header h1 { display: flex; align-items: center; gap: 10px; font-size: clamp(29px, 3vw, 43px); line-height: 1.12; }
-.config-header h1 .icon { width: 34px; height: 34px; color: var(--gold); }
-.config-header p { margin: 6px 0 0; color: var(--ink-2); max-width: 62ch; }
 .config-tabs { gap: 2px; padding: 2px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .config-tabs a { justify-content: center; gap: 8px; flex: 1 0 auto; border-color: transparent; min-height: 38px; padding-inline: clamp(8px, 1vw, 16px); font-weight: 600; }
 .config-tabs a .icon { width: 17px; height: 17px; }
@@ -155,8 +117,6 @@ main:focus { outline: none; }
 .config-add { align-content: center; border-style: dashed; }
 @media (min-width: 881px) {
   .shell-config .app-bar { padding-bottom: 8px; }
-  .config-header { padding-bottom: 13px; }
-  .config-header h1 { font-size: clamp(30px, 2.75vw, 43px); }
   .config-layout .config-card { gap: 8px; padding-block: 11px; }
   .config-layout .config-card-head h2 { font-size: 19px; }
   .config-layout .config-card-head p { line-height: 1.3; }
@@ -165,8 +125,6 @@ main:focus { outline: none; }
   .config-themes { gap: 4px; }
   .config-themes .btn { padding-inline: 6px; gap: 4px; font-size: 11px; }
 }
-.analysis-header { padding-bottom: 18px; }
-.analysis-header p { max-width: 78ch; }
 .analysis-search { display: grid; grid-template-columns: minmax(0, 1fr) minmax(158px, 17%); gap: 12px; margin-bottom: 15px; }
 .analysis-search-field { display: flex; align-items: center; min-width: 0; gap: 12px; border: 1px solid var(--line-strong); background: var(--panel-2); border-radius: 8px; padding: 0 13px; }
 .analysis-search-field:focus-within { border-color: var(--gold); }
@@ -204,11 +162,6 @@ main:focus { outline: none; }
 .analysis-list small { display: block; color: var(--ink-2); line-height: 1.3; }
 .analysis-list a { flex-shrink: 0; border-color: var(--action); }
 .analysis-videos { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.explore-filters { display: grid; grid-template-columns: minmax(215px, 2fr) repeat(3, minmax(128px, .9fr)) auto; gap: 12px; align-items: start; }
-.explore-filters .select, .explore-more summary { min-height: 46px; width: 100%; }
-.explore-more summary { border-color: var(--action); list-style: none; }
-.explore-more summary::-webkit-details-marker { display: none; }
-.explore-more label { display: grid; gap: 6px; padding-top: 8px; }
 .explore-updated { margin: 8px 0; font-size: 12px; }
 .explore-feature { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: 220px; margin-top: 12px; color: #fff; background: #151215; }
 .explore-feature img { position: absolute; z-index: -2; inset: 0 0 0 auto; width: 73%; height: 100%; object-fit: cover; }
@@ -245,8 +198,6 @@ main:focus { outline: none; }
 .explore-opportunities .btn { border-color: var(--action); }
 .explore-niches .niche-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,290px),1fr)); }
 @media (max-width: 1240px) {
-  .explore-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .explore-filters .analysis-search-field { grid-column: 1/-1; }
   .explore-card-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 480px) {
@@ -276,15 +227,6 @@ main:focus { outline: none; }
   .config-tabs a { flex: 1 0 auto; min-height: 44px; }
   .config-profile { grid-template-columns: 48px minmax(0, 1fr); }
 }
-
-@media (max-width: 1240px) {
-  .home-video-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .home-metric { align-items: flex-start; }
-}
-@media (max-width: 1020px) {
-  .home-video-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 860px) {
   .side { align-items: center; justify-content: space-between; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { width: auto; margin: 0; padding: 0; }
@@ -307,19 +249,6 @@ main:focus { outline: none; }
 }
 @media (max-width: 570px) {
   .main { padding-inline: 13px; }
-  .home-hero { min-height: 362px; align-items: end; }
-  .home-hero::before { background-image: linear-gradient(0deg, #09090a 7%, rgba(9,9,10,.98) 25%, rgba(9,9,10,.6) 57%, transparent 90%), url("./assets/garimpo-cinema.webp"); background-size: cover, 125% auto; background-position: center, 86% top; }
-  .hero-copy { padding: 110px 10px 15px; }
-  .hero-copy h1 { font-size: clamp(39px, 10vw, 53px); }
-  .hero-copy p { margin-bottom: 14px; }
-  .hero-actions .btn { white-space: normal; height: auto; min-height: 44px; padding-block: 7px; }
-  .home-metrics { gap: 8px; }
-  .home-metric { padding: 10px; gap: 8px; }
-  .metric-icon { width: 27px; height: 27px; border-radius: 6px; }
-  .metric-icon .icon { width: 16px; height: 16px; }
-  .home-video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-shelf .section-head { align-items: start; gap: 8px; }
-  .shelf-link { flex-shrink: 0; max-width: 42%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }

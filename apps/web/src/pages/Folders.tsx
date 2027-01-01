@@ -17,7 +17,6 @@ export function FoldersPage() {
   };
   return (
     <div>
-      <PageHead eyebrow="Pastas" title="Seus achados" lede="Guarde canais para acompanhar. Cada pasta mostra os canais da base mais parecidos com o conjunto — os “parecidos com os meus”." />
       <form
         className="filters"
         onSubmit={(e) => {

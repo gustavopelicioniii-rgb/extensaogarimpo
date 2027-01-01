@@ -1,12 +1,15 @@
 import type { VideoCard } from "@minerador/core";
 import { useEffect, useState } from "react";
-import { PageHead, useMeta } from "../App";
+import { useMeta } from "../App";
+import { Icon } from "../Icon";
 import { Radar } from "../Radar";
 import { Empty, ErrorBox, Loading, useTasks, VideoGrid } from "../components";
 import { api, fmt, href, qs, useQueryState, type Route } from "../lib";
 import { LANGUAGES } from "../nx/seeds";
 
 const PAGE = 60;
+/** Filtros do painel "Filtros" no ponto de partida. */
+const FILTERS_OFF = { niche: "", lang: "", maxSubs: "", minOutlier: "", shorts: "exclude", faceless: "" };
 
 export function Seg({ value, options, onChange }: { value: string; options: [string, string][]; onChange: (v: string) => void }) {
   return (
@@ -25,21 +28,16 @@ export interface VideosPreset {
   saved?: boolean;
   /** Começa filtrando só canais sem rosto ("Faceless outliers"). */
   faceless?: boolean;
-  eyebrow: string;
-  title: string;
-  lede: string;
 }
 
 export function VideosPage({ route, preset }: { route: Route; preset?: VideosPreset }) {
   if (preset) return <CollectedVideos route={route} preset={preset} />;
   const base = route.params.get("aba") === "base" || (!route.params.has("aba") && ["q", "days", "sort", "shorts", "niche", "maxSubs", "minOutlier", "faceless", "lang"].some((key) => route.params.has(key)));
-  return <>
-    <nav className="settings-nav" aria-label="Vídeos em alta">
-      <a href={href("/videos", { aba: "radar" })} aria-current={!base ? "page" : undefined}>Para modelar</a>
-      <a href={href("/videos", { aba: "base" })} aria-current={base ? "page" : undefined}>Vídeos da base</a>
-    </nav>
-    {base ? <CollectedVideos route={route} /> : <Radar />}
-  </>;
+  const views = <nav className="nx-kind" aria-label="Vídeos em alta">
+      <a href={href("/videos", { aba: "radar" })} aria-current={!base ? "page" : undefined}><Icon name="sparkle" /> Para modelar</a>
+      <a href={href("/videos", { aba: "base" })} aria-current={base ? "page" : undefined}><Icon name="play" /> Todos da base</a>
+    </nav>;
+  return base ? <><div className="vbar">{views}</div><CollectedVideos route={route} /></> : <Radar lead={views} />;
 }
 
 function CollectedVideos({ route, preset }: { route: Route; preset?: VideosPreset }) {
@@ -50,6 +48,8 @@ function CollectedVideos({ route, preset }: { route: Route; preset?: VideosPrese
   const [search, setSearch] = useState({ origin: currentQuery, draft: currentQuery });
   const q = search.origin === currentQuery ? search.draft : currentQuery;
   const setQ = (draft: string) => setSearch({ origin: currentQuery, draft });
+  const [panel, setPanel] = useState(false);
+  const active = Object.entries(FILTERS_OFF).filter(([k, off]) => f.get(k as keyof typeof FILTERS_OFF) !== off).length;
   const [items, setItems] = useState<VideoCard[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -94,53 +94,43 @@ function CollectedVideos({ route, preset }: { route: Route; preset?: VideosPrese
 
   return (
     <div>
-      <PageHead
-        eyebrow={preset?.eyebrow ?? "Vídeos em alta"}
-        title={preset?.title ?? "Acima do normal"}
-        lede={
-          preset?.lede ??
-          "Encontre vídeos que superaram o desempenho habitual do canal."
-        }
-        actions={
-          <a className="btn" href={`/api/videos.csv${key}`} download>
-            Exportar CSV
-          </a>
-        }
-      />
-      <div className="filters">
+      <div className="vbar">
+        <label className="nx-search full vbar-search">
+          <Icon name="search" />
+          <input type="search" placeholder="Buscar no título ou canal…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar no título ou canal" />
+        </label>
         <Seg value={f.get("days")} onChange={(v) => f.set({ days: v })} options={[["7", "7 d"], ["14", "14 d"], ["30", "30 d"], ["90", "90 d"], ["365", "1 ano"]]} />
         <Seg value={f.get("sort")} onChange={(v) => f.set({ sort: v })} options={[["outlier", "Outlier"], ["vph", "Views/hora"], ["views", "Views"], ["recent", "Recentes"]]} />
-        <select className="select" value={f.get("niche")} onChange={(e) => f.set({ niche: e.target.value })} aria-label="Nicho">
+        <button type="button" className="nx-chip vbar-more" aria-expanded={panel} aria-controls="video-filters" onClick={() => setPanel(!panel)}>
+          <Icon name="filter" /> Filtros{active > 0 && <span className="vbar-count">{active}</span>}
+        </button>
+      </div>
+      {panel && <div className="vbar-panel" id="video-filters">
+        <label>Nicho<select className="select" value={f.get("niche")} onChange={(e) => f.set({ niche: e.target.value })}>
           <option value="">Todos os nichos</option>
-          {meta.niches.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.name}
-            </option>
-          ))}
-        </select>
-        <select className="select" value={f.get("lang")} onChange={(e) => f.set({ lang: e.target.value })} aria-label="Idioma">
+          {meta.niches.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+        </select></label>
+        <label>Idioma do áudio<select className="select" value={f.get("lang")} onChange={(e) => f.set({ lang: e.target.value })}>
           {LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        <input className="input grow" placeholder="Buscar no título ou canal…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar" />
-        <details className="list-advanced"><summary>Mais filtros{f.get("maxSubs") || f.get("minOutlier") || f.get("faceless") || f.get("shorts") !== "exclude" ? " · há filtros ativos" : ""}</summary><div className="filters">
-        <select className="select" value={f.get("maxSubs")} onChange={(e) => f.set({ maxSubs: e.target.value })} aria-label="Inscritos">
+        </select></label>
+        <label>Tamanho do canal<select className="select" value={f.get("maxSubs")} onChange={(e) => f.set({ maxSubs: e.target.value })}>
           <option value="">Qualquer tamanho</option>
-          <option value="10000">até 10 mil insc.</option>
-          <option value="50000">até 50 mil insc.</option>
-          <option value="100000">até 100 mil insc.</option>
-        </select>
-        <select className="select" value={f.get("minOutlier")} onChange={(e) => f.set({ minOutlier: e.target.value })} aria-label="Outlier mínimo">
+          <option value="10000">até 10 mil inscritos</option>
+          <option value="50000">até 50 mil inscritos</option>
+          <option value="100000">até 100 mil inscritos</option>
+        </select></label>
+        <label>Outlier mínimo<select className="select" value={f.get("minOutlier")} onChange={(e) => f.set({ minOutlier: e.target.value })}>
           <option value="">Qualquer outlier</option>
           <option value="2">2× ou mais</option>
           <option value="5">5× ou mais</option>
           <option value="10">10× ou mais</option>
-        </select>
-        <Seg value={f.get("shorts")} onChange={(v) => f.set({ shorts: v })} options={[["exclude", "Sem Shorts"], ["include", "Todos"], ["only", "Só Shorts"]]} />
-        <Seg value={f.get("faceless")} onChange={(v) => f.set({ faceless: v })} options={[["", "Qualquer canal"], ["1", "Só sem rosto"]]} />
-        </div></details>
-      </div>
+        </select></label>
+        <div className="vbar-field"><span>Duração</span><Seg value={f.get("shorts")} onChange={(v) => f.set({ shorts: v })} options={[["exclude", "Longos"], ["only", "Shorts"], ["include", "Todos"]]} /></div>
+        <div className="vbar-field"><span>Rosto</span><Seg value={f.get("faceless")} onChange={(v) => f.set({ faceless: v })} options={[["", "Qualquer"], ["1", "Sem rosto"]]} /></div>
+        {active > 0 && <button type="button" className="nx-btn ghost" onClick={() => f.set(FILTERS_OFF)}>Limpar filtros</button>}
+      </div>}
       {error && <ErrorBox error={error} />}
-      {loading && !items.length && <Loading />}
+      {loading && !items.length && <Loading kind="videos" n={8} />}
       {!loading && !error && items.length === 0 && (
         <Empty title="Nenhum vídeo com esses filtros">
           <p>Amplie o período ou tire filtros.</p>
@@ -148,9 +138,10 @@ function CollectedVideos({ route, preset }: { route: Route; preset?: VideosPrese
       )}
       {items.length > 0 && (
         <>
-          <p className="muted" style={{ marginTop: 0 }}>
-            {fmt(total)} vídeos
-          </p>
+          <div className="nx-results">
+            <p className="nx-results-count"><b className="num">{fmt(total)}</b> {total === 1 ? "vídeo" : "vídeos"}</p>
+            <a className="btn sm" href={`/api/videos.csv${key}`} download>Exportar CSV</a>
+          </div>
           <VideoGrid items={items} />
           {items.length < total && (
             <div style={{ textAlign: "center", marginTop: 26 }}>

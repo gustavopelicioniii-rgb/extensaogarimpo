@@ -16,6 +16,8 @@ export interface SectionView {
   label: string;
   path: string;
   params?: Record<string, string>;
+  /** Linha de apoio só desta visão (senão, vale a da aba). */
+  lede?: string;
   /** Outras rotas que também acendem esta visão. */
   also?: (route: RouteLike) => boolean;
 }
@@ -75,8 +77,8 @@ export const SECTIONS: Section[] = [
           research("videos", "Pesquisar", (r) => r.path === "/buscar"),
           research("shorts", "Shorts"),
           research("miniaturas", "Grade de capas"),
-          { label: "Em alta", path: "/videos" },
-          { label: "Sem rosto", path: "/sem-rosto" },
+          { label: "Em alta", path: "/videos", lede: "Os vídeos que mais passaram do normal nos últimos dias." },
+          { label: "Sem rosto", path: "/sem-rosto", lede: "Vídeos de canais sem rosto que passaram muito do normal do próprio canal." },
         ],
       },
       {
@@ -98,11 +100,11 @@ export const SECTIONS: Section[] = [
         icon: "target",
         lede: "Nichos, oportunidades e palavras-chave que estão rendendo.",
         views: [
-          { label: "Explorar nichos", path: "/nichos" },
+          { label: "Explorar nichos", path: "/nichos", lede: "Temas que estão subindo e os nichos que você acompanha." },
           { label: "Visão geral", path: "/nicho" },
           { label: "Oportunidades", path: "/oportunidades" },
           { label: "Monetização", path: "/monetizacao" },
-          { label: "Decks", path: "/nicho/decks" },
+          { label: "Decks", path: "/nicho/decks", lede: "Cada nicho em um cartão: capas que mais renderam, canal líder e números do grupo." },
           research("palavras-chave", "Palavras-chave"),
         ],
       },
@@ -112,9 +114,9 @@ export const SECTIONS: Section[] = [
         icon: "layers",
         lede: "Canais, vídeos e capas parecidos com os que você escolheu.",
         views: [
-          { label: "Canais parecidos", path: "/nicho/parecidos", also: (r) => r.path.startsWith("/canal/") && r.path.endsWith("/parecidos") },
+          { label: "Canais parecidos", path: "/nicho/parecidos", lede: "Escolha até 5 canais e veja os parecidos da base. Para trazer novos, busque no YouTube.", also: (r) => r.path.startsWith("/canal/") && r.path.endsWith("/parecidos") },
           { label: "Vídeos parecidos", path: "/referencias" },
-          { label: "Capas parecidas", path: "/capas-parecidas" },
+          { label: "Capas parecidas", path: "/capas-parecidas", lede: "Cole um vídeo que bombou e veja capas no mesmo estilo que também deram certo." },
         ],
       },
     ],
@@ -134,8 +136,8 @@ export const SECTIONS: Section[] = [
           { label: "Minha base", path: "/canais" },
           { label: "Analisar canal", path: "/analise", also: (r) => r.path.startsWith("/canal/") && !r.path.endsWith("/parecidos") },
           { label: "Comparar", path: "/comparar-canais" },
-          { label: "Rastreador", path: "/nicho/rastreador" },
-          { label: "Outliers dos meus canais", path: "/meus-outliers" },
+          { label: "Rastreador", path: "/nicho/rastreador", lede: "Os canais que você acompanha, com as métricas da última coleta." },
+          { label: "Outliers dos meus canais", path: "/meus-outliers", lede: "Os vídeos que mais passaram do normal nos canais que você salvou nas pastas." },
         ],
       },
       {
@@ -144,7 +146,7 @@ export const SECTIONS: Section[] = [
         icon: "bookmark",
         lede: "Os canais e vídeos que você guardou, com os números de cada um hoje.",
         views: [
-          { label: "Pastas", path: "/pastas", also: (r) => r.path.startsWith("/pastas/") },
+          { label: "Pastas", path: "/pastas", lede: "Cada pasta guarda seus canais e mostra os da base mais parecidos com o conjunto.", also: (r) => r.path.startsWith("/pastas/") },
           { label: "Canais salvos", path: "/salvos" },
           { label: "Favoritos", path: "/favoritos" },
           { label: "Coleções", path: "/biblioteca" },
@@ -158,10 +160,10 @@ export const SECTIONS: Section[] = [
         lede: "O que entrou na base, por onde entrou e o que ficou de fora.",
         views: [
           { label: "Novos na base", path: "/entraram" },
-          { label: "Buscas", path: "/descoberta/historico", also: isDiscoveryHistory },
+          { label: "Buscas", path: "/descoberta/historico", lede: "Buscas salvas e os canais que cada uma encontrou.", also: isDiscoveryHistory },
           { label: "Encontrados", path: "/acharam" },
           { label: "Qualidade da base", path: "/cobertura" },
-          { label: "Bloqueados", path: "/bloqueados" },
+          { label: "Bloqueados", path: "/bloqueados", lede: "Canais que você tirou da base e nenhuma descoberta traz de volta. TV e notícias já são recusados sozinhos." },
         ],
       },
     ],
@@ -172,10 +174,10 @@ export const SECTIONS: Section[] = [
     icon: "wand",
     lede: "Ferramentas para títulos, miniaturas e análise de vídeo.",
     tabs: [
-      { id: "todas", label: "Todas as ferramentas", icon: "wand", views: [{ label: "Todas", path: "/ferramentas" }] },
-      { id: "titulos", label: "Títulos", icon: "text", views: [{ label: "Moldes de título", path: "/moldes" }] },
-      { id: "miniaturas", label: "Miniaturas", icon: "image", views: [{ label: "Laboratório", path: "/thumbs" }, { label: "Testador", path: "/extensao/testador" }] },
-      { id: "video", label: "Vídeo", icon: "film", views: [{ label: "Transcrição e análise", path: "/transcricao" }] },
+      { id: "todas", label: "Todas as ferramentas", icon: "wand", lede: "Tudo aqui usa só a sua base ou o seu computador: não gasta cota do YouTube.", views: [{ label: "Todas", path: "/ferramentas" }] },
+      { id: "titulos", label: "Títulos", icon: "text", lede: "Estruturas que se repetem nos títulos que mais se destacaram.", views: [{ label: "Moldes de título", path: "/moldes" }] },
+      { id: "miniaturas", label: "Miniaturas", icon: "image", views: [{ label: "Laboratório", path: "/thumbs", lede: "Escolha um vídeo e transforme a ideia visual em uma capa sua." }, { label: "Testador", path: "/extensao/testador", lede: "Veja sua capa e seu título no meio dos vídeos em alta da sua base." }] },
+      { id: "video", label: "Vídeo", icon: "film", lede: "A legenda ou a transcrição completa do vídeo, para copiar ou baixar.", views: [{ label: "Transcrição e análise", path: "/transcricao" }] },
       { id: "recursos", label: "Recursos do criador", icon: "puzzle", views: [{ label: "Recursos do criador", path: "/extensao/recursos" }] },
     ],
   },

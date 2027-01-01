@@ -203,14 +203,12 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 .highlight-controls label { display: grid; gap: 4px; min-width: 0; max-width: 100%; color: var(--ink-2); font-size: 12px; }
 .highlight-controls .select { width: 100%; max-width: 240px; }
 .video-highlights .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr)); }
-.video-highlights .vcard { align-content: start; }
-.radar-videos, .radar-channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 16px; margin-top: 16px; }
-.radar-videos > div, .radar-channels > article { min-width: 0; }
-.radar-model, .radar-channels article > a:last-child { display: inline-block; margin-top: 8px; text-decoration: underline; }
+.radar-channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 16px; margin-top: 16px; }
+.radar-channels > article { min-width: 0; }
+.radar-channels article > a:last-child { display: inline-block; margin-top: 8px; text-decoration: underline; }
 .radar-settings .filters { align-items: end; margin-block: 16px; }
 .radar-limit { display: grid; gap: 6px; }
 .radar-limit input { max-width: 100%; }
-.video-pace { color: var(--ink-2); font-weight: 600; }
 .video-produce { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
 .video-produce a { text-decoration: underline; text-underline-offset: 3px; }
 .studio-picker, .studio-tool, .studio-reference { display: grid; gap: 14px; align-content: start; min-width: 0; }
@@ -230,14 +228,11 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 @media (max-width: 820px) {
   .studio-fields, .studio-layout:has(.studio-reference) { grid-template-columns: minmax(0, 1fr); }
 }
-.vcard { display: grid; gap: 9px; min-width: 0; }
 .thumb { position: relative; border-radius: 8px; overflow: hidden; background: var(--panel-3); aspect-ratio: 16 / 9; border: 1px solid var(--line); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease, filter 0.35s; filter: saturate(0.9); }
-.vcard:hover .thumb img, .top-item:hover .thumb img { transform: scale(1.04); filter: saturate(1.05); }
+.top-item:hover .thumb img { transform: scale(1.04); filter: saturate(1.05); }
 .thumb .assay { position: absolute; top: 8px; left: 8px; }
-.thumb .dur { position: absolute; right: 7px; bottom: 7px; font: 500 11px/1 var(--mono); background: rgba(19, 36, 64, 0.85); color: white; padding: 3px 5px; border-radius: 4px; }
 .thumb .short { position: absolute; right: 7px; top: 8px; }
-.vcard h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
 .vmeta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-3); }
 .vmeta .num { color: var(--ink-2); }
 .chan { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--ink-2); }
@@ -297,9 +292,6 @@ td.r, th.r { text-align: right; }
 .niche-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
 .niche { padding: 16px 18px; display: grid; gap: 12px; }
 .niche h3 { font: 700 22px/1 var(--display); letter-spacing: 0.03em; text-transform: uppercase; }
-.score-bar { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
-.niche-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 11px; color: var(--ink-3); }
-.niche-nums b { display: block; font: 600 17px/1.1 var(--mono); color: var(--ink); }
 .phase { font: 600 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 8px; border-radius: 4px; }
 .phase.nascendo { color: var(--emerald); background: rgba(76, 196, 149, 0.12); }
 .phase.crescendo { color: #ffffff; background: var(--action); }
@@ -372,10 +364,6 @@ td.r, th.r { text-align: right; }
 .nav a.active .count { background: #760e18; color: #ffffff; }
 
 /* ------------------------------------------------------------ cartão de vídeo compacto */
-
-.vcard.compact { gap: 6px; }
-.vcard.compact h3 { font-size: 13px; font-weight: 500; }
-.vcard.compact .vmeta { font-size: 11px; }
 .vmeta { align-items: center; }
 
 /* ------------------------------------------------------------ linha de canal */
@@ -451,7 +439,7 @@ a.pill:hover { border-color: var(--gold); color: var(--gold); }
 .discovery-channel { padding-block: 14px; border-top: 1px solid var(--line); min-width: 0; }
 .discovery-channel header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin-bottom: 12px; }
 .discovery-channel h3 { overflow-wrap: anywhere; }
-.discovery-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 14px; margin-top: 12px; }
+.discovery-previews { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr)); gap: 14px; margin-top: 12px; }
 .channel-search form { display: grid; gap: 18px; padding: 22px 26px; }
 .search-primary { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(152px, 1fr) minmax(126px, .7fr); gap: 14px; }
 .search-primary label, .search-custom, .search-fields label { display: grid; gap: 6px; font-weight: 600; }

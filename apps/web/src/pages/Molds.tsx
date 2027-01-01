@@ -31,9 +31,7 @@ export function MoldsPage({ route }: { route: Route }) {
   return (
     <div>
       <PageHead
-        eyebrow="Moldes de título"
-        title="O que faz clicar"
-        lede={(meta.aiAvailable ?? meta.claudeKey) ? "A IA extrai estruturas reutilizáveis dos títulos que mais se destacaram." : "A extração local identifica estruturas como listas, perguntas e tutoriais nos títulos dos vídeos coletados."}
+        lede={(meta.aiAvailable ?? meta.claudeKey) ? "Extração feita por IA, a partir dos vídeos coletados." : "Extração local: listas, perguntas e tutoriais nos títulos coletados."}
         actions={
           <button className="btn primary" disabled={busy} onClick={async () => {
             setSending(true); setSubmitError("");

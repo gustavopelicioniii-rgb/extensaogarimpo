@@ -1,8 +1,8 @@
 import { CHANNEL_SEARCH_DEFAULTS, type CandidateApi, type DiscoveryVideoFormat, type DiscoveryVideoPage, type DiscoveryVideoSort, type QueryApi, type VideoCard, type RunApi } from "@minerador/core";
 import { useState } from "react";
-import { PageHead, useMeta } from "../App";
+import { useMeta } from "../App";
 import { Empty, ErrorBox, Loading, VideoTile, useTasks } from "../components";
-import { api, fmt, fmtAgo, fmtDateTime, href, qs, useApi, useQueryState, type Route } from "../lib";
+import { api, fmt, fmtAgo, fmtDateTime, href, qs, useApi, useQueryState, ytVideo, type Route } from "../lib";
 import { readPreferences } from "../preferences";
 import { SaveButton } from "../Bookmarks";
 import { SearchBudget } from "../SearchBudget";
@@ -42,13 +42,17 @@ export function Candidates({ runId, shortlist = false, days = 30, broaden }: { r
           </header>
           {videos.length ? <div className="discovery-previews">{videos.map((video) => <VideoTile key={video.videoId} v={video} hideChannel compact />)}</div>
             : channel.videoId && channel.videoTitle ? <div className="discovery-previews">
-              <article className="vcard compact">
-                <a className="thumb" href={`https://www.youtube.com/watch?v=${channel.videoId}`} target="_blank" rel="noreferrer" aria-label={`Assistir a ${channel.videoTitle}`}>
-                  <img src={`https://i.ytimg.com/vi/${channel.videoId}/hqdefault.jpg`} alt="" loading="lazy" />
-                </a>
-                <h4>{channel.videoTitle}</h4>
-                <SaveButton kind="video" id={channel.videoId} data={{views:channel.videoViews,publishedAt:channel.videoPublishedAt,title:channel.videoTitle,channelId:channel.channelId,channelTitle:channel.channelTitle??channel.channelId,thumbUrl:`https://i.ytimg.com/vi/${channel.videoId}/hqdefault.jpg`}}/>
-                <div className="vmeta">{fmt(channel.videoViews)} views {channel.videoPublishedAt && `· ${fmtAgo(channel.videoPublishedAt)}`}</div>
+              <article className="vt compact">
+                <div className="vt-top">
+                  <a className="vt-cover" href={ytVideo(channel.videoId)} target="_blank" rel="noreferrer" aria-label={`Assistir: ${channel.videoTitle}`}>
+                    <img src={`https://i.ytimg.com/vi/${channel.videoId}/hqdefault.jpg`} alt="" loading="lazy" />
+                  </a>
+                  <div className="vt-actions">
+                    <SaveButton icon kind="video" id={channel.videoId} data={{views:channel.videoViews,publishedAt:channel.videoPublishedAt,title:channel.videoTitle,channelId:channel.channelId,channelTitle:channel.channelTitle??channel.channelId,thumbUrl:`https://i.ytimg.com/vi/${channel.videoId}/hqdefault.jpg`}}/>
+                  </div>
+                </div>
+                <h3 className="vt-title"><a href={ytVideo(channel.videoId)} target="_blank" rel="noreferrer"><span className="vt-clamp">{channel.videoTitle}</span></a></h3>
+                <div className="vt-nums"><span><b className="num">{fmt(channel.videoViews)}</b> views</span>{channel.videoPublishedAt && <time dateTime={channel.videoPublishedAt}>{fmtAgo(channel.videoPublishedAt)}</time>}</div>
               </article>
             </div> : <p className="muted">Sem vídeos recentes registrados para este canal.</p>}
         </article>;
@@ -365,12 +369,6 @@ export function DiscoveryPage({ route }: { route: Route }) {
 
   return (
     <div>
-      <PageHead
-        eyebrow=""
-        title="Descobrir"
-        actions={<a className="btn" href={href("/favoritos")}>Ver favoritos →</a>}
-        lede="Escolha um nicho, encontre referências e salve as melhores ideias nos seus Salvos."
-      />
       <SearchBudget/>
       <SearchForm key={JSON.stringify([route.params.get("q"), route.params.get("modo"), route.params.get("license")])} initialQuery={(route.params.get("q") ?? "").slice(0, 200)} initialVideos={route.params.get("modo") !== "canais"} initialReferences={route.params.get("license") === "cc"} />
       <details className="saved-searches section" open={f.get("run") ? true : undefined}>

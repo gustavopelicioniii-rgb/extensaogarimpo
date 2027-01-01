@@ -186,8 +186,8 @@ function ThemeButton() {
   );
 }
 
-/** Busca do topo: link de canal ou vídeo abre a análise; texto vira tema no Descobrir. */
-function GlobalSearch() {
+/** Busca do painel: link de canal ou vídeo abre a análise; texto vira tema no Descobrir. No Início ela fica grande, no meio da tela. */
+export function GlobalSearch({ hero = false }: { hero?: boolean }) {
   const route = useRoute();
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -205,7 +205,7 @@ function GlobalSearch() {
   }, []);
   return (
     <form
-      className="nx-global-search"
+      className={`nx-global-search${hero ? " hero" : ""}`}
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
@@ -216,6 +216,7 @@ function GlobalSearch() {
       <Icon name="search" />
       <input ref={input} type="search" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder="Cole um canal, um vídeo ou digite um tema…" aria-label="Buscar canal, vídeo ou tema" />
       <kbd aria-hidden="true">Ctrl K</kbd>
+      {hero && <button className="nx-btn primary" type="submit">Buscar</button>}
     </form>
   );
 }
@@ -241,7 +242,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
   return (
     <header className="nx-top">
       <button type="button" className="nx-icon-btn nx-mobile-menu" aria-label="Abrir menu" onClick={onMenu}><Icon name="menu" /></button>
-      <GlobalSearch />
+      {route.path !== "/" && <GlobalSearch />}
       <div className="nx-top-actions">
         {route.path !== "/" && (
           <button
@@ -293,17 +294,22 @@ export function SectionHeader() {
   if (!here || here.section.id === "configuracoes" || here.section.id === "inicio") return null;
   const { section, tab } = here;
   const pin = SIDE_PINS.find((p) => pinMatches(p, route));
+  // No celular a faixa rola de lado: a visão aberta precisa aparecer.
+  const showActive = (nav: HTMLElement | null) => {
+    const active = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (nav && active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+  };
   return (
     <div className="nx-section">
       <div className="nx-section-head">
         <div>
           <h1 className="nx-section-title">{pin?.label ?? tab.label}</h1>
-          <p className="nx-sub-line">{pin?.lede ?? tab.lede ?? section.lede}</p>
+          <p className="nx-sub-line">{pin?.lede ?? here.view.lede ?? tab.lede ?? section.lede}</p>
         </div>
         <KindSwitch section={section} tab={tab} />
       </div>
       {tab.views.length > 1 && !pin && (
-        <nav className="nx-section-tabs" aria-label={`Visões de ${tab.label}`}>
+        <nav className="nx-section-tabs" ref={showActive} aria-label={`Visões de ${tab.label}`}>
           {tab.views.map((v) => (
             <a key={v.label} href={viewHref(v)} aria-current={viewMatches(v, route) ? "page" : undefined}>{v.label}</a>
           ))}

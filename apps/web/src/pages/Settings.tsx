@@ -284,7 +284,7 @@ function Credits() {
 function Help() {
   const items = [
     ["Como a cota funciona?", "A API do YouTube dá 10.000 unidades por dia. Cada busca custa cerca de 100; atualizar canais custa poucas unidades. Veja o consumo em Configurações → Uso e cota."],
-    ["O que é valor atípico (outlier)?", "Quantas vezes as views de um vídeo passaram da mediana do próprio canal. 3× quer dizer três vezes o normal."],
+    ["O que é outlier?", "Quantas vezes as views de um vídeo passaram da mediana do próprio canal. 3× quer dizer três vezes o normal."],
     ["Por que alguns números aparecem como “—”?", "O Garimpo não inventa dados: se um número ainda não foi coletado ou não existe numa fonte pública, ele fica em branco."],
     ["Como conectar a extensão?", "Instale em Configurações → Integrações e escolha Site oficial ou Servidor local no menu da extensão."],
     ["Monetização e receita aparecem?", "Como estimativa. O YouTube não publica esses dados de canais de terceiros. A extensão confere anúncios nos vídeos recentes para dizer se a monetização é provável, e a faixa de ganhos usa views do mês × o RPM que você define em Configurações → IA e ganhos."],

@@ -8,14 +8,14 @@ import { Empty, ErrorBox, useTasks } from "../components";
 import { Icon } from "../Icon";
 import { api, fmt, href, qs, useApi, useQueryState, type Route } from "../lib";
 import { LANGUAGES, MAX_SEEDS, useSeeds, type Seed } from "./seeds";
-import { ChannelCard, NxHead, Skeletons } from "./ui";
+import { ChannelCard, Skeletons } from "./ui";
 
 const SORTS: [string, string][] = [
   ["similar", "Mais parecido"],
   ["pace", "Ritmo (views/dia)"],
   ["age", "Mais novos"],
   ["avg", "Média por vídeo"],
-  ["outlier", "Valor atípico"],
+  ["outlier", "Outlier"],
 ];
 const AGES: [string, string][] = [
   ["0", "Qualquer idade"],
@@ -250,11 +250,6 @@ export function LookalikePage({ route }: { route: Route }) {
 
   return (
     <>
-      <NxHead
-        title="Achar canais parecidos"
-        sub="Escolha até 5 canais. A lista mostra os parecidos que já estão na base, de graça; para trazer canais novos, busque no YouTube com os filtros."
-      />
-
       <section className="nx-card nx-seeds" aria-label="Canais escolhidos">
         <div className="nx-seed-list">
           {seeds.map((s) => (

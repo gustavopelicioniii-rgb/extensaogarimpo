@@ -1,6 +1,6 @@
 import type { VideoCard } from "@minerador/core";
 import { useEffect, useState } from "react";
-import { PageHead, useMeta } from "../App";
+import { useMeta } from "../App";
 import { ThumbnailHistory } from "../research/CreationPanel";
 import { ErrorBox, hideBroken } from "../components";
 import { api, fmtC, href, qs, useApi, ytVideo, type Route } from "../lib";
@@ -30,13 +30,10 @@ export function ProductionPage({ route, mode }: { route: Route; mode: "thumbs" |
   const [query, setQuery] = useState("");
   const [invalid, setInvalid] = useState(false);
   const { data: config, error: configError } = useApi<{ openai: boolean }>("/api/production");
-  const { data: videos } = useApi<{ items: VideoCard[] }>(`/api/videos${qs({ q: query, folder, days: 365, shorts: "include", sort: "views", limit: 60 })}`);
+  const { data: videos } = useApi<{ items: VideoCard[] }>(`/api/videos${qs({ q: query, folder, days: query || folder ? 365 : 30, shorts: "include", sort: "views", limit: 60 })}`);
   useEffect(() => { setInput(id); setInvalid(false); }, [id]);
   const select = (value: string) => { window.location.hash = href(`/${mode}`, { video: value }); };
   return <>
-    <PageHead eyebrow="Produzir" title={mode === "thumbs" ? "Thumbs" : "Transcrição"} lede={mode === "thumbs"
-      ? "Escolha um vídeo como referência e transforme a ideia visual em uma capa para o seu conteúdo."
-      : "Reúna a legenda ou a transcrição completa do vídeo em um texto que você pode copiar e baixar."} />
     <section className="panel pad studio-picker" aria-label="Selecionar vídeo">
       <div className="studio-fields">
         <label>Pasta<select className="select" value={folder} onChange={(e) => setFolder(e.target.value)}><option value="">Toda a base</option>{meta.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>

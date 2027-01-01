@@ -45,10 +45,6 @@ export function ChannelFinder({ id }: { id?: string }) {
     if (!id && query && !loading && data?.items.length === 1) window.location.replace(href(`/canal/${data.items[0]!.channelId}`));
   }, [id, query, loading, data]);
   return <>
-    <header className="config-header analysis-header">
-      <h1><Icon name="trend" />Análise de Canal</h1>
-      <p>Compare desempenho, formatos, evolução e oportunidades nos canais coletados pelo Garimpo.</p>
-    </header>
     <form className="analysis-search" onSubmit={(event) => {
       event.preventDefault();
       if (input.trim()) window.location.hash = href("/analise", { q: input.trim() });
@@ -100,7 +96,7 @@ export function ChannelPage({ id }: { id: string }) {
   const { meta, reloadMeta } = useMeta();
   const route = useRoute();
   const { version, start, tasks } = useTasks();
-  const { data, error, reload } = useApi<ChannelDetail>(`/api/channels/${encodeURIComponent(id)}?analysis=1&v=${version}`);
+  const { data, error, reload } = useApi<ChannelDetail>(`/api/channels/${encodeURIComponent(id)}?analysis=1&similar=0&v=${version}`);
   const tab = channelTab(route.params.get("aba"));
   const { data: similar } = useApi<SimilarResponse>(tab === "parecidos" ? `/api/channels/${encodeURIComponent(id)}/similar?limit=8&v=${version}` : null);
   const [note, setNote] = useState("");

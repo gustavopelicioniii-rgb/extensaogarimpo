@@ -8,33 +8,33 @@ import { LANGUAGES } from "./seeds";
 import { ChannelCard, Chips, Skeletons, SortBar, useSeen } from "./ui";
 
 type List = "long" | "short" | "real-time" | "terminated";
-const LISTS: Record<string, { list: List; title: string; search: string }> = {
-  longo: { list: "long", title: "Canais de formato longo", search: "Pesquisar canais de conteúdo longo..." },
-  curto: { list: "short", title: "Canais de formato curto", search: "Pesquisar canais de Shorts..." },
-  "tempo-real": { list: "real-time", title: "Canais em Tempo Real", search: "Pesquisar canais que postaram nos últimos 7 dias..." },
-  encerrados: { list: "terminated", title: "Canais encerrados", search: "Pesquisar canais que saíram do YouTube..." },
+const LISTS: Record<string, { list: List; search: string }> = {
+  longo: { list: "long", search: "Pesquisar canais de vídeos longos…" },
+  curto: { list: "short", search: "Pesquisar canais de Shorts…" },
+  "tempo-real": { list: "real-time", search: "Pesquisar canais que postaram nos últimos 7 dias…" },
+  encerrados: { list: "terminated", search: "Pesquisar canais que saíram do YouTube…" },
 };
 
 const PRESETS = [
-  { id: "todos", label: "Todos os canais" },
-  { id: "outliers-recentes", label: "Valores atípicos adicionados recentemente", hint: "Entraram na base nos últimos 30 dias com vídeo 3× acima do normal" },
-  { id: "recentes", label: "Adicionados recentemente", hint: "Entraram na base nos últimos 7 dias" },
-  { id: "poucos-inscritos", label: "Muitas visualizações, poucos inscritos", hint: "Média de views por vídeo maior que o número de inscritos" },
-  { id: "50-mil", label: "Mais de 50 mil visualizações em média", hint: "Média de views por vídeo acima de 50 mil" },
-  { id: "sem-rosto", label: "Canais sem rosto", hint: "Classificados como sem rosto" },
-  { id: "novos", label: "Canais novos", hint: "Até 90 dias desde o início" },
-  { id: "novos-ritmo", label: "Novos com muitas views", hint: "Até 6 meses de canal e 5 mil views por dia de vida ou mais" },
+  { id: "todos", label: "Todos" },
+  { id: "outliers-recentes", label: "Outliers novos", hint: "Entraram na base nos últimos 30 dias com vídeo 3× acima do normal" },
+  { id: "recentes", label: "Chegaram agora", hint: "Entraram na base nos últimos 7 dias" },
+  { id: "poucos-inscritos", label: "Poucos inscritos", hint: "Média de views por vídeo maior que o número de inscritos" },
+  { id: "50-mil", label: "50 mil+ por vídeo", hint: "Média de views por vídeo acima de 50 mil" },
+  { id: "sem-rosto", label: "Sem rosto", hint: "Classificados como sem rosto" },
+  { id: "novos", label: "Até 90 dias", hint: "Até 90 dias desde o início" },
+  { id: "novos-ritmo", label: "Novos e rápidos", hint: "Até 6 meses de canal e 5 mil views por dia de vida ou mais" },
   { id: "em-alta", label: "Em alta", hint: "Vídeo 5× acima do normal e postou nos últimos 30 dias" },
 ] as const;
 type Preset = (typeof PRESETS)[number]["id"];
 
 const SORTS = [
-  { id: "subs", label: "Assinantes" },
-  { id: "avg", label: "Visualizações médias por vídeo" },
-  { id: "pace", label: "Ritmo (views por dia)" },
-  { id: "age", label: "Dias desde o início" },
+  { id: "subs", label: "Inscritos" },
+  { id: "avg", label: "Média por vídeo" },
+  { id: "pace", label: "Ritmo (views/dia)" },
+  { id: "age", label: "Idade do canal" },
   { id: "videos", label: "Total de vídeos" },
-  { id: "outlier", label: "Valor atípico" },
+  { id: "outlier", label: "Outlier" },
 ] as const;
 type Sort = (typeof SORTS)[number]["id"] | "last" | "added";
 
@@ -92,6 +92,12 @@ export function ChannelsFinder({ route, kind }: { route: Route; kind: string }) 
           <button className="nx-btn sm primary" type="submit">Buscar</button>
         </form>
         <Chips label="Filtros rápidos" items={PRESETS.map((p) => ({ ...p }))} value={state.get("preset") as Preset} onChange={(v) => state.set({ preset: v, pagina: null })} />
+      </div>
+
+      <div className="nx-results">
+        <p className="nx-results-count">
+          {data ? <><b className="num">{fmt(data.total)}</b> {data.total === 1 ? "canal" : "canais"}{nicheName ? ` · nicho ${nicheName}` : ""}{hideSeen && data.items.length !== items.length ? ` · ${data.items.length - items.length} vistos ocultos` : ""}</> : "Carregando…"}
+        </p>
         <SortBar
           items={[...SORTS]}
           sort={state.get("sort") as Sort as (typeof SORTS)[number]["id"]}
@@ -99,15 +105,11 @@ export function ChannelsFinder({ route, kind }: { route: Route; kind: string }) 
           onChange={(sort, dir) => state.set({ sort, dir, pagina: null })}
           extra={
             <button type="button" className="nx-chip" aria-pressed={hideSeen} onClick={() => setHideSeen(!hideSeen)}>
-              <Icon name={hideSeen ? "eye" : "eyeOff"} /> {hideSeen ? "Mostrar canais vistos" : "Ocultar canais vistos"}
+              <Icon name={hideSeen ? "eye" : "eyeOff"} /> {hideSeen ? "Mostrar vistos" : "Ocultar vistos"}
             </button>
           }
         />
       </div>
-
-      <p className="nx-note" style={{ margin: "0 0 12px" }}>
-        {data ? <><b>{fmt(data.total)}</b> {data.total === 1 ? "canal" : "canais"} em {cfg.title.toLowerCase()}{nicheName ? ` · nicho ${nicheName}` : ""}{hideSeen && data.items.length !== items.length ? ` · ${data.items.length - items.length} vistos ocultos` : ""}</> : "Carregando…"}
-      </p>
 
       {error && <ErrorBox error={error} />}
       {!data && !error && <Skeletons />}

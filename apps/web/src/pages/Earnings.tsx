@@ -186,7 +186,6 @@ export function MonetizationPage() {
     `/api/monetization?${new URLSearchParams({ status, sort, q, limit: "50", offset: String(page * 50) })}`);
   const sweep = async () => { setBusy(true); try { await api("/api/monetization/sweep", { method: "POST" }); reload(); } finally { setBusy(false); } };
   return <div className="page">
-    <h1 className="nx-h1">Monetização estimada</h1>
     <p className="nx-sub-line">
       Requisitos do Programa de Parcerias (1.000 inscritos + 4.000 horas em 12 meses ou 10 milhões de views de Shorts em 90 dias), RPM e ganhos do mês.
       Tudo é estimativa: o YouTube não publica horas assistidas nem receita de canais alheios.

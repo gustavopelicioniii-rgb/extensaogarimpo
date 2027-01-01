@@ -52,12 +52,18 @@ export function registerResearchRoutes(app:Hono,db:Db,clock:()=>Date){
   }
   const where=" where "+conditions.join(" and ");
   const select=kind==="channels"?CHANNEL_SELECT:VIDEO_SELECT;
+  // Vídeos: primeiro só os IDs da página, depois os dados. Ordenar a linha inteira (descrição, tags) levava mais de um minuto.
+  const from=" from videos v join channels c using (channel_id) left join niches n on n.id = c.niche_id";
   if(kind==="keywords"){
-   const result=await db.query(`${select}${where} order by v.published_at desc limit 2501`,args);
+   const result=await db.query(`with picked as (select v.video_id${from}${where} order by v.published_at desc limit 2501) ${select} where v.video_id in (select video_id from picked) order by v.published_at desc`,args);
    const videos=result.rows.slice(0,2500).map(toVideoCard);
    return c.json({items:researchKeywords(videos,f.days,now.getTime()),sampleSize:videos.length,sampleTruncated:result.rows.length>2500,sampledAt:now.toISOString(),searchVolumeAvailable:false,competitionAvailable:false});
   }
-  const [result,count]=await Promise.all([db.query(`${select}${where} order by ${order} desc nulls last, ${kind==="channels"?"c.channel_id":"v.video_id"} limit $${args.length+1} offset $${args.length+2}`,[...args,f.limit,f.offset]),db.query<{total:number}>(`select count(*)::int as total from (${select}${where}) counted`,args)]);
+  const tail=` order by ${order} desc nulls last, ${kind==="channels"?"c.channel_id":"v.video_id"}`,page=` limit $${args.length+1} offset $${args.length+2}`;
+  const [rowsSql,countSql]=kind==="channels"
+   ?[`${select}${where}${tail}${page}`,`select count(*)::int as total from (${select}${where}) counted`]
+   :[`with picked as (select v.video_id${from}${where}${tail}${page}) ${select} where v.video_id in (select video_id from picked)${tail}`,`select count(*)::int as total${from}${where}`];
+  const [result,count]=await Promise.all([db.query(rowsSql,[...args,f.limit,f.offset]),db.query<{total:number}>(countSql,args)]);
   const rules=kind==="channels"?await getRules(db):null;
   return c.json({items:kind==="channels"?result.rows.map(row=>toChannelCard(row,rules!)):result.rows.map(row=>({...toVideoCard(row),country:row.channel_country??null,audioLanguage:row.default_audio_language?String(row.default_audio_language).toLowerCase().replace("_","-").split("-")[0]:null})),total:count.rows[0]?.total??0,sampledAt:now.toISOString()});
  });

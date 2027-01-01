@@ -515,7 +515,8 @@ export function createApp(deps: AppDeps): Hono {
       channelSeries(db, id),
       channelVideoCards(db, id, "outlier", 12),
       channelVideoCards(db, id, "recent", 12),
-      findSimilarChannels(db, [id], { limit: 8 }),
+      // A tela do canal pede com `similar=0`: comparar com a base inteira leva dezenas de segundos sem cache, e ela só mostra isso na aba própria.
+      c.req.query("similar") === "0" ? [] : findSimilarChannels(db, [id], { limit: 8 }),
       channelFolderIds(db, id),
       listFolders(db),
       listNotes(db, id),

@@ -16,8 +16,6 @@ export function ThumbSimilarPage({ route }: { route: Route }) {
   const { data, error } = useApi<SimilarThumbs>(id ? `/api/thumbs/similar/${id}?${new URLSearchParams({ minViews, limit: "24" })}` : null);
   const go = (video: string, min = minViews) => { location.hash = href("/capas-parecidas", { video, min }).replace(/^#/, ""); };
   return <div className="page">
-    <h1 className="nx-h1">Capas parecidas</h1>
-    <p className="nx-sub-line">Cole um vídeo que bombou: aparecem vídeos de outros canais com miniatura no mesmo estilo que também fizeram sucesso (comparação visual com CLIP, feita no seu PC).</p>
     <form className="earnings-actions" style={{ flexWrap: "wrap", margin: "10px 0" }} onSubmit={(e) => { e.preventDefault(); const v = videoId(text); if (v) go(v); }}>
       <input className="input" style={{ minWidth: 320 }} placeholder="Link ou ID do vídeo" value={text} onChange={(e) => setText(e.target.value)} />
       <select className="input" value={minViews} onChange={(e) => { setMinViews(e.target.value); if (id) go(id, e.target.value); }} aria-label="Views mínimas">
@@ -25,7 +23,7 @@ export function ThumbSimilarPage({ route }: { route: Route }) {
       </select>
       <button className="btn primary sm" disabled={!videoId(text)}>Buscar</button>
     </form>
-    {!id ? <p className="muted">Dica: no card de qualquer vídeo, abra “Modelar este vídeo” → Capas parecidas.</p>
+    {!id ? <p className="muted">Dica: no menu ⋯ de qualquer vídeo, escolha Capas parecidas. A comparação das imagens é feita no seu PC.</p>
       : error ? <ErrorBox error={error} /> : !data ? <Loading /> : <>
         {data.reference && <section className="section"><h2>Vídeo de referência</h2><VideoGrid items={[data.reference]} /></section>}
         <section className="section">
