@@ -12,6 +12,7 @@ import { YouTubeClient } from "../youtube/client";
 import { QuotaManager } from "../youtube/quota";
 import { createApp } from "./app";
 import { extensionAuthorized } from "./ext-access";
+import { publicRead } from "./public-access";
 import { TaskManager } from "./tasks";
 import { handleMcpRequest } from "../mcp/remote";
 import { mcpChallenge, oauthSecret, registerOAuthRoutes, verifyAccessToken } from "../mcp/oauth";
@@ -50,7 +51,9 @@ export async function cloudApp() {
   const panel = createApp({
     background: waitUntil,
     db, allowAnyHost: true, openaiKey: freeOnly?undefined:process.env.OPENAI_API_KEY, radarCronSecret: process.env.CRON_SECRET,
+    // Consultar é livre; gravar, apagar, coletar e exportar pedem a senha do painel.
     authorize: (request) => {
+      if (publicRead(request.method, new URL(request.url).pathname)) return true;
       const actual = Buffer.from(request.headers.get("authorization") ?? "");
       if (actual.length === expected.length && timingSafeEqual(actual, expected)) return true;
       return extensionAuthorized(db, request);

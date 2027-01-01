@@ -12,7 +12,11 @@ export const MIGRATIONS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "
 export async function migrate(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
   await db.exec(
     "create table if not exists app_migrations (name text primary key, applied_at timestamptz not null default now())",
-  );
+  ).catch((error: Error & { code?: string }) => {
+    // Banco travado para gravação (25006), como no Supabase sem espaço: segue só para consulta, se já houver tabelas.
+    if (error.code !== "25006") throw error;
+    console.warn("Banco em somente leitura: o painel abre, mas não salva nem coleta.");
+  });
   const { rows } = await db.query<{ name: string }>("select name from app_migrations");
   const done = new Set(rows.map((r) => r.name));
   const files = readdirSync(dir)

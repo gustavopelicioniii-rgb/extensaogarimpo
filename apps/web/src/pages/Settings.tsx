@@ -122,7 +122,7 @@ function DataPrivacy({ expanded = false }: { expanded?: boolean }) {
     </div>
     {expanded && <>
       <p>Banco conectado: <strong>{meta.database === "postgres" ? "PostgreSQL" : "PGlite"}</strong>.</p>
-      <p>Na Vercel, a senha de acesso é definida em <code>GARIMPO_WEB_PASSWORD</code>. Para trocá-la, atualize a variável no projeto e publique uma nova versão.</p>
+      <p>Na Vercel, as telas abrem sem senha. Salvar, apagar, coletar e exportar pedem o usuário <code>garimpo</code> e a senha definida em <code>GARIMPO_WEB_PASSWORD</code>. Para trocá-la, atualize a variável no projeto e publique uma nova versão.</p>
       <button type="button" className="btn sm danger" onClick={() => {
         if (!window.confirm("Restaurar o perfil e as preferências deste navegador?")) return;
         try { localStorage.removeItem(PREFERENCES_KEY); savePreferences(DEFAULT_PREFERENCES); setReset(true); }
